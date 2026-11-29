@@ -251,6 +251,25 @@ export function SeasonLoginGreeting() {
   );
 }
 
+/** Vầng sáng màu mùa phủ nhẹ toàn màn hình (lớp phủ không nhận chuột, nằm dưới hiệu ứng rơi và hộp thoại). Chỉ màu — không đổi chữ/nền thẻ. */
+export function SeasonWash() {
+  const { active, state } = useSeason();
+  if (!active || !state || state.bgLevel === "off") return null;
+  return <div aria-hidden className="season-wash" data-level={state.bgLevel} />;
+}
+
+/** Nền trang đăng nhập: vầng sáng màu mùa + hình minh họa ở góc dưới (chỉ màn hình rộng). Logo cha cần `isolate`. */
+export function SeasonLoginBackdrop() {
+  const { active, state } = useSeason();
+  const b = active && state ? seasonBanner(state) : null;
+  if (!b || !state || state.bgLevel === "off") return null;
+  return (
+    <div aria-hidden className="season-login-bg absolute inset-0 -z-10 overflow-hidden pointer-events-none" data-level={state.bgLevel}>
+      <div className="hidden md:block absolute right-[3%] bottom-[2%] w-[340px] max-w-[30vw] opacity-90 [&>svg]:w-full [&>svg]:h-auto" dangerouslySetInnerHTML={svgHtml(artSvg(b.art, b.artOpts))} />
+    </div>
+  );
+}
+
 /** Thanh nhỏ báo "đang xem thử" (chỉ máy Admin bật xem thử). */
 export function SeasonPreviewBar() {
   const { previewAt, state } = useSeason();

@@ -31,6 +31,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.9.1",
+    date: "2026-11-30",
+    title: "Giao diện theo mùa: nền theo mùa",
+    changes: [
+      { kind: "feat", text: "Nền theo mùa: vầng sáng màu mùa phủ nhẹ lên toàn ứng dụng (chỉ phủ màu, chữ và thẻ giữ nguyên độ tương phản), trang đăng nhập có nền màu mùa kèm hình minh họa ở góc, đầu các trang công khai (Tin tức, Giới thiệu, Hỏi đáp…) đổi sang gradient của mùa." },
+      { kind: "feat", text: "Quản trị → Giao diện theo mùa có thêm tùy chọn “Nền theo mùa: Tắt / Nhẹ / Đậm” cho cả nhà; người dùng chọn “Tắt” ở chip mùa thì không thấy nền." },
+    ],
+  },
+  {
     version: "1.9.0",
     date: "2026-11-29",
     title: "Giao diện theo mùa: Mùa Vọng, Giáng Sinh, Tết, Phục Sinh, Bổn mạng",

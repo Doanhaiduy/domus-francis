@@ -24,7 +24,7 @@ import { ModalGuard } from "@/components/ModalGuard";
 import { ImageViewerHost } from "@/components/ImageViewerHost";
 import { ClientErrorReporter } from "@/components/ClientErrorReporter";
 import { SeasonProvider } from "@/components/season/SeasonProvider";
-import { SeasonPreviewBar } from "@/components/season/SeasonDecor";
+import { SeasonPreviewBar, SeasonWash } from "@/components/season/SeasonDecor";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -71,6 +71,7 @@ export default function RootLayout({
                 <ModalGuard />
               </AppProvider>
               <SeasonPreviewBar />
+              <SeasonWash />
             </SeasonProvider>
           </SessionProvider>
         </ThemeProvider>

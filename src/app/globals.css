@@ -321,3 +321,33 @@ html[data-season-motion="off"] :is(.s-flame, .s-tw, .s-bulb, .s-lan, .s-rays, .s
 @media (prefers-reduced-motion: reduce) {
   :is(.s-flame, .s-tw, .s-bulb, .s-lan, .s-rays, .season-shim) { animation: none !important; }
 }
+
+/* Nền theo mùa (SeasonWash / SeasonLoginBackdrop / season-hero) — chỉ phủ màu, không đổi chữ hay nền thẻ */
+.season-wash {
+  position: fixed;
+  inset: 0;
+  z-index: 34;
+  pointer-events: none;
+  --wa: 7%;
+  background:
+    radial-gradient(ellipse 70% 45% at 100% 0%, color-mix(in srgb, var(--season-accent) var(--wa), transparent), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 0% 100%, color-mix(in srgb, var(--season-accent) calc(var(--wa) * 0.8), transparent), transparent 70%);
+}
+.season-wash[data-level="dam"] { --wa: 15%; }
+.dark .season-wash { --wa: 14%; }
+.dark .season-wash[data-level="dam"] { --wa: 26%; }
+.season-login-bg {
+  background:
+    radial-gradient(ellipse 60% 50% at 15% 0%, color-mix(in srgb, var(--season-accent) 26%, transparent), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 100% 100%, color-mix(in srgb, var(--season-accent) 22%, transparent), transparent 65%),
+    var(--season-soft);
+}
+.season-login-bg[data-level="dam"] {
+  background:
+    radial-gradient(ellipse 70% 60% at 15% 0%, color-mix(in srgb, var(--season-accent) 45%, transparent), transparent 70%),
+    radial-gradient(ellipse 65% 60% at 100% 100%, color-mix(in srgb, var(--season-accent) 40%, transparent), transparent 70%),
+    var(--season-soft);
+}
+/* Đầu trang công khai: gradient của mùa (chỉ khi mùa đang áp dụng ở trang này — data-season do SeasonProvider gắn) */
+html[data-season] .season-hero { background: var(--season-banner); color: var(--season-bink); }
+html[data-season] .season-hero .season-hero-sub { color: var(--season-bsub); }

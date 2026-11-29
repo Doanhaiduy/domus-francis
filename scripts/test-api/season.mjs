@@ -115,6 +115,15 @@ export async function run({ as, test, eq, ok, section, Client }) {
     eq(adv.greeting, "Chúc anh em Mùa Vọng an lành!");
   });
 
+  await test("Nền theo mùa: mặc định Nhẹ; Admin đổi Đậm/Tắt có hiệu lực; giá trị lạ ⇒ 400", async () => {
+    eq((await at("2026-12-25T09:00:00+07:00")).json.bgLevel, "nhe");
+    eq((await put(admin, { ...original, seasons: {}, bgLevel: "dam" })).status, 200);
+    eq((await at("2026-12-25T09:00:00+07:00")).json.bgLevel, "dam");
+    eq((await put(admin, { ...original, seasons: {}, bgLevel: "off" })).status, 200);
+    eq((await at("2026-12-25T09:00:00+07:00")).json.bgLevel, "off");
+    eq((await put(admin, { ...original, bgLevel: "rat-dam" })).status, 400);
+  });
+
   await test("Dữ liệu sai bị từ chối (chế độ lạ, mùa lạ, thủ công thiếu mùa)", async () => {
     eq((await put(admin, { ...original, mode: "party" })).status, 400);
     eq((await put(admin, { ...original, seasons: { halloween: { enabled: true } } })).status, 400);

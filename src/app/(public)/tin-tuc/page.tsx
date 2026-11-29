@@ -73,7 +73,7 @@ export default async function PublicHomePage({ searchParams }: { searchParams: S
       <PublicHeader org={org} section="tin-tuc" activeCategory={cat} donationEnabled={site.donationEnabled} />
 
       {/* HERO */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#4d2dbf] via-[#5f3add] to-[#7857f8] text-white">
+      <section className="season-hero relative overflow-hidden bg-gradient-to-br from-[#4d2dbf] via-[#5f3add] to-[#7857f8] text-white">
         <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#ffffff]/10 blur-3xl" aria-hidden />
         <div className="absolute -bottom-28 -left-16 w-72 h-72 rounded-full bg-[#a5b4fc]/20 blur-3xl" aria-hidden />
         <div className={`relative max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 ${featured ? "pb-28 sm:pb-32" : "pb-12 sm:pb-16"}`}>
@@ -84,7 +84,7 @@ export default async function PublicHomePage({ searchParams }: { searchParams: S
           <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight max-w-3xl">
             {catInfo ? catInfo.label : org.houseName}
           </h1>
-          <p className="mt-3 text-base sm:text-lg text-[#ede9fe] max-w-2xl leading-relaxed">
+          <p className="season-hero-sub mt-3 text-base sm:text-lg text-[#ede9fe] max-w-2xl leading-relaxed">
             {catInfo
               ? catInfo.description
               : org.motto

@@ -9,7 +9,7 @@ import { AppFooter } from "@/components/AppFooter";
 import { ThemeToggle } from "@/lib/theme";
 import { LEGAL_PATHS, LEGAL_VERSION } from "@/content/legal";
 import { cn } from "@/lib/utils";
-import { SeasonLogoOrnament, SeasonLoginGreeting } from "@/components/season/SeasonDecor";
+import { SeasonLoginBackdrop, SeasonLogoOrnament, SeasonLoginGreeting } from "@/components/season/SeasonDecor";
 
 /** Tính năng xác thực đang bật (GET /api/v1/auth/capabilities): ẩn/hiện "Quên mật khẩu", tab "Đăng ký tài khoản". */
 interface AuthCapabilities {
@@ -195,7 +195,8 @@ export default function DangNhapPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface flex flex-col items-center justify-center p-4 relative">
+    <div className="min-h-screen bg-surface flex flex-col items-center justify-center p-4 relative isolate">
+      <SeasonLoginBackdrop />
       <ThemeToggle className="absolute top-4 right-4" />
       {/* FLOATING AUTH WINDOW */}
       <div className="w-full max-w-[440px] bg-white rounded-3xl p-8 sm:p-10 shadow-[0_20px_60px_-15px_rgba(95,58,221,0.12),0_4px_20px_rgba(0,0,0,0.03)] border border-purple-100 flex flex-col items-center text-center relative overflow-hidden">

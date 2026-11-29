@@ -48,6 +48,7 @@ export const SeasonConfigBody = z.object({
     )
     .default({}),
   christmasFx: z.enum(["snow", "stars", "both"]).default("both"),
+  bgLevel: z.enum(["off", "nhe", "dam"]).default("nhe"),
   fxScope: z.enum(["all", "emotional"]).default("all"),
   showOnPublic: z.boolean().default(true),
   showOnLogin: z.boolean().default(true),

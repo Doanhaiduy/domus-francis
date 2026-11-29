@@ -8,6 +8,9 @@ export type SeasonId = (typeof SEASON_IDS)[number];
 export const INTENSITIES = ["off", "nhe", "vua", "nhieu"] as const;
 export type Intensity = (typeof INTENSITIES)[number];
 
+/** Nền theo mùa: vầng sáng màu mùa phủ nhẹ lên cả ứng dụng ("nhe"/"dam"), "off" = không phủ. */
+export type BgLevel = "off" | "nhe" | "dam";
+
 /** Giáng Sinh: tuyết rơi, sao lấp lánh hay cả hai. */
 export type ChristmasFx = "snow" | "stars" | "both";
 
@@ -24,6 +27,7 @@ export interface SeasonConfig {
   manual: { season: SeasonId; until: string } | null;
   seasons: Partial<Record<SeasonId, SeasonOverride>>;
   christmasFx: ChristmasFx;
+  bgLevel: BgLevel;
   /** "all": hiệu ứng ở mọi trang (trang làm việc tự giảm mật độ); "emotional": chỉ Tổng quan, đăng nhập, trang công khai. */
   fxScope: "all" | "emotional";
   showOnPublic: boolean;
@@ -35,6 +39,7 @@ export const DEFAULT_SEASON_CONFIG: SeasonConfig = {
   manual: null,
   seasons: {},
   christmasFx: "both",
+  bgLevel: "nhe",
   fxScope: "all",
   showOnPublic: true,
   showOnLogin: true,
@@ -76,6 +81,7 @@ export interface SeasonState {
   restrained: boolean;
   intensity: Intensity;
   christmasFx: ChristmasFx;
+  bgLevel: BgLevel;
   fxScope: "all" | "emotional";
   showOnPublic: boolean;
   showOnLogin: boolean;

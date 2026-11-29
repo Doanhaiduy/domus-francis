@@ -287,6 +287,18 @@ export default function SeasonTab() {
           />
         </div>
         <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-bold text-gray-600">Nền theo mùa (vầng sáng màu mùa phủ nhẹ lên cả ứng dụng, trang đăng nhập và đầu trang công khai)</span>
+          <Segmented
+            value={draft.bgLevel}
+            onChange={(v) => set({ bgLevel: v })}
+            options={[
+              { v: "off", label: "Tắt" },
+              { v: "nhe", label: "Nhẹ" },
+              { v: "dam", label: "Đậm" },
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
           <span className="text-[11px] font-bold text-gray-600">Hiệu ứng hiện ở</span>
           <Segmented
             value={draft.fxScope}
