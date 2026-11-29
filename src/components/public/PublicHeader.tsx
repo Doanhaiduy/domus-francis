@@ -5,6 +5,7 @@ import { PUBLIC_HOME, SITE_CITY } from "@/lib/public-site";
 import { ARTICLE_CATEGORIES, type PublicOrgInfo } from "@/lib/types/articles";
 import { cn } from "@/lib/utils";
 import { PublicAuthButton } from "./PublicClient";
+import { SeasonGarland, SeasonLogoOrnament } from "@/components/season/SeasonDecor";
 
 export type SiteSection = "tin-tuc" | "gioi-thieu" | "vao-o" | "hoi-dap" | "thu-vien" | "lien-he" | "ung-ho";
 
@@ -43,8 +44,9 @@ export function PublicHeader({
     <header className="sticky top-0 z-30 bg-surface-container-lowest/90 backdrop-blur-xl border-b border-purple-50 no-print">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         <Link href={PUBLIC_HOME} className="flex items-center gap-3 group min-w-0" aria-label={`${org.houseName} — trang giới thiệu`}>
-          <span className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-extrabold text-xl shadow-md shadow-purple-200 group-hover:scale-105 transition-transform shrink-0" aria-hidden>
+          <span className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-extrabold text-xl shadow-md shadow-purple-200 group-hover:scale-105 transition-transform shrink-0" aria-hidden>
             ✝
+            <SeasonLogoOrnament />
           </span>
           <span className="flex flex-col min-w-0">
             <span className="font-bold text-gray-900 leading-tight text-base truncate group-hover:text-primary transition-colors">{org.houseName}</span>
@@ -85,6 +87,7 @@ export function PublicHeader({
           </div>
         </nav>
       )}
+      <SeasonGarland />
     </header>
   );
 }

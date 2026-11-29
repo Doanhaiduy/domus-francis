@@ -279,3 +279,45 @@ button, a, [role="button"], summary, label, select { touch-action: manipulation;
 :where(.grid[class*=":grid-cols-"]:not([class^="grid-cols-"]):not([class*=" grid-cols-"])) {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* =====================================================================
+   GIAO DIỆN THEO MÙA (src/components/season) — biến màu --season-* do SeasonProvider gắn lên html theo mùa + sáng/tối.
+   Chuyển động của trang trí (lửa nến, sao, đèn, đèn lồng, tia sáng) tự tắt khi người dùng chọn "Tĩnh"/"Tắt"
+   (html[data-season-motion="off"]) hoặc thiết bị bật Giảm chuyển động. Đèn nháy chu kỳ >= 2 giây (WCAG 2.3.1).
+   ===================================================================== */
+.season-banner {
+  background: var(--season-banner);
+  color: var(--season-bink);
+  box-shadow: 0 14px 34px -18px color-mix(in srgb, var(--season-accent) 70%, transparent);
+}
+.season-banner .season-sub { color: var(--season-bsub); }
+.season-ghost {
+  background: color-mix(in srgb, var(--season-bink) 14%, transparent);
+  color: var(--season-bink);
+}
+.season-btn { background: var(--season-btnbg); color: var(--season-btnfg); }
+.season-chip {
+  background: var(--season-soft);
+  color: var(--season-ink);
+  border-color: color-mix(in srgb, var(--season-accent) 30%, transparent);
+}
+@keyframes season-flick {
+  0% { transform: scale(1, 1); opacity: 0.95; }
+  50% { transform: scale(0.9, 1.1); opacity: 1; }
+  100% { transform: scale(1.05, 0.93); opacity: 0.85; }
+}
+@keyframes season-tw { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes season-swing { 0% { transform: rotate(-5deg); } 100% { transform: rotate(5deg); } }
+@keyframes season-spin { to { transform: rotate(360deg); } }
+@keyframes season-shim { to { background-position: -200% 0; } }
+.s-flame { transform-box: fill-box; transform-origin: 50% 85%; animation: season-flick 1.3s ease-in-out infinite alternate; }
+.s-tw { animation: season-tw 2.6s ease-in-out infinite; }
+.s-bulb { animation: season-tw 2.4s ease-in-out infinite; }
+.s-lan { transform-origin: 50% 0; animation: season-swing 2.8s ease-in-out infinite alternate; }
+.s-rays { transform-box: fill-box; transform-origin: 50% 50%; animation: season-spin 70s linear infinite; }
+.s-glow { filter: drop-shadow(0 0 3px rgba(255, 200, 80, 0.95)); }
+.season-shim { animation: season-shim 6s linear infinite; }
+html[data-season-motion="off"] :is(.s-flame, .s-tw, .s-bulb, .s-lan, .s-rays, .season-shim) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.s-flame, .s-tw, .s-bulb, .s-lan, .s-rays, .season-shim) { animation: none !important; }
+}

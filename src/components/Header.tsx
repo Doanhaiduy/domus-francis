@@ -24,6 +24,7 @@ import { useUnreadCount } from "@/lib/data/dashboard";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/lib/theme";
 import { syncAppBadge } from "@/lib/push";
+import { SeasonChip, SeasonGarland, SeasonLogoOrnament } from "@/components/season/SeasonDecor";
 
 const ROLE_CONFIGS: Record<
   string,
@@ -116,11 +117,12 @@ export const Header: React.FC = () => {
       {/* 1. TOP MAIN NAV BAR */}
       <header className="h-16 w-full bg-surface-container-lowest/95 backdrop-blur-xl flex items-center justify-between px-3.5 sm:px-6 lg:px-8 shadow-[0_1px_6px_rgba(0,0,0,0.02)] border-b border-purple-50">
         {/* TRÁI: biểu tượng về Tổng quan (điện thoại) + ô tìm kiếm nhanh */}
-        <div className="flex items-center gap-2.5 flex-1 max-w-md">
+        <div className="flex items-center gap-2.5 flex-1 min-w-0 max-w-md">
           {/* Điện thoại: menu đầy đủ mở bằng nút "Thêm" ở thanh điều hướng dưới (MobileBottomNav) — đầu trang chỉ còn biểu tượng về Tổng quan */}
           <Link href="/" aria-label="Lưu Xá Phanxicô — về Tổng quan" className="lg:hidden flex items-center gap-1.5 shrink-0">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-bold text-sm shadow-xs">
+            <div className="relative w-7 h-7 rounded-lg bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-bold text-sm shadow-xs">
               ✝
+              <SeasonLogoOrnament size="sm" />
             </div>
           </Link>
 
@@ -142,6 +144,9 @@ export const Header: React.FC = () => {
 
         {/* RIGHT AMBIENT & ACTIONS */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Mùa phụng vụ hôm nay + tùy chọn trang trí theo mùa (Đầy đủ / Tĩnh / Tắt) */}
+          <SeasonChip />
+
           {/* ROLE-BASED QUICK ACTION BUTTON */}
           {canCreateExpense ? (
             <button
@@ -215,7 +220,8 @@ export const Header: React.FC = () => {
           </Link>
         </div>
       </header>
-
+      {/* Dải trang trí theo mùa dưới thanh tiêu đề (đèn Noel, đèn lồng Tết…) — lớp phủ, không nhận chuột */}
+      <SeasonGarland />
     </div>
   );
 };

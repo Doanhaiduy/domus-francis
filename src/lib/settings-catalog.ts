@@ -266,6 +266,7 @@ export const SETTING_CATALOG: Record<string, SettingCatalogEntry> = {
 
   // --- Giao diện ---
   "ui.disabled_modules": { label: "Phân hệ đang tạm ẩn", help: "Sửa ở tab Phân hệ." },
+  "ui.season": { label: "Giao diện theo mùa", help: "Chỉ Admin sửa ở Quản trị hệ thống → Giao diện theo mùa." },
 
   // --- Lưu trữ tệp ---
   "upload.max_image_bytes": { label: "Dung lượng tối đa mỗi ảnh tải lên", help: "Tối đa 20 MB." },

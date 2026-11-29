@@ -9,6 +9,7 @@ import { AppFooter } from "@/components/AppFooter";
 import { ThemeToggle } from "@/lib/theme";
 import { LEGAL_PATHS, LEGAL_VERSION } from "@/content/legal";
 import { cn } from "@/lib/utils";
+import { SeasonLogoOrnament, SeasonLoginGreeting } from "@/components/season/SeasonDecor";
 
 /** Tính năng xác thực đang bật (GET /api/v1/auth/capabilities): ẩn/hiện "Quên mật khẩu", tab "Đăng ký tài khoản". */
 interface AuthCapabilities {
@@ -203,8 +204,9 @@ export default function DangNhapPage() {
         <div className="absolute -bottom-16 -left-16 w-36 h-36 bg-indigo-200/50 rounded-full blur-3xl pointer-events-none" />
 
         {/* LOGO ICON */}
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-extrabold text-3xl shadow-lg shadow-purple-300/60 mb-5">
+        <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-extrabold text-3xl shadow-lg shadow-purple-300/60 mb-5">
           ✝
+          <SeasonLogoOrnament size="lg" />
         </div>
 
         {/* BRAND TITLE */}
@@ -214,6 +216,8 @@ export default function DangNhapPage() {
         <p className="text-xs font-bold text-primary bg-purple-100 px-3 py-1 rounded-full mt-2 inline-block">
           Cộng đoàn sinh viên công giáo
         </p>
+        {/* Lời chúc theo mùa (ẩn ở Thường Niên / khi Admin tắt trang trí ở trang đăng nhập) */}
+        <SeasonLoginGreeting />
         <Link href="/gioi-thieu" className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-primary hover:underline">
           <Compass className="w-3.5 h-3.5" aria-hidden /> Tìm hiểu về lưu xá
         </Link>

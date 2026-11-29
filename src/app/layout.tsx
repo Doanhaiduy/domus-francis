@@ -23,6 +23,8 @@ import { SheetEnhancer } from "@/components/SheetEnhancer";
 import { ModalGuard } from "@/components/ModalGuard";
 import { ImageViewerHost } from "@/components/ImageViewerHost";
 import { ClientErrorReporter } from "@/components/ClientErrorReporter";
+import { SeasonProvider } from "@/components/season/SeasonProvider";
+import { SeasonPreviewBar } from "@/components/season/SeasonDecor";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -61,11 +63,15 @@ export default function RootLayout({
         </a>
         <ThemeProvider>
           <SessionProvider>
-            <AppProvider>
-              <AppShell>{children}</AppShell>
-              {/* Chặn đóng hộp thoại khi đang tải/lưu, hỏi khi thoát mà chưa lưu */}
-              <ModalGuard />
-            </AppProvider>
+            {/* Giao diện theo mùa (Mùa Vọng, Giáng Sinh, Tết…): mùa do máy chủ tính, áp cho mọi trang kể cả đăng nhập + công khai */}
+            <SeasonProvider>
+              <AppProvider>
+                <AppShell>{children}</AppShell>
+                {/* Chặn đóng hộp thoại khi đang tải/lưu, hỏi khi thoát mà chưa lưu */}
+                <ModalGuard />
+              </AppProvider>
+              <SeasonPreviewBar />
+            </SeasonProvider>
           </SessionProvider>
         </ThemeProvider>
         <PwaRegister />

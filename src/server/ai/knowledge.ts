@@ -141,6 +141,7 @@ export const AI_LINKS: { href: string; label: string; hint: string }[] = [
   },
   { href: "/cai-dat?tab=notifications", label: "Cài đặt → Thông báo", hint: "Cài ứng dụng ra màn hình chính, bật thông báo đẩy, giờ yên tĩnh" },
   { href: "/quan-tri", label: "Quản trị hệ thống", hint: "Dành cho người quản trị: phân quyền & vai trò, tài khoản, phân hệ, tích hợp Zalo, Trợ lý AI, dung lượng, nhật ký hoạt động, tình trạng hệ thống" },
+  { href: "/quan-tri?tab=season", label: "Quản trị → Giao diện theo mùa", hint: "Chỉ Admin: bật/tắt trang trí theo mùa cho cả nhà (Mùa Vọng, Giáng Sinh, Tết, Mùa Chay, Phục Sinh, Bổn mạng…), chọn thủ công, mức hiệu ứng, lời chúc; xem thử ngày khác" },
   { href: "/quan-tri?tab=version", label: "Quản trị → Phiên bản & cập nhật", hint: "Phiên bản ứng dụng đang chạy, thời điểm cập nhật gần nhất, lịch sử các bản cập nhật" },
   { href: "/huong-dan", label: "Hướng dẫn sử dụng", hint: "Sách hướng dẫn đầy đủ theo từng vai trò" },
   { href: "/gop-y", label: "Góp ý về ứng dụng", hint: "Báo lỗi, đề xuất tính năng, góp ý cho người quản lý (có thể ẩn tên, đính ảnh chụp màn hình)" },

@@ -58,7 +58,7 @@ export const FINANCE_CONTROL_KEYS = [
  *  quỹ tháng (đã thay bằng quỹ định kỳ), tài khoản nhận quỹ (Thủ quỹ sửa ở trang Thu chi → thẻ "Tài khoản nhận quỹ", có mã QR). */
 const HIDDEN_FINANCE_KEYS = ["meal.price_per_serving_vnd", "finance.monthly_dues_vnd", "finance.dues_due_day", "finance.dues_bank_account", "finance.receiving_account"];
 /** Khóa có tab riêng (Phân hệ) — không lặp lại ở tham số nâng cao. */
-const MANAGED_ELSEWHERE = ["ui.disabled_modules"];
+const MANAGED_ELSEWHERE = ["ui.disabled_modules", "ui.season"];
 const INTEGRATION_PREFIX = "integration.";
 const EVENTS_KEY = "integration.zalo.group_events";
 

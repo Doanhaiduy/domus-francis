@@ -31,6 +31,18 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.9.0",
+    date: "2026-11-29",
+    title: "Giao diện theo mùa: Mùa Vọng, Giáng Sinh, Tết, Phục Sinh, Bổn mạng",
+    changes: [
+      { kind: "feat", text: "Ứng dụng tự đổi trang trí theo mùa phụng vụ và âm lịch — không cần nhập ngày mỗi năm: Mùa Vọng (vòng nến tự thắp theo tuần, từ 17/12 thêm dây đèn và đếm ngược), Giáng Sinh (dây đèn, sao Bêlem, tuyết + sao lấp lánh), Giao thừa Dương lịch (pháo hoa lúc 00:00), Tết (đèn lồng, hoa mai/đào), Mùa Chay, Tuần Thánh, Phục Sinh, Hiện Xuống, Tháng Hoa và ngày Bổn mạng của nhà (lấy từ Cài đặt)." },
+      { kind: "feat", text: "Lời chúc theo mùa ở Tổng quan (ẩn được đến hết ngày), chip mùa phụng vụ trên thanh tiêu đề, trang trí ở trang đăng nhập và trang công khai." },
+      { kind: "feat", text: "Mỗi thành viên tự chọn Đầy đủ / Tĩnh (giữ trang trí, tắt chuyển động) / Tắt — ở chip mùa hoặc Cài đặt → Hồ sơ → Giao diện. Máy bật “Giảm chuyển động” tự tắt hiệu ứng." },
+      { kind: "feat", text: "Quản trị hệ thống → Giao diện theo mùa (chỉ Admin): Tự động / Thủ công / Tắt, bật-tắt và mức hiệu ứng từng mùa, lời chúc riêng, tuyết hay sao cho Giáng Sinh, dải lịch 12 tháng và “Xem thử” một ngày bất kỳ trên máy mình." },
+      { kind: "improve", text: "Tam Nhật Vượt Qua (Thứ Năm 18:00 → Thứ Bảy Tuần Thánh) luôn tự tắt hiệu ứng và trang trí vui. Tết dừng trước Lễ Tro (năm 2027 Lễ Tro là mồng 5 Tết). Hiệu ứng nhẹ, tự dừng khi ẩn tab; ở trang làm việc mật độ giảm một nửa." },
+    ],
+  },
+  {
     version: "1.8.1",
     date: "2026-10-22",
     title: "Sửa tiền điện nước: không đụng quỹ nhà, chọn STK, xác nhận không còn lỗi",

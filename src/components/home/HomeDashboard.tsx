@@ -20,6 +20,7 @@ import SetupCard from "@/components/SetupCard";
 import OnboardingChecklist from "@/components/OnboardingChecklist";
 import { MyTodayCard } from "./MyTodayCard";
 import { InboxCard } from "./InboxCard";
+import { SeasonBanner, useSeasonGreeting } from "@/components/season/SeasonDecor";
 import type { FinanceSummaryDto, PlanSummaryDto } from "@/lib/types/finance";
 
 const GREETING: Record<string, string> = {
@@ -51,6 +52,7 @@ const shortcut = "p-4 rounded-2xl bg-surface-container-low/60 hover:bg-surface-c
 export default function HomeDashboard() {
   const { isLoadingSkeleton, members, rooms, peopleLoading } = useApp();
   const { session, can } = useSession();
+  const seasonGreeting = useSeasonGreeting();
   const ready = !!session?.member;
   const financeQ = useFinanceSummaryQ(ready);
   const dutyQ = useDutySummaryQ(ready);
@@ -162,7 +164,7 @@ export default function HomeDashboard() {
   const bedTotal = rooms.filter((r) => r.type === "bedroom").reduce((a, r) => a + r.capacity, 0);
   const housed = members.filter((m) => rooms.some((r) => r.id === m.room && r.type === "bedroom")).length;
   const name = session?.member?.displayName ?? "";
-  const greeting = `Chào ${session?.roleLabel && session.primaryRole !== "member" ? session.roleLabel + " " : "bạn "}${name} ${GREETING[session?.primaryRole ?? ""] ?? "👋 — Chúc bạn một ngày học tập nhiều niềm vui và bình an!"}`;
+  const greeting = `Chào ${session?.roleLabel && session.primaryRole !== "member" ? session.roleLabel + " " : "bạn "}${name} ${seasonGreeting ?? GREETING[session?.primaryRole ?? ""] ?? "👋 — Chúc bạn một ngày học tập nhiều niềm vui và bình an!"}`;
 
   // Dòng hoạt động: thông báo mới + sự kiện sắp tới (sắp theo thời gian)
   const feed = [
@@ -197,6 +199,9 @@ export default function HomeDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Lời chúc theo mùa (Mùa Vọng, Giáng Sinh, Tết…) — tự ẩn ở Thường Niên / khi người dùng tắt trang trí */}
+      <SeasonBanner />
 
       {/* VIỆC CỦA TÔI HÔM NAY (mọi thành viên) + VIỆC CẦN XỬ LÝ (người quản lý — tự ẩn với thành viên thường) */}
       <MyTodayCard />

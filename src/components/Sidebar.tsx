@@ -38,6 +38,7 @@ import { useInbox } from "@/lib/data/inbox";
 import { groupPaths, inboxKindsFor, isInPath } from "@/lib/nav-groups";
 import { ADMIN_SECTION_PERMISSIONS } from "@/lib/admin-tabs";
 import { DEFAULT_MAINTENANCE_MESSAGE } from "@/lib/modules";
+import { SeasonLogoOrnament, SeasonSidebarCorner } from "@/components/season/SeasonDecor";
 import { InboxBadge } from "./InboxBadge";
 
 export const NAV_ITEMS: {
@@ -108,8 +109,9 @@ export const Sidebar: React.FC = () => {
             onClick={() => setMobileMenuOpen(false)}
             className="flex items-center gap-3 group"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-extrabold text-xl shadow-md shadow-purple-200 group-hover:scale-105 transition-transform">
+            <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-extrabold text-xl shadow-md shadow-purple-200 group-hover:scale-105 transition-transform">
               ✝
+              <SeasonLogoOrnament />
             </div>
             <div className="flex flex-col">
               <span className="font-bold text-gray-900 leading-tight text-base group-hover:text-primary transition-colors">
@@ -201,6 +203,8 @@ export const Sidebar: React.FC = () => {
             );
           })}
         </nav>
+        {/* Cành trang trí theo mùa (cuối danh sách, cuộn cùng menu — không đè lên mục nào) */}
+        <SeasonSidebarCorner />
       </div>
 
       {/* USER & ROLE PROFILE */}

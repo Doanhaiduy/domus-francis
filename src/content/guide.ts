@@ -110,6 +110,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         ],
       },
       { t: "callout", tone: "tip", title: "Giao diện tối", text: "Bấm biểu tượng **mặt trăng/mặt trời** ở thanh trên cùng để đổi giữa giao diện sáng và tối. Muốn tự theo cài đặt của máy: **Cài đặt → Hồ sơ cá nhân → Giao diện → Hệ thống**. Ở đó cũng chọn được **cỡ chữ** (Vừa / Lớn / Rất lớn) cho dễ đọc. Lựa chọn nhớ riêng cho từng thiết bị." },
+      { t: "callout", tone: "info", title: "Giao diện theo mùa", text: "Vào Mùa Vọng, Giáng Sinh, Tết, Phục Sinh, ngày Bổn mạng… ứng dụng tự đổi trang trí (vòng nến, dây đèn, hoa mai, tuyết…) và hiện lời chúc ở Tổng quan; ngày của từng mùa tự tính theo lịch phụng vụ và âm lịch. Bấm **chip mùa** (ví dụ “Tuần I Mùa Vọng”) trên thanh trên cùng để chọn **Đầy đủ / Tĩnh / Tắt** cho máy của mình — *Tĩnh* giữ trang trí nhưng tắt mọi chuyển động. Tam Nhật Vượt Qua (Thứ Năm → Thứ Bảy Tuần Thánh) ứng dụng tự tắt hiệu ứng. Admin bật/tắt cho cả nhà ở **Quản trị → Giao diện theo mùa**." },
       { t: "callout", tone: "info", text: "Mục bị làm mờ với nhãn **Bảo trì**: Admin đang tạm ẩn phân hệ đó. Dữ liệu vẫn giữ nguyên, bật lại là dùng tiếp." },
       {
         t: "steps",

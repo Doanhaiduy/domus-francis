@@ -32,6 +32,7 @@ import {
   Sun,
   UserRound,
   ServerCog,
+  Palette,
   Rocket,
 } from "lucide-react";
 import { ADMIN_SECTION_PERMISSIONS } from "@/lib/admin-tabs";
@@ -79,6 +80,7 @@ export const CommandPalette: React.FC = () => {
     { label: "Hồ sơ cá nhân (ảnh, tài khoản nhận tiền, đồng ý dữ liệu)", href: "/cai-dat?tab=profile", icon: UserRound, category: "Điều hướng" },
     { label: "Cài đặt thông báo (tắt từng loại, giờ yên tĩnh, cài ứng dụng)", href: "/cai-dat?tab=notifications", icon: BellRing, category: "Điều hướng" },
     { label: "Quản trị hệ thống (phân quyền, tài khoản, Zalo, AI, dung lượng, nhật ký)", href: "/quan-tri", icon: ServerCog, category: "Điều hướng", perm: [...ADMIN_SECTION_PERMISSIONS] },
+    { label: "Giao diện theo mùa (Giáng Sinh, Tết, Phục Sinh…)", href: "/quan-tri?tab=season", icon: Palette, category: "Điều hướng", perm: "ui.season.manage" },
     { label: "Phiên bản & lịch sử cập nhật của ứng dụng", href: "/quan-tri?tab=version", icon: Rocket, category: "Điều hướng", perm: [...ADMIN_SECTION_PERMISSIONS] },
     { label: "Hướng dẫn sử dụng", href: "/huong-dan", icon: BookOpen, category: "Điều hướng" },
     { label: "Góp ý về ứng dụng", href: "/gop-y", icon: MessageSquareHeart, category: "Điều hướng" },

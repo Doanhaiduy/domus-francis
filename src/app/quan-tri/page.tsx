@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, HardDrive, LayoutPanelLeft, MessageCircle, Rocket, Save, ScrollText, ServerCog, ShieldCheck, Sparkles, Undo2, UserCog } from "lucide-react";
+import { AlertCircle, HardDrive, LayoutPanelLeft, MessageCircle, Palette, Rocket, Save, ScrollText, ServerCog, ShieldCheck, Sparkles, Undo2, UserCog } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
 import { errorMessage } from "@/lib/api";
@@ -24,6 +24,7 @@ import StorageTab from "./_components/StorageTab";
 import ActivityTab from "./_components/ActivityTab";
 import SystemTab from "./_components/SystemTab";
 import VersionTab from "./_components/VersionTab";
+import SeasonTab from "./_components/SeasonTab";
 
 /**
  * QUẢN TRỊ HỆ THỐNG — phần kỹ thuật/vận hành, tách khỏi Cài đặt (Cài đặt chỉ còn hồ sơ + bảo mật + thông báo của bản thân và cấu hình của lưu xá).
@@ -60,6 +61,7 @@ export default function QuanTriPage() {
       { id: "roles" as const, label: "Phân quyền & Vai trò", icon: ShieldCheck, show: roleAdmin },
       { id: "accounts" as const, label: "Tài khoản", icon: UserCog, show: can("auth.user.read") },
       { id: "modules" as const, label: "Phân hệ", icon: LayoutPanelLeft, show: can("setting.write") },
+      { id: "season" as const, label: "Giao diện theo mùa", icon: Palette, show: can("ui.season.manage") },
       { id: "zalo" as const, label: "Tích hợp Zalo", icon: MessageCircle, show: can("setting.write") },
       { id: "ai" as const, label: "Trợ lý AI", icon: Sparkles, show: !!aiStatus?.canManage },
       { id: "storage" as const, label: "Dung lượng", icon: HardDrive, show: can("system.monitor") },
@@ -168,6 +170,7 @@ export default function QuanTriPage() {
       )}
       {activeTab === "accounts" && <AccountsTab />}
       {activeTab === "modules" && <ModulesTab />}
+      {activeTab === "season" && <SeasonTab />}
       {activeTab === "zalo" && (settingsLoading ? <FormCardsSkeleton cards={2} /> : <ZaloTab draft={draft} />)}
       {activeTab === "ai" && <AiTab />}
       {activeTab === "storage" && <StorageTab />}
