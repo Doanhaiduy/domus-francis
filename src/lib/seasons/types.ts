@@ -19,6 +19,15 @@ export interface SeasonOverride {
   intensity?: Intensity;
   /** Lời chúc thay cho câu mặc định trên banner (null/rỗng = dùng mặc định). */
   greeting?: string | null;
+  /** Cho phép nút nhạc nền (chỉ có nghĩa với Giáng Sinh, Tết; mặc định bật — thành viên vẫn phải tự bấm mới phát). */
+  music?: boolean;
+}
+
+/** Nhạc nền của mùa (chỉ Giáng Sinh + Tết). `src` là địa chỉ phát; `key` đổi khi đổi bài. */
+export interface SeasonMusic {
+  key: string;
+  title: string;
+  src: string;
 }
 
 export interface SeasonConfig {
@@ -87,6 +96,8 @@ export interface SeasonState {
   showOnLogin: boolean;
   /** Lời chúc do Admin đặt (null = mặc định trong catalog). */
   greeting: string | null;
+  /** Nhạc nền có thể bật (null = không có nhạc ở mùa này / Admin tắt / Tam Nhật). Máy chủ điền ở GET /api/v1/public/season. */
+  music: SeasonMusic | null;
   /** Đếm ngược tới mốc chính của mùa (Đêm Giáng Sinh, Tết, Phục Sinh) — null nếu không có. */
   countdown: { days: number; to: "christmas" | "tet" | "easter" } | null;
   /** Nhãn mùa phụng vụ cho chip trên thanh tiêu đề (luôn có, kể cả khi Admin tắt trang trí). */

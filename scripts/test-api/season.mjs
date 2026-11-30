@@ -124,6 +124,22 @@ export async function run({ as, test, eq, ok, section, Client }) {
     eq((await put(admin, { ...original, bgLevel: "rat-dam" })).status, 400);
   });
 
+  await test("Nhạc nền: chỉ Giáng Sinh + Tết (nếu có Cloudinary); Tam Nhật/mùa khác không; Admin tắt được", async () => {
+    eq((await put(admin, { ...original, mode: "auto", manual: null, seasons: {} })).status, 200);
+    const xmas = (await at("2026-12-25T09:00:00+07:00")).json;
+    const hasCloud = !!xmas.music;
+    if (hasCloud) {
+      eq(xmas.music.key, "giang-sinh");
+      ok(/\/video\/upload\/luuxa\/seasons\/giang-sinh\.mp3$/.test(xmas.music.src), xmas.music.src);
+      eq((await at("2027-02-06T09:00:00+07:00")).json.music?.key, "tet");
+      eq((await put(admin, { ...original, seasons: { christmas: { music: false } } })).status, 200);
+      eq((await at("2026-12-25T09:00:00+07:00")).json.music, null);
+    }
+    eq((await at("2026-12-01T09:00:00+07:00")).json.music, null, "Mùa Vọng không có nhạc");
+    eq((await at("2027-03-26T09:00:00+07:00")).json.music, null, "Thứ Sáu Tuần Thánh không có nhạc");
+    eq((await at("2027-03-28T09:00:00+07:00")).json.music, null, "Phục Sinh không có nhạc");
+  });
+
   await test("Dữ liệu sai bị từ chối (chế độ lạ, mùa lạ, thủ công thiếu mùa)", async () => {
     eq((await put(admin, { ...original, mode: "party" })).status, 400);
     eq((await put(admin, { ...original, seasons: { halloween: { enabled: true } } })).status, 400);

@@ -24,7 +24,7 @@ import { useUnreadCount } from "@/lib/data/dashboard";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/lib/theme";
 import { syncAppBadge } from "@/lib/push";
-import { SeasonChip, SeasonGarland, SeasonLogoOrnament } from "@/components/season/SeasonDecor";
+import { SeasonChip, SeasonGarland, SeasonLogoOrnament, SeasonMusicButton } from "@/components/season/SeasonDecor";
 
 const ROLE_CONFIGS: Record<
   string,
@@ -146,6 +146,7 @@ export const Header: React.FC = () => {
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Mùa phụng vụ hôm nay + tùy chọn trang trí theo mùa (Đầy đủ / Tĩnh / Tắt) */}
           <SeasonChip />
+          <SeasonMusicButton />
 
           {/* ROLE-BASED QUICK ACTION BUTTON */}
           {canCreateExpense ? (

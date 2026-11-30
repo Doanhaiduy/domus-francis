@@ -252,6 +252,9 @@ export default function SeasonTab() {
                     ) : (
                       <Segmented nowrap value={o.intensity ?? DEFAULT_INTENSITY[id]} options={LEVELS} onChange={(v) => setSeason(id, { intensity: v })} />
                     )}
+                    {(id === "christmas" || id === "tet") && (
+                      <CustomToggle checked={o.music !== false} onChange={(v) => setSeason(id, { music: v })} label="Nút nhạc nền" />
+                    )}
                     <CustomInput
                       value={o.greeting ?? ""}
                       onChange={(e) => setSeason(id, { greeting: e.target.value })}

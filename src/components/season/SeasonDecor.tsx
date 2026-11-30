@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { X, Settings2, Eye } from "lucide-react";
+import { X, Settings2, Eye, Music2, Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/session";
 import { artSvg, cornerSvg, lanternSVG, lightsSvg, ornSvg, patternSvg } from "./art";
@@ -162,6 +162,39 @@ export function SeasonChip() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Nút ♪ nhạc nền (Giáng Sinh, Tết): mặc định tắt, chỉ phát khi bấm; bấm lần nữa để dừng. Tự ẩn khi mùa không có nhạc. */
+export function SeasonMusicButton() {
+  const { music, musicPlaying, toggleMusic } = useSeason();
+  if (!music) return null;
+  return (
+    <button
+      type="button"
+      onClick={toggleMusic}
+      aria-pressed={musicPlaying}
+      aria-label={musicPlaying ? `Tắt nhạc nền: ${music.title}` : `Bật nhạc nền: ${music.title}`}
+      title={musicPlaying ? `Đang phát: ${music.title} — bấm để tắt` : `Bật nhạc nền: ${music.title}`}
+      className={cn(
+        "inline-flex items-center justify-center gap-1.5 h-8 min-w-8 px-2 rounded-full border text-[11px] font-bold transition shrink-0",
+        musicPlaying ? "season-chip" : "bg-surface-container-low border-purple-50 text-gray-600 hover:border-purple-200",
+      )}
+    >
+      {musicPlaying ? (
+        <>
+          <span aria-hidden className="season-eq">
+            <i />
+            <i />
+            <i />
+          </span>
+          <Pause className="w-3.5 h-3.5" aria-hidden />
+        </>
+      ) : (
+        <Music2 className="w-4 h-4" aria-hidden />
+      )}
+      <span className="hidden lg:inline">{musicPlaying ? "Đang phát" : "Nhạc"}</span>
+    </button>
   );
 }
 

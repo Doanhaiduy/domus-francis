@@ -146,6 +146,7 @@ export function normalizeSeasonConfig(raw: unknown): SeasonConfig {
       seasons[k] = {
         enabled: typeof o.enabled === "boolean" ? o.enabled : undefined,
         intensity: isInt(o.intensity) ? o.intensity : undefined,
+        music: typeof o.music === "boolean" ? o.music : undefined,
         greeting: typeof o.greeting === "string" && o.greeting.trim() ? o.greeting.trim().slice(0, 200) : null,
       };
     }
@@ -225,6 +226,7 @@ export function resolveSeason(now: Date, input: SeasonInputs): SeasonState {
     showOnPublic: cfg.showOnPublic,
     showOnLogin: cfg.showOnLogin,
     greeting: cfg.seasons[id]?.greeting ?? null,
+    music: null,
     lit: litChip(today),
     patron: { name: input.patronName, feast: input.patronFeast, style: patronStyle(input.patronName) },
     mode: cfg.mode,

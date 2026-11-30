@@ -31,6 +31,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.10.0",
+    date: "2026-11-30",
+    title: "Nhạc nền Giáng Sinh và Tết",
+    changes: [
+      { kind: "feat", text: "Nút ♪ trên thanh tiêu đề: vào mùa Giáng Sinh phát “Hang Bê-lem (Đêm Đông)”, vào Tết phát “Tết Bình An”. Mặc định KHÔNG có tiếng — chỉ phát khi bạn bấm, bấm lần nữa để tắt; nhạc tự dừng khi ẩn ứng dụng, khi sang trang đăng nhập/công khai hoặc khi bạn chọn Tắt trang trí. Các mùa khác không có nhạc; Tam Nhật Vượt Qua luôn tắt." },
+      { kind: "feat", text: "Quản trị → Giao diện theo mùa: công tắc “Nút nhạc nền” riêng cho Giáng Sinh và Tết." },
+    ],
+  },
+  {
     version: "1.9.1",
     date: "2026-11-30",
     title: "Giao diện theo mùa: nền theo mùa",

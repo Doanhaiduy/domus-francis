@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Tx } from "@/server/db";
 import { ApiError, forbidden } from "@/server/errors";
+import { seasonMusic } from "./season-music";
 import { normalizeSeasonConfig, resolveSeason, seasonTimeline } from "@/lib/seasons/resolve";
 import { INTENSITIES, SEASON_IDS, type SeasonAdminDto, type SeasonConfig, type SeasonState } from "@/lib/seasons/types";
 
@@ -26,7 +27,10 @@ export function parseAt(raw: string | null): Date {
 }
 
 export async function getSeasonState(tx: Tx, at: Date): Promise<SeasonState> {
-  return resolveSeason(at, await loadSeasonInputs(tx));
+  const inputs = await loadSeasonInputs(tx);
+  const st = resolveSeason(at, inputs);
+  const allowed = normalizeSeasonConfig(inputs.config).seasons[st.id]?.music !== false;
+  return { ...st, music: seasonMusic(st.id, st.solemn, allowed) };
 }
 
 const Intensity = z.enum(INTENSITIES);
@@ -44,6 +48,7 @@ export const SeasonConfigBody = z.object({
         enabled: z.boolean().optional(),
         intensity: Intensity.optional(),
         greeting: z.string().trim().max(200, "Lời chúc tối đa 200 ký tự.").nullable().optional(),
+        music: z.boolean().optional(),
       }),
     )
     .default({}),

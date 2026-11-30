@@ -12,7 +12,7 @@ import useSWR from "swr";
 import { swrFetcher } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 import { isPublicSitePath } from "@/lib/public-site";
-import type { SeasonState } from "@/lib/seasons/types";
+import type { SeasonMusic, SeasonState } from "@/lib/seasons/types";
 import { seasonFx, seasonTokens, type SeasonTokens } from "./catalog";
 import type { SeasonFx } from "./fx-engine";
 
@@ -60,10 +60,14 @@ interface SeasonCtx {
   previewAt: string | null;
   fireworks: (sec?: number) => void;
   burst: () => void;
+  /** Nhạc nền có thể bật ở trang này (null = ẩn nút ♪). KHÔNG BAO GIỜ tự phát — chỉ phát sau khi người dùng bấm. */
+  music: SeasonMusic | null;
+  musicPlaying: boolean;
+  toggleMusic: () => void;
 }
 
 const Ctx = createContext<SeasonCtx | null>(null);
-const NOOP_CTX: SeasonCtx = { state: null, active: false, motion: false, decor: "full", setDecor: () => {}, tokens: null, previewAt: null, fireworks: () => {}, burst: () => {} };
+const NOOP_CTX: SeasonCtx = { state: null, active: false, motion: false, decor: "full", setDecor: () => {}, tokens: null, previewAt: null, fireworks: () => {}, burst: () => {}, music: null, musicPlaying: false, toggleMusic: () => {} };
 
 export function useSeason(): SeasonCtx {
   return useContext(Ctx) ?? NOOP_CTX;
@@ -210,6 +214,79 @@ export function SeasonProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(t);
   }, [motion, state, fireworks]);
 
-  const value = useMemo<SeasonCtx>(() => ({ state, active, motion, decor, setDecor, tokens, previewAt, fireworks, burst }), [state, active, motion, decor, setDecor, tokens, previewAt, fireworks, burst]);
+  // ---- Nhạc nền (chỉ Giáng Sinh + Tết; chỉ trong ứng dụng, không ở trang đăng nhập/công khai; người dùng "Tắt" trang trí thì không có) ----
+  const music = active && !isPublic && !isAuth ? (state?.music ?? null) : null;
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const resumeRef = useRef(false);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const stopMusic = useCallback(() => {
+    audioRef.current?.pause();
+    resumeRef.current = false;
+    setMusicPlaying(false);
+  }, []);
+  const startMusic = useCallback(
+    (m: SeasonMusic) => {
+      let a = audioRef.current;
+      if (!a) {
+        a = new Audio();
+        a.loop = true;
+        a.preload = "none";
+        a.volume = 0.35;
+        a.addEventListener("error", () => setMusicPlaying(false));
+        audioRef.current = a;
+      }
+      const el = a;
+      if (el.dataset.key !== m.key) {
+        el.src = m.src;
+        el.dataset.key = m.key;
+      }
+      try {
+        if ("mediaSession" in navigator) {
+          navigator.mediaSession.metadata = new MediaMetadata({ title: m.title, artist: "Lưu Xá Phanxicô" });
+          navigator.mediaSession.setActionHandler("pause", () => stopMusic());
+          navigator.mediaSession.setActionHandler("play", () => void el.play().then(() => setMusicPlaying(true)).catch(() => {}));
+        }
+      } catch {
+        /* trình duyệt không hỗ trợ — bỏ qua */
+      }
+      void el.play().then(() => setMusicPlaying(true)).catch(() => setMusicPlaying(false));
+    },
+    [stopMusic],
+  );
+  const toggleMusic = useCallback(() => {
+    if (!music) return;
+    if (audioRef.current && !audioRef.current.paused) stopMusic();
+    else startMusic(music);
+  }, [music, startMusic, stopMusic]);
+  // Hết nhạc ở trang/mùa này (đổi mùa, Tam Nhật, người dùng tắt trang trí, sang trang công khai) ⇒ dừng; đổi bài khi đang phát ⇒ chuyển bài
+  useEffect(() => {
+    if (!music) {
+      if (audioRef.current && !audioRef.current.paused) stopMusic();
+      return;
+    }
+    if (audioRef.current && !audioRef.current.paused && audioRef.current.dataset.key !== music.key) startMusic(music);
+  }, [music?.key, music?.src]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ẩn tab/khóa màn hình ⇒ tạm dừng, quay lại thì tiếp tục (iOS/PWA hay treo âm thanh nền)
+  useEffect(() => {
+    const h = () => {
+      const a = audioRef.current;
+      if (!a) return;
+      if (document.hidden && !a.paused) {
+        resumeRef.current = true;
+        a.pause();
+      } else if (!document.hidden && resumeRef.current) {
+        resumeRef.current = false;
+        void a.play().catch(() => setMusicPlaying(false));
+      }
+    };
+    document.addEventListener("visibilitychange", h);
+    return () => document.removeEventListener("visibilitychange", h);
+  }, []);
+  useEffect(() => () => audioRef.current?.pause(), []);
+
+  const value = useMemo<SeasonCtx>(
+    () => ({ state, active, motion, decor, setDecor, tokens, previewAt, fireworks, burst, music, musicPlaying, toggleMusic }),
+    [state, active, motion, decor, setDecor, tokens, previewAt, fireworks, burst, music, musicPlaying, toggleMusic],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
