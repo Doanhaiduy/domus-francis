@@ -21,6 +21,7 @@ import { OpsBanner } from "./OpsBanner";
 import { ConsentGate } from "./ConsentGate";
 import { InstallPrompt } from "./InstallPrompt";
 import { NotificationDeepLink } from "./NotificationDeepLink";
+import { Tour3dPromoModal } from "./tour3d/Tour3dPromoModal";
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
@@ -97,6 +98,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <ConsentGate />
       {/* Gợi ý cài ứng dụng + bật thông báo; cảnh báo khi mở trong trình duyệt của Zalo/Facebook */}
       <InstallPrompt />
+      {/* Giới thiệu tính năng Tham quan Lưu xá 3D (chỉ hiện 1 lần đầu vào app) */}
+      <Tour3dPromoModal href="/tham-quan" enabled={!!session?.member && !activeModal && !gate} userScope={session?.user.id} />
       {/* Mở từ thông báo đẩy (?n=<id>) ⇒ đánh dấu đã đọc */}
       <NotificationDeepLink />
       {/* Trợ lý AI hỏi đáp nội quy: chỉ hiện khi tính năng đã bật và có khóa API */}

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/public/JsonLd";
 import { MobileJoinBar } from "@/components/public/MobileJoinBar";
+import { Tour3dPromoModal } from "@/components/tour3d/Tour3dPromoModal";
 import { OG_DEFAULT_IMAGES, PUBLIC_HOME, SITE_CITY, SITE_KIND, SITE_REGION } from "@/lib/public-site";
 import { getSiteInfo, siteOrigin } from "@/server/public";
 
@@ -71,6 +72,7 @@ export default async function PublicLayout({ children }: { children: React.React
       <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col focus:outline-none">{children}</main>
       <SiteFooter org={org} donationEnabled={donationEnabled} tour3dEnabled={tour3dEnabled} />
       <MobileJoinBar phone={org.phone} />
+      <Tour3dPromoModal href="/tham-quan-nha" enabled={tour3dEnabled} userScope="public" />
     </div>
   );
 }

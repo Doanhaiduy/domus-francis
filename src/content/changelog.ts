@@ -31,6 +31,16 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.11.2",
+    date: "2026-12-18",
+    title: "Quảng bá Tham quan 3D lần đầu & tối ưu thanh công cụ trên điện thoại",
+    changes: [
+      { kind: "feat", text: "Hiển thị thông báo giới thiệu tính năng Tham quan Lưu xá 3D ở lần đầu mở app (kèm nút Khám phá ngay cho thành viên và trang công khai nếu được bật)." },
+      { kind: "improve", text: "Thêm nút Thu gọn / Công cụ cho thanh điều hướng 3D và tự thu gọn khi phóng to toàn màn hình trên điện thoại để giải phóng không gian quan sát." },
+      { kind: "fix", text: "Sắp xếp lại bộ chọn lớp tầng (Cắt mái / Chỉ Tầng 1 / Cả mái nhà) ở góc nhìn Tổng quan vào luồng dọc bên dưới thanh công cụ để không đè lên các nút bên phải." },
+    ],
+  },
+  {
     version: "1.11.1",
     date: "2026-12-18",
     title: "Hỗ trợ phóng to toàn màn hình 3D trên iPhone & điện thoại",

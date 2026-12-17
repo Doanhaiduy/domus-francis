@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  ChevronUp,
   Compass,
   Eye,
   HelpCircle,
@@ -28,6 +29,7 @@ import {
   RotateCcw,
   RotateCw,
   Save,
+  SlidersHorizontal,
   Sun,
   Trash2,
   User,
@@ -254,6 +256,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const [showTeleport, setShowTeleport] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
   const [furnitureItems, setFurnitureItems] = useState<FurnitureItem[]>(() => normalizeFurnitureList(initialFurniture));
@@ -446,8 +449,12 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
 
   useEffect(() => {
     if (!isFullscreen) {
+      setToolbarCollapsed(false);
       requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
       return;
+    }
+    if (window.innerWidth < 768) {
+      setToolbarCollapsed(true);
     }
     const html = document.documentElement;
     const body = document.body;
@@ -1184,180 +1191,222 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       {/* THANH CÔNG CỤ TRÊN CÙNG — MÀU HEX TƯỜNG MINH ĐẢM BẢO TƯƠNG PHẢN CAO TRÊN MỌI THEME */}
       <div
         className={cn(
-          "absolute left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none",
+          "absolute left-3 right-3 z-20 flex flex-col gap-2 pointer-events-none",
           isFullscreen ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-3"
         )}
       >
-        <div className="pointer-events-auto flex items-center gap-2 bg-[#0f172a]/85 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 shadow-xl">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#34d399] animate-pulse shrink-0" />
-          <div className="leading-tight">
-            <div className="text-xs font-extrabold text-[#f8fafc] flex items-center gap-2">
-              <span>{currentZone.name}</span>
-              <span className="px-2 py-0.5 rounded-md bg-[#7c3aed]/40 border border-[#a78bfa]/40 text-[#ede9fe] text-[10px] font-bold">
-                {currentZone.tag}
-              </span>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="pointer-events-auto flex items-center gap-2 bg-[#0f172a]/85 backdrop-blur-md px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl border border-white/20 shadow-xl">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#34d399] animate-pulse shrink-0" />
+            <div className="leading-tight">
+              <div className="text-xs font-extrabold text-[#f8fafc] flex items-center gap-2">
+                <span>{currentZone.name}</span>
+                <span className="px-2 py-0.5 rounded-md bg-[#7c3aed]/40 border border-[#a78bfa]/40 text-[#ede9fe] text-[10px] font-bold">
+                  {currentZone.tag}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 shadow-xl">
-          <button
-            type="button"
-            onClick={() => setCameraMode("first")}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
-              cameraMode === "first" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
-            )}
-            title="Góc nhìn thứ 1 nhập vai (phím 1)"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Thứ 1</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraMode("third")}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
-              cameraMode === "third" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
-            )}
-            title="Góc nhìn thứ 3 có nhân vật (phím 2)"
-          >
-            <User className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Thứ 3</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraMode("overview")}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
-              cameraMode === "overview" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
-            )}
-            title="Xem tổng quan / cắt mái (phím 3)"
-          >
-            <Video className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Tổng quan</span>
-          </button>
+          {toolbarCollapsed ? (
+            <div className="pointer-events-auto flex items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-2xl border border-white/20 shadow-xl">
+              <button
+                type="button"
+                onClick={() => setToolbarCollapsed(false)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#e2e8f0] hover:bg-white/10 transition"
+                title="Mở thanh công cụ"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#a78bfa]" />
+                <span>Công cụ</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
+                title={isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}
+              >
+                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+          ) : (
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 shadow-xl max-w-full">
+              <button
+                type="button"
+                onClick={() => setCameraMode("first")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+                  cameraMode === "first" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
+                )}
+                title="Góc nhìn thứ 1 nhập vai (phím 1)"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Thứ 1</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCameraMode("third")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+                  cameraMode === "third" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
+                )}
+                title="Góc nhìn thứ 3 có nhân vật (phím 2)"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Thứ 3</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCameraMode("overview")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+                  cameraMode === "overview" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
+                )}
+                title="Xem tổng quan / cắt mái (phím 3)"
+              >
+                <Video className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Tổng quan</span>
+              </button>
 
-          <div className="w-px h-4 bg-white/20 mx-0.5" />
+              <div className="w-px h-4 bg-white/20 mx-0.5" />
 
-          <button
-            type="button"
-            onClick={() => setLighting((m) => (m === "day" ? "night" : "day"))}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
-              lighting === "night" ? "bg-[#f59e0b] text-[#0f172a] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
-            )}
-            title="Chuyển ánh sáng Ban ngày / Buổi tối (phím N)"
-          >
-            {lighting === "night" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-[#fcd34d]" />}
-            <span className="hidden md:inline">{lighting === "night" ? "Buổi tối" : "Ban ngày"}</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setLighting((m) => (m === "day" ? "night" : "day"))}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+                  lighting === "night" ? "bg-[#f59e0b] text-[#0f172a] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
+                )}
+                title="Chuyển ánh sáng Ban ngày / Buổi tối (phím N)"
+              >
+                {lighting === "night" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-[#fcd34d]" />}
+                <span className="hidden md:inline">{lighting === "night" ? "Buổi tối" : "Ban ngày"}</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setShowTeleport((v) => !v)}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
-              showTeleport ? "bg-[#7c3aed] text-[#ffffff]" : "text-[#e2e8f0] hover:bg-white/10"
-            )}
-            title="Đi nhanh đến khu vực"
-          >
-            <MapPin className="w-3.5 h-3.5 text-[#fb7185]" />
-            <span className="hidden sm:inline">Đi nhanh</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setShowTeleport((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+                  showTeleport ? "bg-[#7c3aed] text-[#ffffff]" : "text-[#e2e8f0] hover:bg-white/10"
+                )}
+                title="Đi nhanh đến khu vực"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#fb7185]" />
+                <span className="hidden sm:inline">Đi nhanh</span>
+              </button>
 
-          {canEditLayout && (
-            <button
-              type="button"
-              onClick={() => setEditMode((v) => !v)}
-              className={cn(
-                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
-                editMode ? "bg-[#0ea5e9] text-[#ffffff] shadow-sm" : "text-[#bae6fd] hover:bg-white/10"
+              {canEditLayout && (
+                <button
+                  type="button"
+                  onClick={() => setEditMode((v) => !v)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+                    editMode ? "bg-[#0ea5e9] text-[#ffffff] shadow-sm" : "text-[#bae6fd] hover:bg-white/10"
+                  )}
+                  title="Chỉnh sửa, thêm, xóa & di chuyển giường bàn học"
+                >
+                  <Move className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{editMode ? "Đang sửa" : "Sắp xếp đồ"}</span>
+                </button>
               )}
-              title="Chỉnh sửa, thêm, xóa & di chuyển giường bàn học"
-            >
-              <Move className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{editMode ? "Đang sửa" : "Sắp xếp đồ"}</span>
-            </button>
+
+              <button
+                type="button"
+                onClick={() => teleportTo(TELEPORT_POINTS[0])}
+                className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
+                title="Về cổng chính"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSoundEnabled((v) => !v)}
+                className={cn(
+                  "p-1.5 rounded-xl transition",
+                  soundEnabled ? "bg-[#059669]/40 text-[#a7f3d0]" : "text-[#94a3b8] hover:bg-white/10"
+                )}
+                title={soundEnabled ? "Tắt tiếng (chó sủa)" : "Bật âm thanh"}
+              >
+                {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMinimap((v) => !v)}
+                className={cn("p-1.5 rounded-xl transition", showMinimap ? "bg-[#7c3aed]/50 text-[#ede9fe]" : "text-[#cbd5e1] hover:bg-white/10")}
+                title="Ẩn/hiện bản đồ nhỏ (phím M)"
+              >
+                <Layers className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowHelp((v) => !v)}
+                className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
+                title="Hướng dẫn điều khiển"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
+                title={isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}
+              >
+                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setToolbarCollapsed(true)}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold text-[#cbd5e1] hover:bg-white/10 transition"
+                title="Thu gọn thanh công cụ"
+              >
+                <ChevronUp className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Thu gọn</span>
+              </button>
+            </div>
           )}
-
-          <button
-            type="button"
-            onClick={() => teleportTo(TELEPORT_POINTS[0])}
-            className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
-            title="Về cổng chính"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSoundEnabled((v) => !v)}
-            className={cn(
-              "p-1.5 rounded-xl transition",
-              soundEnabled ? "bg-[#059669]/40 text-[#a7f3d0]" : "text-[#94a3b8] hover:bg-white/10"
-            )}
-            title={soundEnabled ? "Tắt tiếng (chó sủa)" : "Bật âm thanh"}
-          >
-            {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowMinimap((v) => !v)}
-            className={cn("p-1.5 rounded-xl transition", showMinimap ? "bg-[#7c3aed]/50 text-[#ede9fe]" : "text-[#cbd5e1] hover:bg-white/10")}
-            title="Ẩn/hiện bản đồ nhỏ (phím M)"
-          >
-            <Layers className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowHelp((v) => !v)}
-            className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
-            title="Hướng dẫn điều khiển"
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
-            title={isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}
-          >
-            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-          </button>
         </div>
+
+        {/* HÀNG 2: CHỌN LỚP TỔNG QUAN — XẾP TRONG CỘT FLEX ĐỂ KHÔNG ĐÈ THANH CÔNG CỤ BÊN PHẢI */}
+        {cameraMode === "overview" && (
+          <div className="flex justify-center">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-2xl border border-white/20 shadow-xl">
+              {(
+                [
+                  { id: "cut", label: "Cắt mái (2 tầng)" },
+                  { id: "f1", label: "Chỉ Tầng 1" },
+                  { id: "all", label: "Cả mái nhà" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setOverviewLayer(opt.id)}
+                  className={cn(
+                    "px-2.5 sm:px-3 py-1 rounded-xl text-[11px] font-bold transition",
+                    overviewLayer === opt.id ? "bg-[#7c3aed] text-[#ffffff]" : "text-[#e2e8f0] hover:bg-white/10"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-
-      {cameraMode === "overview" && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-2xl border border-white/20 shadow-xl">
-          {(
-            [
-              { id: "cut", label: "Cắt mái (2 tầng)" },
-              { id: "f1", label: "Chỉ Tầng 1" },
-              { id: "all", label: "Cả mái nhà" },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setOverviewLayer(opt.id)}
-              className={cn(
-                "px-3 py-1 rounded-xl text-[11px] font-bold transition",
-                overviewLayer === opt.id ? "bg-[#7c3aed] text-[#ffffff]" : "text-[#e2e8f0] hover:bg-white/10"
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* BẢNG SẮP XẾP NỘI THẤT TRỰC TIẾP CHO ADMIN */}
       {canEditLayout && editMode && (
-        <div className="absolute top-16 left-3 z-30 w-72 max-h-[68%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#38bdf8]/40 shadow-2xl p-3 space-y-3 text-[#f8fafc]">
+        <div
+          className={cn(
+            "absolute left-3 z-30 w-72 max-h-[68%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#38bdf8]/40 shadow-2xl p-3 space-y-3 text-[#f8fafc]",
+            cameraMode === "overview" ? "top-28 sm:top-24" : "top-16"
+          )}
+        >
           <div className="flex items-center justify-between border-b border-white/15 pb-2">
             <div className="flex items-center gap-1.5">
               <Move className="w-3.5 h-3.5 text-[#38bdf8]" />
@@ -1538,7 +1587,12 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       )}
 
       {showTeleport && (
-        <div className="absolute top-16 right-3 z-30 w-72 max-h-[70%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl p-3 space-y-3 text-[#f1f5f9]">
+        <div
+          className={cn(
+            "absolute right-3 z-30 w-72 max-h-[70%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl p-3 space-y-3 text-[#f1f5f9]",
+            cameraMode === "overview" ? "top-28 sm:top-24" : "top-16"
+          )}
+        >
           <div className="flex items-center justify-between border-b border-white/15 pb-2">
             <span className="text-xs font-extrabold text-[#f8fafc]">Đi nhanh đến khu vực</span>
             <button type="button" onClick={() => setShowTeleport(false)} className="text-[#94a3b8] hover:text-[#ffffff]">
