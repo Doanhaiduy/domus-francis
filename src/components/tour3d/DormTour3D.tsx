@@ -370,20 +370,110 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     setShowTeleport(false);
   };
 
+  const nativeFsRef = useRef(false);
+
+  const getNativeFullscreenEl = (): Element | null => {
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+  };
+
   const toggleFullscreen = () => {
-    if (!wrapperRef.current) return;
-    if (!document.fullscreenElement) {
-      wrapperRef.current.requestFullscreen().catch(() => {});
-    } else {
-      document.exitFullscreen().catch(() => {});
+    const el = wrapperRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
+    if (!el) return;
+
+    if (isFullscreen) {
+      const activeNative = getNativeFullscreenEl();
+      if (activeNative) {
+        const doc = document as Document & { webkitExitFullscreen?: () => Promise<void> | void };
+        const exitFn = doc.exitFullscreen?.bind(doc) ?? doc.webkitExitFullscreen?.bind(doc);
+        if (exitFn) {
+          Promise.resolve(exitFn()).catch(() => {});
+        }
+      }
+      nativeFsRef.current = false;
+      setIsFullscreen(false);
+      return;
     }
+
+    // iOS Safari / WebKit trên iPhone không hỗ trợ requestFullscreen cho thẻ <div>;
+    // thử API gốc trước, nếu không có hoặc bị từ chối thì bật toàn màn hình viewport (CSS fallback).
+    const reqFn = el.requestFullscreen?.bind(el) ?? el.webkitRequestFullscreen?.bind(el);
+    if (typeof reqFn === "function") {
+      try {
+        const ret = reqFn();
+        if (ret && typeof (ret as Promise<void>).then === "function") {
+          (ret as Promise<void>).then(
+            () => {
+              nativeFsRef.current = true;
+              setIsFullscreen(true);
+            },
+            () => {
+              nativeFsRef.current = false;
+              setIsFullscreen(true);
+            }
+          );
+          return;
+        }
+        nativeFsRef.current = !!getNativeFullscreenEl();
+        setIsFullscreen(true);
+        return;
+      } catch {
+        // Rơi xuống chế độ toàn màn hình CSS viewport bên dưới
+      }
+    }
+    nativeFsRef.current = false;
+    setIsFullscreen(true);
   };
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(!!document.fullscreenElement);
+    const onFs = () => {
+      const fsEl = getNativeFullscreenEl();
+      if (fsEl) {
+        nativeFsRef.current = true;
+        setIsFullscreen(true);
+      } else if (nativeFsRef.current) {
+        nativeFsRef.current = false;
+        setIsFullscreen(false);
+      }
+    };
     document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) {
+      requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+      return;
+    }
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !nativeFsRef.current) {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    const rafId = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onEsc);
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [isFullscreen]);
 
   // Các hàm thao tác đồ nội thất cho Admin
   const updateSelectedItem = useCallback((updater: (cur: FurnitureItem) => FurnitureItem) => {
@@ -601,7 +691,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
-    const ro = new ResizeObserver(() => {
+    const syncSize = () => {
       const w = container.clientWidth;
       const h = container.clientHeight;
       if (!w || !h) return;
@@ -611,8 +701,12 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       composer.setSize(w, h);
       if (ssaoPass) ssaoPass.setSize(w, h);
       bloomPass.resolution.set(w, h);
-    });
+    };
+    const ro = new ResizeObserver(syncSize);
     ro.observe(container);
+    window.addEventListener("resize", syncSize);
+    window.addEventListener("orientationchange", syncSize);
+    window.visualViewport?.addEventListener("resize", syncSize);
 
     const keys = new Set<string>();
     const raycaster = new THREE.Raycaster();
@@ -999,6 +1093,9 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      window.removeEventListener("resize", syncSize);
+      window.removeEventListener("orientationchange", syncSize);
+      window.visualViewport?.removeEventListener("resize", syncSize);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -1076,15 +1173,21 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     <div
       ref={wrapperRef}
       className={cn(
-        "relative w-full overflow-hidden bg-[#0f172a] border border-white/20 shadow-xl select-none",
-        isFullscreen ? "fixed inset-0 z-50 rounded-none border-0 h-screen" : "rounded-3xl",
-        className
+        "overflow-hidden bg-[#0f172a] shadow-xl select-none",
+        isFullscreen
+          ? "fixed inset-0 z-[999] w-[100vw] h-[100dvh] rounded-none border-0"
+          : cn("relative w-full rounded-3xl border border-white/20", className)
       )}
     >
       <div ref={mountRef} className="w-full h-full touch-none cursor-grab active:cursor-grabbing" />
 
       {/* THANH CÔNG CỤ TRÊN CÙNG — MÀU HEX TƯỜNG MINH ĐẢM BẢO TƯƠNG PHẢN CAO TRÊN MỌI THEME */}
-      <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div
+        className={cn(
+          "absolute left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none",
+          isFullscreen ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-3"
+        )}
+      >
         <div className="pointer-events-auto flex items-center gap-2 bg-[#0f172a]/85 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 shadow-xl">
           <span className="w-2.5 h-2.5 rounded-full bg-[#34d399] animate-pulse shrink-0" />
           <div className="leading-tight">
@@ -1498,7 +1601,10 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           }}
           onPointerUp={resetJoy}
           onPointerCancel={resetJoy}
-          className="md:hidden absolute bottom-5 left-5 z-20 w-24 h-24 rounded-full bg-[#0f172a]/60 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center touch-none"
+          className={cn(
+            "md:hidden absolute left-5 z-20 w-24 h-24 rounded-full bg-[#0f172a]/60 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center touch-none",
+            isFullscreen ? "bottom-[max(1.25rem,env(safe-area-inset-bottom))]" : "bottom-5"
+          )}
         >
           <div
             className="w-10 h-10 rounded-full bg-[#7c3aed] border-2 border-white shadow-md transition-transform duration-75"
@@ -1508,7 +1614,12 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       )}
 
       {showMinimap && (
-        <div className="absolute bottom-3 right-3 z-20">
+        <div
+          className={cn(
+            "absolute right-3 z-20",
+            isFullscreen ? "bottom-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-3"
+          )}
+        >
           <Minimap2D playerX={hudPose.x} playerZ={hudPose.z} playerYaw={hudPose.yaw} floor={hudPose.floor} onTeleport={teleportTo} />
         </div>
       )}

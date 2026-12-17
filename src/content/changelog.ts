@@ -31,6 +31,14 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.11.1",
+    date: "2026-12-18",
+    title: "Hỗ trợ phóng to toàn màn hình 3D trên iPhone & điện thoại",
+    changes: [
+      { kind: "fix", text: "Sửa nút phóng to toàn màn hình trên trang Tham quan Lưu xá 3D cho iPhone / iOS Safari và trình duyệt điện thoại (bổ sung chế độ toàn màn hình khung nhìn 100dvh, khóa cuộn nền, tự co giãn khung WebGL khi xoay màn hình và né vùng tai thỏ / thanh Home)." },
+    ],
+  },
+  {
     version: "1.11.0",
     date: "2026-12-17",
     title: "Tham quan Lưu xá 3D tương tác",
