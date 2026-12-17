@@ -144,7 +144,7 @@ const OTHER: Record<"privacy" | "terms", { href: string; title: string; blurb: s
   terms: { href: LEGAL_PATHS.privacy, title: "Chính sách bảo mật", blurb: "Dữ liệu nào được thu thập, dùng vào việc gì, bảo vệ ra sao và quyền của bạn." },
 };
 
-export function LegalDocument({ doc, org, donationEnabled, current }: { doc: LegalDoc; org: PublicOrgInfo; donationEnabled?: boolean; current: "privacy" | "terms" }) {
+export function LegalDocument({ doc, org, donationEnabled, tour3dEnabled, current }: { doc: LegalDoc; org: PublicOrgInfo; donationEnabled?: boolean; tour3dEnabled?: boolean; current: "privacy" | "terms" }) {
   const other = OTHER[current];
   const toc = (
     <ol className="space-y-0.5 text-sm">
@@ -161,7 +161,7 @@ export function LegalDocument({ doc, org, donationEnabled, current }: { doc: Leg
 
   return (
     <>
-      <PublicHeader org={org} donationEnabled={donationEnabled} />
+      <PublicHeader org={org} donationEnabled={donationEnabled} tour3dEnabled={tour3dEnabled} />
       <PageHero eyebrow="Pháp lý" title={doc.title} subtitle={doc.subtitle}>
         <ul className="mt-6 flex flex-wrap gap-2 text-xs font-semibold" aria-label="Thông tin văn bản">
           <li className="inline-flex items-center gap-1.5 rounded-full bg-[#ffffff]/15 px-3 py-1"><FileText className="w-3.5 h-3.5" aria-hidden />Phiên bản {LEGAL_VERSION}</li>

@@ -1,0 +1,51 @@
+import "server-only";
+import type { Tx } from "../db";
+import { forbidden } from "../errors";
+import type { TourBoardAbsence, TourBoardData, TourMemberQrItem } from "@/components/tour3d/boardData";
+
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export async function getTour3dBoard(tx: Tx): Promise<TourBoardData> {
+  const j = (await tx.query<{ j: Row | null }>("SELECT app.fn_tour_3d_board() AS j")).rows[0]?.j;
+  if (!j) throw forbidden("Bạn cần đăng nhập và có quyền xem danh bạ thành viên.");
+
+  const rawAbsences = Array.isArray(j.absences) ? (j.absences as Row[]) : [];
+  const absences: TourBoardAbsence[] = rawAbsences
+    .map((a) => {
+      const startsOn = String(a.startsOn ?? "").trim();
+      const endsOn = String(a.endsOn ?? "").trim();
+      const dateRange = startsOn && endsOn ? (startsOn === endsOn ? startsOn : `${startsOn} - ${endsOn}`) : startsOn || endsOn;
+      return {
+        memberId: String(a.memberId ?? ""),
+        name: String(a.name ?? "").trim(),
+        startsOn,
+        endsOn,
+        dateRange,
+      };
+    })
+    .filter((a) => a.name);
+
+  const rawQrs = Array.isArray(j.memberQrs) ? (j.memberQrs as Row[]) : [];
+  const memberQrs: TourMemberQrItem[] = rawQrs.map((q) => ({
+    memberId: String(q.memberId ?? ""),
+    displayName: String(q.displayName ?? q.fullName ?? "").trim(),
+    fullName: String(q.fullName ?? q.displayName ?? "").trim(),
+    roomCode: q.roomCode ? String(q.roomCode) : null,
+    bankBin: q.bankBin ? String(q.bankBin) : null,
+    bankName: String(q.bankName ?? ""),
+    accountNo: String(q.accountNo ?? ""),
+    accountName: String(q.accountName ?? ""),
+    qrFileId: q.qrFileId ? String(q.qrFileId) : null,
+    note: q.note ? String(q.note) : null,
+  }));
+
+  return {
+    isAuthenticatedData: true,
+    houseHead: String(j.houseHead ?? "").trim(),
+    members: Array.isArray(j.members) ? j.members.map((x) => String(x).trim()).filter(Boolean) : [],
+    dutyWeekStart: j.dutyWeekStart ? String(j.dutyWeekStart) : null,
+    dutyMembers: Array.isArray(j.dutyMembers) ? j.dutyMembers.map((x) => String(x).trim()).filter(Boolean) : [],
+    absences,
+    memberQrs,
+  };
+}

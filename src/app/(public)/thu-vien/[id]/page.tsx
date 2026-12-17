@@ -37,7 +37,7 @@ export default async function AlbumPage({ params }: { params: { id: string } }) 
   const date = new Date(album.takenOn + "T00:00:00").toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
   return (
     <>
-      <PublicHeader org={site.org} section="thu-vien" donationEnabled={site.donationEnabled} />
+      <PublicHeader org={site.org} section="thu-vien" donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} />
       <PageHero eyebrow="Thư viện ảnh" title={album.title} subtitle={[date, album.location].filter(Boolean).join(" · ")} />
       <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 space-y-10">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -51,7 +51,7 @@ export default async function DonatePage({ searchParams }: { searchParams: { nam
 
   return (
     <>
-      <PublicHeader org={site.org} section="ung-ho" donationEnabled />
+      <PublicHeader org={site.org} section="ung-ho" donationEnabled tour3dEnabled={site.tour3dEnabled} />
       <PageHero eyebrow="Ủng hộ" title="Đồng hành cùng mái nhà chung" subtitle="Mỗi đóng góp, dù nhỏ, giúp lưu xá duy trì sinh hoạt và nâng đỡ các bạn sinh viên xa nhà." />
 
       <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 py-10 space-y-10">

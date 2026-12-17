@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const { org, donationEnabled } = await getSiteInfo();
+  const { org, donationEnabled, tour3dEnabled } = await getSiteInfo();
   const origin = siteOrigin();
   // Thông tin tổ chức cho công cụ tìm kiếm (Knowledge Panel / tên site): một lần cho mọi trang công khai; trang con tham chiếu "@id".
   const orgLd = {
@@ -69,7 +69,7 @@ export default async function PublicLayout({ children }: { children: React.React
     <div className="min-h-screen flex flex-col bg-surface">
       <JsonLd data={orgLd} />
       <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col focus:outline-none">{children}</main>
-      <SiteFooter org={org} donationEnabled={donationEnabled} />
+      <SiteFooter org={org} donationEnabled={donationEnabled} tour3dEnabled={tour3dEnabled} />
       <MobileJoinBar phone={org.phone} />
     </div>
   );

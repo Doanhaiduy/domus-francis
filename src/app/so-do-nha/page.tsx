@@ -30,7 +30,9 @@ import {
   Home,
   ChevronRight,
   ShieldAlert,
+  Boxes,
 } from "lucide-react";
+import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
 import type { Room, Floor, RoomType, Member } from "@/lib/types/members";
@@ -464,6 +466,13 @@ export default function SoDoNhaPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          <Link
+            href="/tham-quan"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-tr from-[#5f3add] to-[#7857f8] text-white text-xs font-bold shadow-sm shadow-purple-200 hover:opacity-95 active:scale-95 transition"
+          >
+            <Boxes className="w-4 h-4" />
+            <span>Tham quan 3D</span>
+          </Link>
           {/* View Mode Switcher: Canvas vs Cards */}
           <div className="flex items-center p-1 bg-gray-100 rounded-2xl border border-gray-200">
             <button

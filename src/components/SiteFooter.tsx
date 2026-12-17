@@ -40,7 +40,7 @@ function LegalLinks({ newTab = false }: { newTab?: boolean }) {
   );
 }
 
-export function SiteFooter({ org, variant = "full", className, donationEnabled = false, feedbackHref }: { org?: PublicOrgInfo | null; variant?: "full" | "compact" | "minimal"; className?: string; donationEnabled?: boolean; /** Liên kết "Góp ý" (chỉ kiểu compact — trong ứng dụng, sau đăng nhập) */ feedbackHref?: string }) {
+export function SiteFooter({ org, variant = "full", className, donationEnabled = false, tour3dEnabled = false, feedbackHref }: { org?: PublicOrgInfo | null; variant?: "full" | "compact" | "minimal"; className?: string; donationEnabled?: boolean; tour3dEnabled?: boolean; /** Liên kết "Góp ý" (chỉ kiểu compact — trong ứng dụng, sau đăng nhập) */ feedbackHref?: string }) {
   const o = org ?? FALLBACK;
   const year = new Date().getFullYear();
   const copyright = `© ${year} ${o.houseName}. Bảo lưu mọi quyền.`;
@@ -117,6 +117,7 @@ export function SiteFooter({ org, variant = "full", className, donationEnabled =
             <li><Link href="/tin-tuc?muc=tuyen-sinh" className="hover:text-primary">Thông tin tuyển sinh</Link></li>
             <li><Link href="/hoi-dap" className="hover:text-primary">Hỏi đáp</Link></li>
             <li><Link href="/thu-vien" className="hover:text-primary">Thư viện ảnh</Link></li>
+            {tour3dEnabled && <li><Link href="/tham-quan-nha" className="hover:text-primary">Tham quan 3D lưu xá</Link></li>}
             <li><Link href="/lien-he#dang-ky" className="hover:text-primary">Liên hệ &amp; đăng ký tìm hiểu</Link></li>
             {donationEnabled && <li><Link href="/ung-ho" className="hover:text-primary">Ủng hộ lưu xá</Link></li>}
             <li><Link href="/dang-nhap" className="hover:text-primary">Đăng nhập thành viên</Link></li>

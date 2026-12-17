@@ -257,6 +257,18 @@ export const SETTING_CATALOG: Record<string, SettingCatalogEntry> = {
     label: "Hiện số chỗ trống ở trang “Vào ở lưu xá”",
     help: "Chỗ trống = sức chứa các phòng ngủ đang dùng trừ số người đang ở. Tắt nếu không muốn công bố trên trang công khai.",
   },
+  "org.tour_3d_dogs": {
+    hidden: "Đổi tên trực tiếp trong giao diện Tham quan 3D (/tham-quan).",
+    label: "Tên 2 chú chó Tham quan 3D",
+  },
+  "org.tour_3d_furniture": {
+    hidden: "Sắp xếp trực tiếp ngay trong giao diện Tham quan 3D (/tham-quan).",
+    label: "Bố cục nội thất Tham quan 3D",
+  },
+  "org.tour_3d_public": {
+    label: "Công khai trang Tham quan lưu xá 3D",
+    help: "Mặc định chỉ thành viên đã đăng nhập xem được ở /tham-quan. Bật để mở trang công khai /tham-quan-nha cho khách tìm hiểu lưu xá.",
+  },
 
   // --- Quyền riêng tư ---
   "privacy.left_member_retention_days": {

@@ -92,7 +92,12 @@ apply-changes*.mjs
 !/kiem-dinh/sql/
 # Công cụ phụ trợ (bộ nhớ của trợ lý lập trình)
 .serena/
+# Nhạc nền theo mùa (bản gốc, có bản quyền): chỉ tải lên Cloudinary bằng scripts/ops/upload-season-music.mjs, KHÔNG commit
+/nhac/
 
 # Bản xuất phiên làm việc với Claude — có thể chứa khóa/token dán trong cuộc trò chuyện, KHÔNG commit
 claude-session-*.json
 claude-session-*.md
+
+# Video/ảnh tham chiếu dựng cảnh tham quan 3D — chứa người ở + nội thất thật, KHÔNG commit
+/video/

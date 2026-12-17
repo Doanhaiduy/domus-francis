@@ -33,7 +33,7 @@ export default async function FaqPage() {
   };
   return (
     <>
-      <PublicHeader org={site.org} section="hoi-dap" donationEnabled={site.donationEnabled} />
+      <PublicHeader org={site.org} section="hoi-dap" donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} />
       <PageHero eyebrow="Hỏi đáp" title="Câu hỏi thường gặp" subtitle="Giải đáp nhanh những điều các bạn sinh viên và phụ huynh thường quan tâm." />
       {faqs.length > 0 && <JsonLd data={jsonLd} />}
 

@@ -2,11 +2,13 @@
 
 // Ẩn/hiện phân hệ: Admin tạm khóa phân hệ không dùng tới — thanh bên làm mờ + nhãn "Bảo trì", mở trang thấy lời nhắn.
 import React, { useEffect, useMemo, useState } from "react";
-import { LayoutPanelLeft, Wrench, Save, Undo2 } from "lucide-react";
+import Link from "next/link";
+import { LayoutPanelLeft, Wrench, Save, Undo2, Boxes, ExternalLink } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { ToggleListSkeleton } from "@/components/settings/TabSkeletons";
 import { errorMessage } from "@/lib/api";
 import { modulesApi, useModules } from "@/lib/data/modules";
+import { refreshSettings, settingsApi, useSettings } from "@/lib/data/settings";
 import { DEFAULT_MAINTENANCE_MESSAGE, TOGGLEABLE_MODULES, type DisabledModules } from "@/lib/modules";
 import { CustomToggle } from "@/components/ui/FormControls";
 import { sameSettingValue } from "@/lib/types/settings";
@@ -14,8 +16,26 @@ import { sameSettingValue } from "@/lib/types/settings";
 export default function ModulesTab() {
   const { showToast } = useApp();
   const { disabled, canManage, isLoading } = useModules();
+  const { settings, mutate: mutateSettings } = useSettings(true);
+  const tourSetting = settings.find((s) => s.key === "org.tour_3d_public");
+  const tourPublic = tourSetting?.value === true;
+  const [savingTourPublic, setSavingTourPublic] = useState(false);
   const [draft, setDraft] = useState<DisabledModules>({});
   const [saving, setSaving] = useState(false);
+
+  const toggleTourPublic = async (next: boolean) => {
+    if (!canManage || !tourSetting) return;
+    setSavingTourPublic(true);
+    try {
+      await settingsApi.save([{ key: "org.tour_3d_public", value: next, version: tourSetting.version }]);
+      await Promise.all([mutateSettings(), refreshSettings()]);
+      showToast("success", next ? "Đã bật trang Tham quan 3D công khai (/tham-quan-nha)." : "Đã chuyển Tham quan 3D về chế độ chỉ nội bộ (/tham-quan).");
+    } catch (e) {
+      showToast("error", errorMessage(e));
+    } finally {
+      setSavingTourPublic(false);
+    }
+  };
 
   useEffect(() => setDraft(disabled), [JSON.stringify(disabled)]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = useMemo(() => !sameSettingValue(draft, disabled), [draft, disabled]);
@@ -122,6 +142,50 @@ export default function ModulesTab() {
             </button>
           </div>
         )}
+      </div>
+
+      <div className="bg-white rounded-3xl p-4 sm:p-6 border border-purple-50 shadow-xs flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-purple-100 text-primary flex items-center justify-center shrink-0">
+              <Boxes className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-bold text-gray-900 text-sm">Tham quan lưu xá 3D — Chế độ công khai</h3>
+                {tourPublic ? (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                    Đang công khai (/tham-quan-nha)
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold">
+                    Chỉ nội bộ (/tham-quan)
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-gray-500 leading-relaxed mt-0.5">
+                Khi tắt (mặc định), chỉ thành viên đã đăng nhập mới xem được mô hình 3D nhà lưu xá. Khi bật, trang công khai <code className="text-purple-700 font-semibold">/tham-quan-nha</code> sẽ mở cho khách tìm hiểu lưu xá và hiện trên thanh menu công khai.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 mt-2 text-[11px] font-semibold">
+                <Link href="/tham-quan" className="inline-flex items-center gap-1 text-primary hover:underline">
+                  Mở bản nội bộ <ExternalLink className="w-3 h-3" />
+                </Link>
+                {tourPublic && (
+                  <Link href="/tham-quan-nha" target="_blank" className="inline-flex items-center gap-1 text-emerald-700 hover:underline">
+                    Mở trang công khai <ExternalLink className="w-3 h-3" />
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="shrink-0">
+            <CustomToggle
+              checked={tourPublic}
+              onChange={toggleTourPublic}
+              disabled={!canManage || !tourSetting || savingTourPublic}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

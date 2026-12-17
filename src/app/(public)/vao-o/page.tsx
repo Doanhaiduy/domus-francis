@@ -167,7 +167,7 @@ export default async function AdmissionPage() {
 
   return (
     <>
-      <PublicHeader org={org} section="vao-o" donationEnabled={site.donationEnabled} />
+      <PublicHeader org={org} section="vao-o" donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} />
       <JsonLd data={jsonLd} />
       <PageHero eyebrow="Vào ở lưu xá" title={`Vào ở ${org.houseName}`} subtitle={admissionIntro(org)}>
         <div className="mt-6 flex flex-wrap gap-2.5">

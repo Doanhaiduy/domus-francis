@@ -70,7 +70,7 @@ export default async function PublicHomePage({ searchParams }: { searchParams: S
 
   return (
     <>
-      <PublicHeader org={org} section="tin-tuc" activeCategory={cat} donationEnabled={site.donationEnabled} />
+      <PublicHeader org={org} section="tin-tuc" activeCategory={cat} donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} />
 
       {/* HERO */}
       <section className="season-hero relative overflow-hidden bg-gradient-to-br from-[#4d2dbf] via-[#5f3add] to-[#7857f8] text-white">

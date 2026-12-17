@@ -1,0 +1,1556 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  Compass,
+  Eye,
+  HelpCircle,
+  Layers,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Moon,
+  Move,
+  Plus,
+  QrCode,
+  RotateCcw,
+  RotateCw,
+  Save,
+  Sun,
+  Trash2,
+  User,
+  Video,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { buildArchitecture } from "./buildArchitecture";
+import { buildExterior } from "./buildExterior";
+import { buildInterior, buildMovableFurnitureGroup } from "./buildInterior";
+import { createCharacter, updateCharacterAnimation } from "./character";
+import {
+  DEFAULT_DOG_NAMES,
+  createYardDogs,
+  disposeYardDogs,
+  normalizeDogNames,
+  triggerDogBark,
+  updateYardDogNames,
+  updateYardDogs,
+  type DogAgent,
+  type DogNames,
+} from "./dogs";
+import {
+  DEFAULT_FURNITURE,
+  FURNITURE_CATALOG,
+  FURNITURE_KIND_LIST,
+  normalizeFurnitureList,
+  type FurnitureItem,
+  type FurnitureKind,
+} from "./furnitureData";
+import {
+  DRIVEWAY_SLOPE,
+  GATE_ELEVATION,
+  LOT,
+  MAIN_GATE,
+  STAIR,
+  TELEPORT_POINTS,
+  Y_F1,
+  Y_F2,
+  Y_GROUND,
+  detectZone,
+  sx,
+  sz,
+  type ColliderBox,
+  type TeleportPoint,
+  type TourZone,
+} from "./layout";
+import { Minimap2D } from "./Minimap2D";
+import { updateQrBoardTexture, updateWhiteboardTexture } from "./boardCanvas";
+import type { TourBoardData } from "./boardData";
+import { TourQrBoardModal } from "./TourQrBoardModal";
+import { createTourTextures, type TourTextures } from "./textures";
+
+type CameraMode = "third" | "first" | "overview";
+type OverviewLayer = "all" | "cut" | "f1";
+type LightingMode = "day" | "night";
+
+export interface DormTour3DProps {
+  houseName?: string;
+  initialMode?: LightingMode;
+  className?: string;
+  initialFurniture?: unknown;
+  initialDogNames?: unknown;
+  boardData?: TourBoardData | null;
+  canEditLayout?: boolean;
+  onSaveFurniture?: (items: FurnitureItem[]) => Promise<void>;
+  onSaveDogNames?: (names: DogNames) => Promise<void>;
+}
+
+function resolveHeightAt(x: number, z: number, prevY: number): number {
+  // Khúc 1 cầu thang: dọc tường Nam (z: f1MinZ..f1MaxZ, x: f1MaxX -> f1MinX)
+  if (x >= STAIR.f1MinX - 0.05 && x <= STAIR.f1MaxX + 0.06 && z >= STAIR.f1MinZ - 0.06 && z <= STAIR.f1MaxZ + 0.06) {
+    if (prevY <= STAIR.landY + 0.38) {
+      const t1 = Math.max(0, Math.min(1, (STAIR.f1MaxX - x) / (STAIR.f1MaxX - STAIR.f1MinX)));
+      return Y_F1 + t1 * (STAIR.landY - Y_F1);
+    }
+  }
+
+  // Chiếu nghỉ góc Tây-Nam
+  if (x >= STAIR.landMinX - 0.06 && x <= STAIR.landMaxX + 0.06 && z >= STAIR.landMinZ - 0.06 && z <= STAIR.landMaxZ + 0.06) {
+    if (prevY >= Y_F1 + 0.35 && prevY <= STAIR.landY + 0.55) {
+      return STAIR.landY;
+    }
+  }
+
+  // Khúc 2 cầu thang: dọc tường Tây (z: f2BotZ -> f2TopZ), chỉ leo khi đã từ chiếu nghỉ hoặc từ T2 đi xuống
+  if (x >= STAIR.f2MinX - 0.06 && x <= STAIR.f2MaxX + 0.06 && z >= STAIR.f2TopZ - 0.1 && z <= STAIR.f2BotZ + 0.06) {
+    if (prevY >= STAIR.landY - 0.38) {
+      const t2 = Math.max(0, Math.min(1, (STAIR.f2BotZ - z) / (STAIR.f2BotZ - STAIR.f2TopZ)));
+      return STAIR.landY + t2 * (Y_F2 - STAIR.landY);
+    }
+    // Dưới gầm cầu thang (truy cập cửa Nhà để xe & bình nước): giữ nền Tầng 1
+    return Y_F1;
+  }
+
+  const inF2Main = x >= sx(167) && x <= sx(376) && z >= sz(67) && z <= sz(249);
+  const inF2East = x >= sx(376) && x <= sx(448) && z >= sz(67) && z <= sz(278);
+  const inStairHole = x >= STAIR.landMinX && x <= STAIR.f2MaxX && z >= STAIR.f2TopZ && z <= STAIR.landMaxZ;
+  if (prevY >= Y_F2 - 0.65 && (inF2Main || inF2East) && !inStairHole) {
+    return Y_F2;
+  }
+
+  if (x >= sx(107) && x < sx(167) && z >= sz(99) && z <= sz(249)) return Y_F1 - 0.04;
+  if ((x >= sx(167) && x <= sx(376) && z >= sz(67) && z <= sz(249)) || (x >= sx(376) && x <= sx(448) && z >= sz(67) && z <= sz(273))) {
+    return Y_F1;
+  }
+  if (x >= sx(498) && x <= sx(661) && z >= sz(13) && z <= sz(128)) return 0.1;
+
+  // Hành lang gạch bông trước nhà & bên phải hơi tôn cao 2.5cm
+  if (
+    (x >= sx(167) && x <= sx(376) && z >= sz(249) && z <= sz(295)) ||
+    (x >= sx(448) && x <= sx(488) && z >= sz(135) && z <= sz(295))
+  ) {
+    return 0.025;
+  }
+
+  // Dốc lối vào cổng kéo & mặt đường ngoài cổng (+1.35m)
+  if (x >= DRIVEWAY_SLOPE.minX - 0.1 && x <= DRIVEWAY_SLOPE.maxX + 0.1 && z >= DRIVEWAY_SLOPE.yardZ) {
+    if (z >= DRIVEWAY_SLOPE.gateZ) return GATE_ELEVATION;
+    const t = Math.max(0, Math.min(1, (z - DRIVEWAY_SLOPE.yardZ) / (DRIVEWAY_SLOPE.gateZ - DRIVEWAY_SLOPE.yardZ)));
+    return t * GATE_ELEVATION;
+  }
+
+  return Y_GROUND;
+}
+
+function hitsCollider(x: number, y: number, z: number, radius: number, colliders: ColliderBox[]): boolean {
+  const inGateCorridor = Math.abs(x - MAIN_GATE.centerX) < MAIN_GATE.width * 0.42;
+  const maxAllowedZ = inGateCorridor ? LOT.maxZ + 2.4 : LOT.maxZ - 0.35;
+  if (x < LOT.minX + 0.35 || x > LOT.maxX - 0.35 || z < LOT.minZ + 0.35 || z > maxAllowedZ) return true;
+
+  const foot = y + 0.35;
+  const head = y + 1.55;
+  for (const c of colliders) {
+    if (head <= c.minY || foot >= c.maxY) continue;
+    if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function disposeMeshesOnly(root: THREE.Object3D) {
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+      else obj.material.dispose();
+    }
+  });
+  root.clear();
+}
+
+function createSkyDome(): { mesh: THREE.Mesh; uniforms: { uNight: { value: number } } } {
+  const uniforms = { uNight: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms,
+    vertexShader: `
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uNight;
+      varying vec3 vWorldDir;
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      void main() {
+        float h = clamp(vWorldDir.y, 0.0, 1.0);
+        vec3 dayHorizon = vec3(0.86, 0.93, 0.99);
+        vec3 dayZenith  = vec3(0.32, 0.58, 0.91);
+        vec3 dayCol = mix(dayHorizon, dayZenith, pow(h, 0.55));
+
+        vec3 nightHorizon = vec3(0.11, 0.16, 0.28);
+        vec3 nightZenith  = vec3(0.025, 0.045, 0.11);
+        vec3 nightCol = mix(nightHorizon, nightZenith, pow(h, 0.65));
+
+        vec3 col = mix(dayCol, nightCol, uNight);
+
+        if (uNight > 0.2 && h > 0.12) {
+          float s = hash(floor(vWorldDir * 220.0));
+          if (s > 0.9965) {
+            col += vec3(0.85, 0.9, 1.0) * smoothstep(0.2, 0.9, uNight) * 0.75;
+          }
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(85, 24, 16), mat);
+  return { mesh, uniforms };
+}
+
+export const DormTour3D: React.FC<DormTour3DProps> = ({
+  houseName = "Lưu Xá Phanxicô",
+  initialMode = "day",
+  className,
+  initialFurniture,
+  initialDogNames,
+  boardData,
+  canEditLayout = false,
+  onSaveFurniture,
+  onSaveDogNames,
+}) => {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const mountRef = useRef<HTMLDivElement>(null);
+
+  const [webglError, setWebglError] = useState<string | null>(null);
+  const [cameraMode, setCameraMode] = useState<CameraMode>("first");
+  const [overviewLayer, setOverviewLayer] = useState<OverviewLayer>("cut");
+  const [lighting, setLighting] = useState<LightingMode>(initialMode);
+  const [showMinimap, setShowMinimap] = useState(true);
+  const [showHelp, setShowHelp] = useState(false);
+  const [showTeleport, setShowTeleport] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+
+  const [furnitureItems, setFurnitureItems] = useState<FurnitureItem[]>(() => normalizeFurnitureList(initialFurniture));
+  const [dogNames, setDogNames] = useState<DogNames>(() => normalizeDogNames(initialDogNames));
+  const [editMode, setEditMode] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const [currentZone, setCurrentZone] = useState<TourZone>(() => detectZone(TELEPORT_POINTS[0].x, TELEPORT_POINTS[0].y, TELEPORT_POINTS[0].z));
+  const [hudPose, setHudPose] = useState<{ x: number; z: number; yaw: number; floor: 1 | 2 }>({
+    x: TELEPORT_POINTS[0].x,
+    z: TELEPORT_POINTS[0].z,
+    yaw: TELEPORT_POINTS[0].yaw,
+    floor: 1,
+  });
+
+  const furnitureRef = useRef<FurnitureItem[]>(furnitureItems);
+  const dogNamesRef = useRef<DogNames>(dogNames);
+  const boardDataRef = useRef<TourBoardData | null | undefined>(boardData);
+  const texturesRef = useRef<TourTextures | null>(null);
+  const yardDogsRef = useRef<DogAgent[]>([]);
+  const editModeRef = useRef(editMode);
+  const selectedIdRef = useRef<string | null>(selectedId);
+  const soundEnabledRef = useRef(soundEnabled);
+  const rebuildFurnitureRef = useRef<((items: FurnitureItem[]) => void) | null>(null);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    boardDataRef.current = boardData;
+    if (texturesRef.current) {
+      updateWhiteboardTexture(texturesRef.current.whiteboard, boardData);
+      updateQrBoardTexture(texturesRef.current.qrBoard, boardData);
+    }
+  }, [boardData]);
+
+  useEffect(() => {
+    furnitureRef.current = furnitureItems;
+    rebuildFurnitureRef.current?.(furnitureItems);
+  }, [furnitureItems]);
+
+  useEffect(() => {
+    dogNamesRef.current = dogNames;
+    updateYardDogNames(yardDogsRef.current, dogNames);
+  }, [dogNames]);
+
+  useEffect(() => {
+    editModeRef.current = editMode;
+    if (!editMode) setSelectedId(null);
+  }, [editMode]);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!editMode && initialFurniture !== undefined) {
+      setFurnitureItems(normalizeFurnitureList(initialFurniture));
+    }
+  }, [initialFurniture, editMode]);
+
+  useEffect(() => {
+    if (!editMode && initialDogNames !== undefined) {
+      setDogNames(normalizeDogNames(initialDogNames));
+    }
+  }, [initialDogNames, editMode]);
+
+  const stateRef = useRef({
+    cameraMode: "first" as CameraMode,
+    overviewLayer: "cut" as OverviewLayer,
+    lighting: initialMode as LightingMode,
+    px: TELEPORT_POINTS[0].x,
+    py: TELEPORT_POINTS[0].y,
+    pz: TELEPORT_POINTS[0].z,
+    vx: 0,
+    vz: 0,
+    bobPhase: 0,
+    playerYaw: TELEPORT_POINTS[0].yaw,
+    camYaw: TELEPORT_POINTS[0].yaw,
+    camPitch: 0.05,
+    thirdDist: 3.0,
+    ovYaw: 0.48,
+    ovPitch: 0.68,
+    ovDist: 23,
+    joyX: 0,
+    joyY: 0,
+  });
+
+  useEffect(() => {
+    stateRef.current.cameraMode = cameraMode;
+  }, [cameraMode]);
+  useEffect(() => {
+    stateRef.current.overviewLayer = overviewLayer;
+  }, [overviewLayer]);
+  useEffect(() => {
+    stateRef.current.lighting = lighting;
+  }, [lighting]);
+
+  const teleportTo = (pt: TeleportPoint) => {
+    const s = stateRef.current;
+    s.px = pt.x;
+    s.py = pt.y;
+    s.pz = pt.z;
+    s.vx = 0;
+    s.vz = 0;
+    s.playerYaw = pt.yaw;
+    s.camYaw = pt.yaw;
+    setCurrentZone(detectZone(pt.x, pt.y, pt.z));
+    setHudPose({ x: pt.x, z: pt.z, yaw: pt.yaw, floor: pt.y >= Y_F2 - 0.5 ? 2 : 1 });
+    if (s.cameraMode === "overview") setCameraMode("first");
+    setShowTeleport(false);
+  };
+
+  const toggleFullscreen = () => {
+    if (!wrapperRef.current) return;
+    if (!document.fullscreenElement) {
+      wrapperRef.current.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  // Các hàm thao tác đồ nội thất cho Admin
+  const updateSelectedItem = useCallback((updater: (cur: FurnitureItem) => FurnitureItem) => {
+    const id = selectedIdRef.current;
+    if (!id) return;
+    setFurnitureItems((prev) => prev.map((it) => (it.id === id ? updater(it) : it)));
+    setSaveState("idle");
+  }, []);
+
+  const deleteSelectedItem = useCallback(() => {
+    const id = selectedIdRef.current;
+    if (!id) return;
+    setFurnitureItems((prev) => prev.filter((it) => it.id !== id));
+    setSelectedId(null);
+    setSaveState("idle");
+  }, []);
+
+  const addNewFurniture = useCallback((kind: FurnitureKind) => {
+    const s = stateRef.current;
+    const floor: 1 | 2 = s.cameraMode === "overview" ? (s.overviewLayer === "f1" ? 1 : 2) : s.py >= Y_F2 - 0.5 ? 2 : 1;
+    // Đặt món mới phía trước vị trí đang đứng (kẹp trong phạm vi nhà)
+    const rawX = s.cameraMode === "overview" ? sx(305) : s.px - Math.sin(s.camYaw) * 1.3;
+    const rawZ = s.cameraMode === "overview" ? sz(135) : s.pz - Math.cos(s.camYaw) * 1.3;
+    const x = Math.max(sx(170), Math.min(sx(444), Math.round(rawX * 20) / 20));
+    const z = Math.max(sz(70), Math.min(sz(272), Math.round(rawZ * 20) / 20));
+    const id = `${kind}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
+    const item: FurnitureItem = {
+      id,
+      kind,
+      floor,
+      x,
+      z,
+      rotY: 0,
+      color: FURNITURE_CATALOG[kind].defaultColor,
+    };
+    setFurnitureItems((prev) => [...prev, item]);
+    setSelectedId(id);
+    setSaveState("idle");
+  }, []);
+
+  const handleSaveLayout = async () => {
+    if (!onSaveFurniture && !onSaveDogNames) return;
+    setSaveState("saving");
+    setSaveError(null);
+    const cleanedNames = normalizeDogNames(dogNames);
+    setDogNames(cleanedNames);
+    try {
+      if (onSaveFurniture) await onSaveFurniture(furnitureItems);
+      if (onSaveDogNames) await onSaveDogNames(cleanedNames);
+      setSaveState("saved");
+      setTimeout(() => setSaveState((cur) => (cur === "saved" ? "idle" : cur)), 2600);
+    } catch (e) {
+      setSaveState("error");
+      setSaveError(e instanceof Error ? e.message : "Không thể lưu bố cục.");
+    }
+  };
+
+  const handleResetLayout = () => {
+    setFurnitureItems(DEFAULT_FURNITURE.map((x) => ({ ...x })));
+    setDogNames({ ...DEFAULT_DOG_NAMES });
+    setSelectedId(null);
+    setSaveState("idle");
+  };
+
+  // =========================================================================
+  // KHỞI TẠO THREE.JS + PBR IBL + HẬU KỲ SSAO & BLOOM + RAYCASTER CHỈNH SỬA
+  // =========================================================================
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    } catch {
+      setWebglError("Trình duyệt hoặc thiết bị hiện tại chưa bật WebGL nên chưa thể hiển thị mô hình 3D.");
+      return;
+    }
+
+    const isMobile = window.innerWidth < 768;
+    const initW = container.clientWidth || 800;
+    const initH = container.clientHeight || 500;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    renderer.setSize(initW, initH);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.innerHTML = "";
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.55;
+
+    const skyDome = createSkyDome();
+    scene.add(skyDome.mesh);
+    const dayFog = new THREE.Color("#dbeafe");
+    const nightFog = new THREE.Color("#141e36");
+    scene.fog = new THREE.FogExp2("#dbeafe", 0.0055);
+
+    const clouds: THREE.Group[] = [];
+    const cloudMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.72, depthWrite: false });
+    for (let i = 0; i < 6; i++) {
+      const cg = new THREE.Group();
+      for (const [cx, cy, cz, r] of [
+        [0, 0, 0, 2.2],
+        [-1.8, -0.3, 0.4, 1.5],
+        [1.9, -0.2, -0.3, 1.6],
+      ]) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), cloudMat);
+        puff.scale.set(1.6, 0.55, 1.2);
+        puff.position.set(cx, cy, cz);
+        cg.add(puff);
+      }
+      cg.position.set(-24 + i * 11, 24 + (i % 3) * 3, -18 + (i % 2) * 28);
+      scene.add(cg);
+      clouds.push(cg);
+    }
+
+    const camera = new THREE.PerspectiveCamera(64, initW / initH, 0.08, 175);
+
+    const hemiLight = new THREE.HemisphereLight("#eef6ff", "#5c6f52", 0.62);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight("#fff2de", 1.5);
+    sunLight.position.set(18, 25, 22);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 85;
+    sunLight.shadow.camera.left = -26;
+    sunLight.shadow.camera.right = 26;
+    sunLight.shadow.camera.top = 26;
+    sunLight.shadow.camera.bottom = -26;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.normalBias = 0.03;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight("#bfdbfe", 0.38);
+    fillLight.position.set(-16, 12, -14);
+    scene.add(fillLight);
+
+    const textures = createTourTextures(houseName);
+    texturesRef.current = textures;
+    updateWhiteboardTexture(textures.whiteboard, boardDataRef.current);
+    updateQrBoardTexture(textures.qrBoard, boardDataRef.current);
+    const arch = buildArchitecture(scene, textures);
+    const ext = buildExterior(scene, arch.colliders, textures);
+    const inter = buildInterior(arch.floor1Group, arch.floor2Group, arch.colliders, textures);
+    const yardDogs = createYardDogs(scene, textures.contactShadow, dogNamesRef.current);
+    yardDogsRef.current = yardDogs;
+    const character = createCharacter();
+    scene.add(character.root);
+
+    // Nhóm nội thất động cho T1 và T2 (rebuild tức thì khi Admin sửa)
+    const f1DynContainer = new THREE.Group();
+    const f2DynContainer = new THREE.Group();
+    arch.floor1Group.add(f1DynContainer);
+    arch.floor2Group.add(f2DynContainer);
+
+    // Khung highlight món đồ đang chọn khi Admin chỉnh sửa
+    const selectionRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.56, 32),
+      new THREE.MeshBasicMaterial({ color: "#38bdf8", side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    selectionRing.rotation.x = -Math.PI / 2;
+    selectionRing.visible = false;
+    scene.add(selectionRing);
+
+    const selectionBox = new THREE.BoxHelper(new THREE.Object3D(), 0x38bdf8);
+    selectionBox.visible = false;
+    scene.add(selectionBox);
+
+    let allColliders: ColliderBox[] = [...arch.colliders];
+    let dynamicFanBlades: THREE.Object3D[] = [];
+    let itemGroupMap = new Map<string, THREE.Group>();
+
+    const rebuildFurniture = (items: FurnitureItem[]) => {
+      disposeMeshesOnly(f1DynContainer);
+      disposeMeshesOnly(f2DynContainer);
+      const r1 = buildMovableFurnitureGroup(items, 1, textures);
+      const r2 = buildMovableFurnitureGroup(items, 2, textures);
+      f1DynContainer.add(r1.group);
+      f2DynContainer.add(r2.group);
+      allColliders = [...arch.colliders, ...r1.colliders, ...r2.colliders];
+      dynamicFanBlades = [...r1.fanBlades, ...r2.fanBlades];
+      itemGroupMap = new Map<string, THREE.Group>([...r1.itemGroups, ...r2.itemGroups]);
+    };
+    rebuildFurnitureRef.current = rebuildFurniture;
+    rebuildFurniture(furnitureRef.current);
+
+    const allLights = [...arch.nightLights, ...ext.nightLights, ...inter.nightLights];
+    const allBulbs = [...arch.emissiveBulbs, ...ext.emissiveBulbs, ...inter.emissiveBulbs];
+
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    let ssaoPass: SSAOPass | null = null;
+    if (!isMobile) {
+      ssaoPass = new SSAOPass(scene, camera, initW, initH);
+      ssaoPass.kernelRadius = 0.45;
+      ssaoPass.minDistance = 0.002;
+      ssaoPass.maxDistance = 0.12;
+      composer.addPass(ssaoPass);
+    }
+
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.16, 0.42, 0.88);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const ro = new ResizeObserver(() => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      if (ssaoPass) ssaoPass.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+    });
+    ro.observe(container);
+
+    const keys = new Set<string>();
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -Y_F1);
+    const hitPoint = new THREE.Vector3();
+
+    let draggingLook = false;
+    let draggingItemId: string | null = null;
+    let dragOffsetX = 0;
+    let dragOffsetZ = 0;
+    let dragMovedDist = 0;
+    let downX = 0;
+    let downY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let lookTouchId: number | null = null;
+
+    const raycastFurniture = (clientX: number, clientY: number): { id: string; point: THREE.Vector3 } | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const targets: THREE.Object3D[] = [f1DynContainer];
+      if (arch.floor2Group.visible) targets.push(f2DynContainer);
+      const hits = raycaster.intersectObjects(targets, true);
+      for (const h of hits) {
+        const fid = h.object.userData?.furnitureId;
+        if (typeof fid === "string") return { id: fid, point: h.point };
+      }
+      return null;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const k = e.key.toLowerCase();
+      keys.add(k);
+      if (k === "1") setCameraMode("first");
+      else if (k === "2") setCameraMode("third");
+      else if (k === "3") setCameraMode("overview");
+      else if (k === "n") setLighting((m) => (m === "day" ? "night" : "day"));
+      else if (k === "m") setShowMinimap((v) => !v);
+      else if ((k === "delete" || k === "backspace") && editModeRef.current && selectedIdRef.current) {
+        e.preventDefault();
+        const delId = selectedIdRef.current;
+        setFurnitureItems((prev) => prev.filter((it) => it.id !== delId));
+        setSelectedId(null);
+        setSaveState("idle");
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
+
+    const canvas = renderer.domElement;
+    const onPointerDown = (e: PointerEvent) => {
+      downX = e.clientX;
+      downY = e.clientY;
+      dragMovedDist = 0;
+
+      if (e.pointerType === "touch") {
+        if (lookTouchId === null) {
+          lookTouchId = e.pointerId;
+          lastX = e.clientX;
+          lastY = e.clientY;
+        }
+        return;
+      }
+
+      if (editModeRef.current) {
+        const hit = raycastFurniture(e.clientX, e.clientY);
+        if (hit && hit.id === selectedIdRef.current) {
+          const item = furnitureRef.current.find((x) => x.id === hit.id);
+          if (item) {
+            draggingItemId = hit.id;
+            floorPlane.constant = -(item.floor === 2 ? Y_F2 : Y_F1);
+            const rect = canvas.getBoundingClientRect();
+            pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+            if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+              dragOffsetX = item.x - hitPoint.x;
+              dragOffsetZ = item.z - hitPoint.z;
+            } else {
+              dragOffsetX = 0;
+              dragOffsetZ = 0;
+            }
+            canvas.setPointerCapture(e.pointerId);
+            return;
+          }
+        }
+      }
+
+      draggingLook = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      dragMovedDist = Math.max(dragMovedDist, Math.hypot(e.clientX - downX, e.clientY - downY));
+
+      if (draggingItemId) {
+        const item = furnitureRef.current.find((x) => x.id === draggingItemId);
+        const grp = itemGroupMap.get(draggingItemId);
+        if (item && grp) {
+          const rect = canvas.getBoundingClientRect();
+          pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointerNdc, camera);
+          if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+            const nx = Math.max(sx(169), Math.min(sx(445), Math.round((hitPoint.x + dragOffsetX) * 20) / 20));
+            const nz = Math.max(sz(69), Math.min(sz(276), Math.round((hitPoint.z + dragOffsetZ) * 20) / 20));
+            grp.position.x = nx;
+            grp.position.z = nz;
+          }
+        }
+        return;
+      }
+
+      if (e.pointerType === "touch") {
+        if (e.pointerId !== lookTouchId) return;
+      } else if (!draggingLook) {
+        return;
+      }
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      const s = stateRef.current;
+      if (s.cameraMode === "overview") {
+        s.ovYaw -= dx * 0.0065;
+        s.ovPitch = Math.max(0.22, Math.min(1.38, s.ovPitch + dy * 0.0055));
+      } else {
+        s.camYaw -= dx * 0.0055;
+        s.camPitch = Math.max(-0.62, Math.min(0.85, s.camPitch + dy * 0.0045));
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === "touch" && e.pointerId === lookTouchId) lookTouchId = null;
+
+      if (draggingItemId) {
+        const finishedId = draggingItemId;
+        const grp = itemGroupMap.get(finishedId);
+        draggingItemId = null;
+        if (grp && dragMovedDist > 4) {
+          const finalX = Number(grp.position.x.toFixed(3));
+          const finalZ = Number(grp.position.z.toFixed(3));
+          setFurnitureItems((prev) => prev.map((it) => (it.id === finishedId ? { ...it, x: finalX, z: finalZ } : it)));
+          setSaveState("idle");
+        }
+        return;
+      }
+
+      draggingLook = false;
+      if (dragMovedDist < 6) {
+        if (editModeRef.current) {
+          const hit = raycastFurniture(e.clientX, e.clientY);
+          setSelectedId(hit ? hit.id : null);
+        } else {
+          const rect = canvas.getBoundingClientRect();
+          pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointerNdc, camera);
+
+          // Bấm vào Bảng mã QR anh em ở Sảnh chung T1 để mở giao diện xem QR từng người
+          const boardHits = raycaster.intersectObject(inter.qrBoardGroup, true);
+          if (boardHits[0]?.object?.userData?.interactiveBoard === "qr") {
+            setShowQrModal(true);
+            return;
+          }
+
+          // Bấm vào chú chó a Long / a Bính trên sân để nghe chó sủa chào
+          const dogHits = raycaster.intersectObjects(
+            yardDogs.map((d) => d.root),
+            true
+          );
+          const dogId = dogHits[0]?.object?.userData?.dogId;
+          if (dogId) {
+            const found = yardDogs.find((d) => d.id === dogId);
+            if (found) {
+              const s = stateRef.current;
+              triggerDogBark(found, soundEnabledRef.current, [s.px, s.pz]);
+            }
+          }
+        }
+      }
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const s = stateRef.current;
+      if (s.cameraMode === "overview") {
+        s.ovDist = Math.max(9, Math.min(36, s.ovDist + e.deltaY * 0.014));
+      } else if (s.cameraMode === "third") {
+        s.thirdDist = Math.max(1.7, Math.min(5.6, s.thirdDist + e.deltaY * 0.003));
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    let raf = 0;
+    let prevTime = performance.now();
+    let hudTimer = 0;
+    let nightBlend = initialMode === "night" ? 1 : 0;
+
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+      const s = stateRef.current;
+
+      let moveF = 0;
+      let moveR = 0;
+      if (keys.has("w") || keys.has("arrowup")) moveF += 1;
+      if (keys.has("s") || keys.has("arrowdown")) moveF -= 1;
+      if (keys.has("d") || keys.has("arrowright")) moveR += 1;
+      if (keys.has("a") || keys.has("arrowleft")) moveR -= 1;
+      moveR += s.joyX;
+      moveF -= s.joyY;
+
+      const mag = Math.hypot(moveF, moveR);
+      let targetVx = 0;
+      let targetVz = 0;
+      if (mag > 0.05 && s.cameraMode !== "overview") {
+        const nf = moveF / Math.max(1, mag);
+        const nr = moveR / Math.max(1, mag);
+        const baseSpeed = keys.has("shift") ? 5.2 : 3.35;
+        const speedMag = baseSpeed * Math.min(1, mag);
+        const sinY = Math.sin(s.camYaw);
+        const cosY = Math.cos(s.camYaw);
+        targetVx = (-sinY * nf + cosY * nr) * speedMag;
+        targetVz = (-cosY * nf - sinY * nr) * speedMag;
+      }
+
+      const damp = Math.min(1, dt * 13);
+      s.vx += (targetVx - s.vx) * damp;
+      s.vz += (targetVz - s.vz) * damp;
+
+      const speed = Math.hypot(s.vx, s.vz);
+      if (speed > 0.03) {
+        const nextX = s.px + s.vx * dt;
+        const hX = resolveHeightAt(nextX, s.pz, s.py);
+        if (!hitsCollider(nextX, hX, s.pz, 0.25, allColliders)) s.px = nextX;
+        else s.vx = 0;
+
+        const nextZ = s.pz + s.vz * dt;
+        const hZ = resolveHeightAt(s.px, nextZ, s.py);
+        if (!hitsCollider(s.px, hZ, nextZ, 0.25, allColliders)) s.pz = nextZ;
+        else s.vz = 0;
+
+        s.py = resolveHeightAt(s.px, s.pz, s.py);
+        s.bobPhase += dt * Math.min(11, 5 + speed * 1.8);
+
+        if (targetVx !== 0 || targetVz !== 0) {
+          const targetYaw = Math.atan2(-s.vx, -s.vz);
+          let diff = targetYaw - s.playerYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          s.playerYaw += diff * Math.min(1, dt * 12);
+        }
+      } else {
+        s.bobPhase = 0;
+      }
+
+      character.root.position.set(s.px, s.py, s.pz);
+      character.root.rotation.y = s.playerYaw;
+      character.root.visible = s.cameraMode !== "first";
+      updateCharacterAnimation(character, speed, dt);
+
+      for (const door of arch.doors) {
+        const dDist = Math.hypot(s.px - door.worldPos.x, s.pz - door.worldPos.z);
+        const sameFloor = Math.abs(s.py + 1 - door.worldPos.y) < 1.65;
+        const target = dDist < 2.2 && sameFloor ? door.openAngle : door.closedAngle;
+        door.currentAngle += (target - door.currentAngle) * Math.min(1, dt * 8);
+        door.pivot.rotation.y = door.currentAngle;
+      }
+
+      for (const gate of arch.slidingGates) {
+        const gDist = Math.hypot(s.px - gate.worldPos.x, s.pz - gate.worldPos.z);
+        const targetX = gDist < 3.4 ? gate.openX : gate.closedX;
+        gate.currentX += (targetX - gate.currentX) * Math.min(1, dt * 5);
+        gate.group.position.x = gate.currentX;
+      }
+
+      for (const blade of dynamicFanBlades) blade.rotation.z += dt * 11;
+      updateYardDogs(yardDogs, dt, s.px, s.pz, resolveHeightAt, soundEnabledRef.current);
+      for (const cl of clouds) {
+        cl.position.x += dt * 0.25;
+        if (cl.position.x > 42) cl.position.x = -42;
+      }
+
+      if (s.cameraMode === "overview") {
+        arch.roofGroup.visible = s.overviewLayer === "all";
+        arch.floor2Group.visible = s.overviewLayer !== "f1";
+      } else {
+        arch.roofGroup.visible = true;
+        arch.floor2Group.visible = true;
+      }
+
+      // Highlight món đồ đang chọn trong Edit Mode
+      const selId = editModeRef.current ? selectedIdRef.current : null;
+      const selGrp = selId ? itemGroupMap.get(selId) : undefined;
+      if (selGrp && (arch.floor2Group.visible || f1DynContainer.children.includes(selGrp.parent!))) {
+        selectionRing.visible = true;
+        selectionRing.position.set(selGrp.position.x, selGrp.position.y + 0.03, selGrp.position.z);
+        selectionRing.rotation.z += dt * 1.5;
+        selectionBox.setFromObject(selGrp);
+        selectionBox.visible = true;
+      } else {
+        selectionRing.visible = false;
+        selectionBox.visible = false;
+      }
+
+      const targetNight = s.lighting === "night" ? 1 : 0;
+      nightBlend += (targetNight - nightBlend) * Math.min(1, dt * 5);
+      skyDome.uniforms.uNight.value = nightBlend;
+      skyDome.mesh.position.set(s.px, 0, s.pz);
+      cloudMat.opacity = Math.max(0.06, 0.72 * (1 - nightBlend * 0.85));
+
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.copy(dayFog).lerp(nightFog, nightBlend);
+        scene.fog.density = 0.0055 + nightBlend * 0.0055;
+      }
+      scene.environmentIntensity = 0.55 - nightBlend * 0.4;
+      hemiLight.intensity = 0.62 - nightBlend * 0.46;
+      sunLight.intensity = 1.5 - nightBlend * 1.35;
+      fillLight.intensity = 0.38 - nightBlend * 0.3;
+      bloomPass.strength = 0.14 + nightBlend * 0.26;
+      for (const l of allLights) l.intensity = 0.45 + nightBlend * 2.15;
+      for (const b of allBulbs) b.emissiveIntensity = 0.25 + nightBlend * 1.15;
+
+      if (s.cameraMode === "first") {
+        const bob = speed > 0.2 ? Math.sin(s.bobPhase * 2) * 0.02 : 0;
+        const eyeY = s.py + 1.58 + bob;
+        camera.position.set(s.px, eyeY, s.pz);
+        camera.lookAt(
+          s.px - Math.sin(s.camYaw) * Math.cos(s.camPitch) * 3,
+          eyeY - Math.sin(s.camPitch) * 3,
+          s.pz - Math.cos(s.camYaw) * Math.cos(s.camPitch) * 3
+        );
+      } else if (s.cameraMode === "third") {
+        const target = new THREE.Vector3(s.px, s.py + 1.38, s.pz);
+        const dirX = Math.sin(s.camYaw) * Math.cos(s.camPitch);
+        const dirY = Math.sin(s.camPitch);
+        const dirZ = Math.cos(s.camYaw) * Math.cos(s.camPitch);
+        let safeDist = s.thirdDist;
+        for (let step = 0.4; step <= s.thirdDist; step += 0.22) {
+          const cx = target.x + dirX * step;
+          const cy = Math.max(0.25, target.y + dirY * step);
+          const cz = target.z + dirZ * step;
+          if (allColliders.some((c) => cx > c.minX && cx < c.maxX && cz > c.minZ && cz < c.maxZ && cy > c.minY && cy < c.maxY)) {
+            safeDist = Math.max(0.45, step - 0.22);
+            break;
+          }
+        }
+        camera.position.set(target.x + dirX * safeDist, Math.max(0.35, target.y + dirY * safeDist), target.z + dirZ * safeDist);
+        camera.lookAt(target);
+      } else {
+        const cx = Math.sin(s.ovYaw) * Math.cos(s.ovPitch) * s.ovDist;
+        const cy = 1.6 + Math.sin(s.ovPitch) * s.ovDist;
+        const cz = Math.cos(s.ovYaw) * Math.cos(s.ovPitch) * s.ovDist;
+        camera.position.set(cx, cy, cz);
+        camera.lookAt(0, 1.5, 0);
+      }
+
+      composer.render();
+
+      hudTimer += dt;
+      if (hudTimer >= 0.1) {
+        hudTimer = 0;
+        const z = detectZone(s.px, s.py, s.pz);
+        setCurrentZone((prev) => (prev.id === z.id ? prev : z));
+        setHudPose({ x: s.px, z: s.pz, yaw: s.camYaw, floor: s.py >= Y_F2 - 0.5 ? 2 : 1 });
+      }
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerUp);
+      canvas.removeEventListener("wheel", onWheel);
+      if (ssaoPass) ssaoPass.dispose();
+      bloomPass.dispose();
+      composer.dispose();
+      envRT.dispose();
+      roomEnv.dispose();
+      pmremGenerator.dispose();
+      for (const t of textures.all) t.dispose();
+      texturesRef.current = null;
+      yardDogsRef.current = [];
+      disposeYardDogs(yardDogs);
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      renderer.dispose();
+      rebuildFurnitureRef.current = null;
+    };
+  }, [houseName, initialMode]);
+
+  const joyRef = useRef<HTMLDivElement>(null);
+  const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
+  const handleJoyMove = (clientX: number, clientY: number) => {
+    const el = joyRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.38;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    setJoyKnob({ x: dx, y: dy });
+    stateRef.current.joyX = dx / maxR;
+    stateRef.current.joyY = dy / maxR;
+  };
+  const resetJoy = () => {
+    setJoyKnob({ x: 0, y: 0 });
+    stateRef.current.joyX = 0;
+    stateRef.current.joyY = 0;
+  };
+
+  const groupedTeleports = useMemo(() => {
+    const groups: Record<TeleportPoint["group"], TeleportPoint[]> = { "Khuôn viên": [], "Tầng 1": [], "Tầng 2": [] };
+    for (const pt of TELEPORT_POINTS) groups[pt.group].push(pt);
+    return groups;
+  }, []);
+
+  const selectedItem = useMemo(() => furnitureItems.find((it) => it.id === selectedId) ?? null, [furnitureItems, selectedId]);
+
+  if (webglError) {
+    return (
+      <div className={cn("rounded-3xl bg-[#0f172a] border border-white/20 p-8 text-center flex flex-col items-center justify-center gap-3 text-[#f8fafc]", className)}>
+        <Compass className="w-10 h-10 text-[#c4b5fd]" />
+        <h3 className="font-bold">Không thể khởi tạo khung cảnh 3D</h3>
+        <p className="text-xs text-[#cbd5e1] max-w-md">{webglError}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={cn(
+        "relative w-full overflow-hidden bg-[#0f172a] border border-white/20 shadow-xl select-none",
+        isFullscreen ? "fixed inset-0 z-50 rounded-none border-0 h-screen" : "rounded-3xl",
+        className
+      )}
+    >
+      <div ref={mountRef} className="w-full h-full touch-none cursor-grab active:cursor-grabbing" />
+
+      {/* THANH CÔNG CỤ TRÊN CÙNG — MÀU HEX TƯỜNG MINH ĐẢM BẢO TƯƠNG PHẢN CAO TRÊN MỌI THEME */}
+      <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-2 bg-[#0f172a]/85 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 shadow-xl">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#34d399] animate-pulse shrink-0" />
+          <div className="leading-tight">
+            <div className="text-xs font-extrabold text-[#f8fafc] flex items-center gap-2">
+              <span>{currentZone.name}</span>
+              <span className="px-2 py-0.5 rounded-md bg-[#7c3aed]/40 border border-[#a78bfa]/40 text-[#ede9fe] text-[10px] font-bold">
+                {currentZone.tag}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 shadow-xl">
+          <button
+            type="button"
+            onClick={() => setCameraMode("first")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+              cameraMode === "first" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
+            )}
+            title="Góc nhìn thứ 1 nhập vai (phím 1)"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Thứ 1</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCameraMode("third")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+              cameraMode === "third" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
+            )}
+            title="Góc nhìn thứ 3 có nhân vật (phím 2)"
+          >
+            <User className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Thứ 3</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCameraMode("overview")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+              cameraMode === "overview" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
+            )}
+            title="Xem tổng quan / cắt mái (phím 3)"
+          >
+            <Video className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Tổng quan</span>
+          </button>
+
+          <div className="w-px h-4 bg-white/20 mx-0.5" />
+
+          <button
+            type="button"
+            onClick={() => setLighting((m) => (m === "day" ? "night" : "day"))}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+              lighting === "night" ? "bg-[#f59e0b] text-[#0f172a] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
+            )}
+            title="Chuyển ánh sáng Ban ngày / Buổi tối (phím N)"
+          >
+            {lighting === "night" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-[#fcd34d]" />}
+            <span className="hidden md:inline">{lighting === "night" ? "Buổi tối" : "Ban ngày"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTeleport((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+              showTeleport ? "bg-[#7c3aed] text-[#ffffff]" : "text-[#e2e8f0] hover:bg-white/10"
+            )}
+            title="Đi nhanh đến khu vực"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#fb7185]" />
+            <span className="hidden sm:inline">Đi nhanh</span>
+          </button>
+
+          {canEditLayout && (
+            <button
+              type="button"
+              onClick={() => setEditMode((v) => !v)}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+                editMode ? "bg-[#0ea5e9] text-[#ffffff] shadow-sm" : "text-[#bae6fd] hover:bg-white/10"
+              )}
+              title="Chỉnh sửa, thêm, xóa & di chuyển giường bàn học"
+            >
+              <Move className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{editMode ? "Đang sửa" : "Sắp xếp đồ"}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => teleportTo(TELEPORT_POINTS[0])}
+            className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
+            title="Về cổng chính"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSoundEnabled((v) => !v)}
+            className={cn(
+              "p-1.5 rounded-xl transition",
+              soundEnabled ? "bg-[#059669]/40 text-[#a7f3d0]" : "text-[#94a3b8] hover:bg-white/10"
+            )}
+            title={soundEnabled ? "Tắt tiếng (chó sủa)" : "Bật âm thanh"}
+          >
+            {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowMinimap((v) => !v)}
+            className={cn("p-1.5 rounded-xl transition", showMinimap ? "bg-[#7c3aed]/50 text-[#ede9fe]" : "text-[#cbd5e1] hover:bg-white/10")}
+            title="Ẩn/hiện bản đồ nhỏ (phím M)"
+          >
+            <Layers className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowHelp((v) => !v)}
+            className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
+            title="Hướng dẫn điều khiển"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="p-1.5 rounded-xl text-[#e2e8f0] hover:bg-white/10 transition"
+            title={isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {cameraMode === "overview" && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-2xl border border-white/20 shadow-xl">
+          {(
+            [
+              { id: "cut", label: "Cắt mái (2 tầng)" },
+              { id: "f1", label: "Chỉ Tầng 1" },
+              { id: "all", label: "Cả mái nhà" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setOverviewLayer(opt.id)}
+              className={cn(
+                "px-3 py-1 rounded-xl text-[11px] font-bold transition",
+                overviewLayer === opt.id ? "bg-[#7c3aed] text-[#ffffff]" : "text-[#e2e8f0] hover:bg-white/10"
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* BẢNG SẮP XẾP NỘI THẤT TRỰC TIẾP CHO ADMIN */}
+      {canEditLayout && editMode && (
+        <div className="absolute top-16 left-3 z-30 w-72 max-h-[68%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#38bdf8]/40 shadow-2xl p-3 space-y-3 text-[#f8fafc]">
+          <div className="flex items-center justify-between border-b border-white/15 pb-2">
+            <div className="flex items-center gap-1.5">
+              <Move className="w-3.5 h-3.5 text-[#38bdf8]" />
+              <span className="text-xs font-extrabold">Sắp xếp nội thất</span>
+            </div>
+            <button type="button" onClick={() => setEditMode(false)} className="text-[#94a3b8] hover:text-[#ffffff]">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <p className="text-[10px] text-[#cbd5e1] leading-relaxed">
+            Bấm trực tiếp vào đồ trong phòng, sảnh đọc kinh hoặc phòng nguyện để chọn, kéo trên sàn hoặc chỉnh bằng phím bên dưới.
+          </p>
+
+          <div className="rounded-xl bg-white/5 border border-white/10 p-2 space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#fde68a]">Tên 2 chú chó sân trước</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="block space-y-0.5">
+                <span className="text-[9px] text-[#cbd5e1]">Chó đen (đực)</span>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={dogNames.binh}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setDogNames((prev) => ({ ...prev, binh: v }));
+                    setSaveState("idle");
+                  }}
+                  className="w-full px-2 py-1 rounded-lg bg-[#1e293b] border border-white/20 text-[11px] font-semibold text-[#f8fafc] focus:outline-none focus:border-[#38bdf8]"
+                />
+              </label>
+              <label className="block space-y-0.5">
+                <span className="text-[9px] text-[#cbd5e1]">Chó vàng (cái)</span>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={dogNames.long}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setDogNames((prev) => ({ ...prev, long: v }));
+                    setSaveState("idle");
+                  }}
+                  className="w-full px-2 py-1 rounded-lg bg-[#1e293b] border border-white/20 text-[11px] font-semibold text-[#f8fafc] focus:outline-none focus:border-[#38bdf8]"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#7dd3fc] mb-1.5 flex items-center gap-1">
+              <Plus className="w-3 h-3" /> Thêm vật dụng vào phòng
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {FURNITURE_KIND_LIST.map((meta) => (
+                <button
+                  key={meta.kind}
+                  type="button"
+                  onClick={() => addNewFurniture(meta.kind)}
+                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-[#0ea5e9] text-[#f8fafc] text-[10px] font-semibold transition"
+                >
+                  + {meta.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {selectedItem ? (
+            <div className="rounded-xl bg-white/10 border border-[#38bdf8]/40 p-2.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#7dd3fc] truncate">{FURNITURE_CATALOG[selectedItem.kind].label}</span>
+                <div className="flex items-center gap-1">
+                  {([1, 2] as const).map((fl) => (
+                    <button
+                      key={fl}
+                      type="button"
+                      onClick={() => updateSelectedItem((it) => ({ ...it, floor: fl }))}
+                      className={cn(
+                        "px-1.5 py-0.5 rounded text-[10px] font-bold",
+                        selectedItem.floor === fl ? "bg-[#0ea5e9] text-[#ffffff]" : "bg-white/10 text-[#cbd5e1]"
+                      )}
+                    >
+                      T{fl}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={deleteSelectedItem}
+                    className="p-1 rounded bg-[#dc2626]/80 hover:bg-[#dc2626] text-[#ffffff]"
+                    title="Xóa món đồ này (Delete)"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1 w-28 mx-auto">
+                <div />
+                <button
+                  type="button"
+                  onClick={() => updateSelectedItem((it) => ({ ...it, z: Number((it.z - 0.15).toFixed(3)) }))}
+                  className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 flex justify-center"
+                  title="Dịch lên (-Z)"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                </button>
+                <div />
+                <button
+                  type="button"
+                  onClick={() => updateSelectedItem((it) => ({ ...it, x: Number((it.x - 0.15).toFixed(3)) }))}
+                  className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 flex justify-center"
+                  title="Dịch trái (-X)"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSelectedItem((it) => ({ ...it, z: Number((it.z + 0.15).toFixed(3)) }))}
+                  className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 flex justify-center"
+                  title="Dịch xuống (+Z)"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSelectedItem((it) => ({ ...it, x: Number((it.x + 0.15).toFixed(3)) }))}
+                  className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 flex justify-center"
+                  title="Dịch phải (+X)"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-1">
+                <button
+                  type="button"
+                  onClick={() => updateSelectedItem((it) => ({ ...it, rotY: Number((it.rotY + Math.PI / 4).toFixed(3)) }))}
+                  className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold"
+                >
+                  <RotateCcw className="w-3 h-3" /> Xoay 45°
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSelectedItem((it) => ({ ...it, rotY: Number((it.rotY - Math.PI / 2).toFixed(3)) }))}
+                  className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold"
+                >
+                  <RotateCw className="w-3 h-3" /> Xoay 90°
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-white/5 border border-white/10 px-2.5 py-2 text-[11px] text-[#94a3b8] text-center">
+              Chưa chọn đồ vật nào ({furnitureItems.length} vật dụng)
+            </div>
+          )}
+
+          {saveError && <p className="text-[10px] text-[#fda4af] font-semibold">{saveError}</p>}
+
+          <div className="flex items-center gap-1.5 pt-1 border-t border-white/15">
+            <button
+              type="button"
+              onClick={handleSaveLayout}
+              disabled={saveState === "saving"}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] disabled:opacity-60 text-[#ffffff] text-[11px] font-bold transition"
+            >
+              {saveState === "saved" ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+              <span>{saveState === "saving" ? "Đang lưu..." : saveState === "saved" ? "Đã lưu!" : "Lưu bố cục"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleResetLayout}
+              className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#e2e8f0] text-[11px] font-semibold transition"
+              title="Khôi phục bố cục chuẩn mặc định"
+            >
+              Mặc định
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showTeleport && (
+        <div className="absolute top-16 right-3 z-30 w-72 max-h-[70%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl p-3 space-y-3 text-[#f1f5f9]">
+          <div className="flex items-center justify-between border-b border-white/15 pb-2">
+            <span className="text-xs font-extrabold text-[#f8fafc]">Đi nhanh đến khu vực</span>
+            <button type="button" onClick={() => setShowTeleport(false)} className="text-[#94a3b8] hover:text-[#ffffff]">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {(["Khuôn viên", "Tầng 1", "Tầng 2"] as const).map((grp) => (
+            <div key={grp} className="space-y-1">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#c4b5fd]">{grp}</div>
+              <div className="grid grid-cols-1 gap-1">
+                {groupedTeleports[grp].map((pt) => (
+                  <button
+                    key={pt.id}
+                    type="button"
+                    onClick={() => teleportTo(pt)}
+                    className={cn(
+                      "text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center justify-between",
+                      currentZone.id === pt.id ? "bg-[#7c3aed] text-[#ffffff] font-bold" : "hover:bg-white/10 text-[#e2e8f0]"
+                    )}
+                  >
+                    <span>{pt.label}</span>
+                    {currentZone.id === pt.id && <span className="w-2 h-2 rounded-full bg-white" />}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="hidden md:block absolute bottom-3 left-3 z-20 max-w-xs bg-[#0f172a]/85 backdrop-blur-md rounded-2xl border border-white/20 px-3.5 py-2.5 shadow-xl pointer-events-none">
+        <div className="text-xs font-extrabold text-[#f8fafc]">{currentZone.name}</div>
+        <p className="text-[11px] text-[#cbd5e1] leading-relaxed mt-0.5">{currentZone.description}</p>
+        {currentZone.id === "P.SANH1" && (
+          <button
+            type="button"
+            onClick={() => setShowQrModal(true)}
+            className="pointer-events-auto mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] text-[11px] font-bold transition shadow-sm"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            Xem bảng mã QR anh em
+          </button>
+        )}
+        <p className="text-[10px] text-[#c4b5fd] font-semibold mt-1">
+          WASD / Mũi tên để đi · Giữ chuột kéo để nhìn · Phím 1/2/3 đổi góc nhìn
+        </p>
+      </div>
+
+      <TourQrBoardModal open={showQrModal} onClose={() => setShowQrModal(false)} boardData={boardData} />
+
+      {cameraMode !== "overview" && (
+        <div
+          ref={joyRef}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            handleJoyMove(e.clientX, e.clientY);
+          }}
+          onPointerMove={(e) => {
+            if (e.buttons > 0 || e.pointerType === "touch") handleJoyMove(e.clientX, e.clientY);
+          }}
+          onPointerUp={resetJoy}
+          onPointerCancel={resetJoy}
+          className="md:hidden absolute bottom-5 left-5 z-20 w-24 h-24 rounded-full bg-[#0f172a]/60 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center touch-none"
+        >
+          <div
+            className="w-10 h-10 rounded-full bg-[#7c3aed] border-2 border-white shadow-md transition-transform duration-75"
+            style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
+          />
+        </div>
+      )}
+
+      {showMinimap && (
+        <div className="absolute bottom-3 right-3 z-20">
+          <Minimap2D playerX={hudPose.x} playerZ={hudPose.z} playerYaw={hudPose.yaw} floor={hudPose.floor} onTeleport={teleportTo} />
+        </div>
+      )}
+
+      {showHelp && (
+        <div className="absolute inset-0 z-40 bg-[#0f172a]/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#1e293b] rounded-3xl border border-white/20 max-w-md w-full p-5 shadow-2xl space-y-3 text-[#f1f5f9]">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-[#f8fafc] text-base">Hướng dẫn tham quan 3D</h3>
+              <button type="button" onClick={() => setShowHelp(false)} className="p-1 rounded-lg text-[#cbd5e1] hover:bg-white/10">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <ul className="text-xs text-[#cbd5e1] space-y-2 leading-relaxed">
+              <li>
+                <b className="text-[#ffffff]">Di chuyển:</b> Nhấn <kbd className="px-1.5 py-0.5 bg-[#0f172a] border border-white/20 rounded">W A S D</kbd> hoặc phím mũi tên (giữ{" "}
+                <kbd className="px-1.5 py-0.5 bg-[#0f172a] border border-white/20 rounded">Shift</kbd> để đi nhanh). Trên điện thoại dùng vòng tròn điều khiển góc dưới trái.
+              </li>
+              <li>
+                <b className="text-[#ffffff]">Xoay góc nhìn:</b> Giữ chuột kéo (hoặc vuốt màn hình) để nhìn xung quanh, cuộn chuột để thu phóng.
+              </li>
+              <li>
+                <b className="text-[#ffffff]">Cổng kéo &amp; Cầu thang 2 khúc:</b> Cổng kéo và cửa phòng tự mở khi lại gần. Đi lên cầu thang góc trái Sảnh chung (4 bậc khúc đầu rồi bẻ lên Tầng 2).
+              </li>
+              <li>
+                <b className="text-[#ffffff]">Phím tắt:</b> <kbd className="px-1.5 py-0.5 bg-[#0f172a] border border-white/20 rounded">1</kbd> Thứ 1 ·{" "}
+                <kbd className="px-1.5 py-0.5 bg-[#0f172a] border border-white/20 rounded">2</kbd> Thứ 3 ·{" "}
+                <kbd className="px-1.5 py-0.5 bg-[#0f172a] border border-white/20 rounded">3</kbd> Tổng quan ·{" "}
+                <kbd className="px-1.5 py-0.5 bg-[#0f172a] border border-white/20 rounded">N</kbd> Ngày/Đêm ·{" "}
+                <kbd className="px-1.5 py-0.5 bg-[#0f172a] border border-white/20 rounded">M</kbd> Bản đồ nhỏ.
+              </li>
+            </ul>
+            <button
+              type="button"
+              onClick={() => setShowHelp(false)}
+              className="w-full py-2.5 rounded-xl bg-[#7c3aed] hover:bg-[#6d28d9] text-[#ffffff] text-xs font-bold transition"
+            >
+              Đã hiểu, bắt đầu tham quan
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

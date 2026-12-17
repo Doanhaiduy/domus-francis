@@ -22,11 +22,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ContactPage() {
-  const { org, donationEnabled } = await getSiteInfo();
+  const { org, donationEnabled, tour3dEnabled } = await getSiteInfo();
   const map = org.address ? mapLinks(org.address) : null;
   return (
     <>
-      <PublicHeader org={org} section="lien-he" donationEnabled={donationEnabled} />
+      <PublicHeader org={org} section="lien-he" donationEnabled={donationEnabled} tour3dEnabled={tour3dEnabled} />
       <PageHero eyebrow="Liên hệ" title="Đăng ký tìm hiểu & liên hệ" subtitle="Bạn quan tâm đến việc vào ở lưu xá? Để lại thông tin, chúng tôi sẽ liên hệ và hẹn bạn đến thăm nhà." />
 
       <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 grid gap-8 lg:grid-cols-[1.4fr_1fr] items-start">

@@ -29,7 +29,7 @@ export default async function GalleryPage() {
   const [site, albums] = await Promise.all([getSiteInfo(), publicDb((tx) => listPublicAlbums(tx))]);
   return (
     <>
-      <PublicHeader org={site.org} section="thu-vien" donationEnabled={site.donationEnabled} />
+      <PublicHeader org={site.org} section="thu-vien" donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} />
       <PageHero eyebrow="Thư viện" title="Khoảnh khắc của nhà" subtitle="Những hình ảnh về đời sống chung, sinh hoạt và các dịp lễ của anh em." />
 
       <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 space-y-12">

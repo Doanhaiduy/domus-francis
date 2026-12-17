@@ -219,6 +219,21 @@ export async function getDonationInfo(tx: Tx): Promise<DonationInfo> {
   return { enabled: true, note: j.note ?? "", account };
 }
 
+export async function getTour3dPublicEnabled(tx: Tx): Promise<boolean> {
+  const row = (await tx.query<{ enabled: boolean }>("SELECT app.fn_public_tour_3d_enabled() AS enabled")).rows[0];
+  return !!row?.enabled;
+}
+
+export async function getTour3dFurniture(tx: Tx): Promise<unknown> {
+  const row = (await tx.query<{ v: unknown }>("SELECT app.fn_public_tour_3d_furniture() AS v")).rows[0];
+  return row?.v ?? null;
+}
+
+export async function getTour3dDogs(tx: Tx): Promise<unknown> {
+  const row = (await tx.query<{ v: unknown }>("SELECT app.fn_public_tour_3d_dogs() AS v")).rows[0];
+  return row?.v ?? null;
+}
+
 export interface PublicDonationInput {
   /** Họ tên / danh xưng; trống ⇒ "Ẩn danh" */
   donorName?: string | null;

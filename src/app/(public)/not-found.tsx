@@ -6,10 +6,10 @@ import { getSiteInfo } from "@/server/public";
 import { PublicHeader } from "@/components/public/PublicHeader";
 
 export default async function PublicNotFound() {
-  const { org, donationEnabled } = await getSiteInfo();
+  const { org, donationEnabled, tour3dEnabled } = await getSiteInfo();
   return (
     <>
-      <PublicHeader org={org} donationEnabled={donationEnabled} />
+      <PublicHeader org={org} donationEnabled={donationEnabled} tour3dEnabled={tour3dEnabled} />
       <div className="max-w-xl mx-auto w-full px-4 py-24 text-center">
         <Compass className="w-12 h-12 text-gray-300 mx-auto mb-4" aria-hidden />
         <h1 className="text-2xl font-extrabold text-gray-900">Không tìm thấy trang</h1>

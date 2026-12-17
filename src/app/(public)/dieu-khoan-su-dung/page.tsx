@@ -22,5 +22,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function TermsOfUsePage() {
   const site = await getSiteInfo();
-  return <LegalDocument doc={termsOfUse(site.org)} org={site.org} donationEnabled={site.donationEnabled} current="terms" />;
+  return <LegalDocument doc={termsOfUse(site.org)} org={site.org} donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} current="terms" />;
 }

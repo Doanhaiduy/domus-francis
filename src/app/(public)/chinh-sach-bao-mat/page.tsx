@@ -22,5 +22,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PrivacyPolicyPage() {
   const site = await getSiteInfo();
-  return <LegalDocument doc={privacyPolicy(site.org)} org={site.org} donationEnabled={site.donationEnabled} current="privacy" />;
+  return <LegalDocument doc={privacyPolicy(site.org)} org={site.org} donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} current="privacy" />;
 }

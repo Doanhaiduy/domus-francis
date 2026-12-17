@@ -33,8 +33,8 @@ export const ORG_KEYS = [
   "org.order_name",
   "org.chaplain_name",
 ];
-/** Nội dung trang công khai (/gioi-thieu, /ung-ho). */
-export const PUBLIC_KEYS = ["org.about", "org.donation_enabled", "org.donation_note"];
+/** Nội dung trang công khai (/gioi-thieu, /ung-ho, /tham-quan-nha). */
+export const PUBLIC_KEYS = ["org.about", "org.donation_enabled", "org.donation_note", "org.tour_3d_public"];
 export const FUND_KEYS = [
   "finance.dues_cycle_amount_vnd",
   "finance.dues_cycle_graduated_amount_vnd",
@@ -231,6 +231,14 @@ export default function GeneralTab({ draft, roles }: Props) {
                     description="Hiện mã VietQR của tài khoản nhận quỹ (Thủ quỹ cài ở trang Thu chi) để người ngoài ủng hộ lưu xá."
                   />
                   <TextAreaSetting draft={draft} k="org.donation_note" label="Lời nhắn trên trang ủng hộ" rows={3} placeholder="VD: Mọi đóng góp dùng để tu sửa nhà và hỗ trợ các bạn sinh viên khó khăn. Xin cảm ơn!" />
+                </div>
+                <div className="rounded-2xl bg-purple-50/60 border border-purple-100 p-4 flex flex-col gap-2">
+                  <ToggleSetting
+                    draft={draft}
+                    k="org.tour_3d_public"
+                    label="Công khai trang “Tham quan 3D”"
+                    description="Mở trang /tham-quan-nha cho người chưa đăng nhập tham quan mô hình 3D nhà lưu xá. Khi tắt, chỉ thành viên đã đăng nhập xem được ở /tham-quan."
+                  />
                 </div>
               </div>
             </LockNoteShown.Provider>

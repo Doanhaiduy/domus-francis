@@ -50,7 +50,7 @@ export default async function AboutPage() {
 
   return (
     <>
-      <PublicHeader org={org} section="gioi-thieu" donationEnabled={site.donationEnabled} />
+      <PublicHeader org={org} section="gioi-thieu" donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} />
       <PageHero eyebrow="Về chúng tôi" title={org.houseName} subtitle={org.motto ? `“${org.motto}”` : "Cộng đoàn sinh viên Công giáo — nơi cùng học, cùng sống và cùng cầu nguyện."} />
 
       <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-10 space-y-12">

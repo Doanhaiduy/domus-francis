@@ -85,7 +85,7 @@ export default async function PublicArticlePage({ params }: { params: { slug: st
 
   return (
     <>
-      <PublicHeader org={org} section="tin-tuc" activeCategory={article.category} donationEnabled={site.donationEnabled} />
+      <PublicHeader org={org} section="tin-tuc" activeCategory={article.category} donationEnabled={site.donationEnabled} tour3dEnabled={site.tour3dEnabled} />
       <ViewBeacon slug={article.slug} />
       <JsonLd data={jsonLd} />
       <JsonLd data={breadcrumbLd} />

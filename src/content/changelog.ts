@@ -31,6 +31,18 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.11.0",
+    date: "2026-12-17",
+    title: "Tham quan Lưu xá 3D tương tác",
+    changes: [
+      { kind: "feat", text: "Trang Tham quan Lưu xá 3D nội bộ (/tham-quan) và tùy chọn công khai (/tham-quan-nha, bật/tắt tại Quản trị → Phân hệ, mặc định chỉ nội bộ)." },
+      { kind: "feat", text: "Mô hình 3D bám sát khuôn viên thực tế: cổng kéo có bảng nhắc không để xe, dốc gạch con sâu, sân vườn cây xoài, hang đá Giáng sinh, nhà xe, 2 tầng phòng ở, cầu thang 2 khúc chữ L, nhà vệ sinh vòi sen đơn và phòng giặt thau cùng 2 chú chó sân trước biết đi tuần và sủa." },
+      { kind: "feat", text: "Bảng đọc kinh Tầng 1 nét chữ viết tay cập nhật dữ liệu thật từ CSDL (Trưởng Nhà, Thành viên, Trực tuần, Vắng nhà) cùng Bảng mã QR anh em bấm để mở giao diện xem và quét mã từng thành viên." },
+      { kind: "feat", text: "Công cụ Quản trị sắp xếp trực tiếp nội thất 3D (thêm, xóa, kéo thả, xoay giường, bàn học, tủ, quạt, đồ sảnh đọc kinh & phòng nguyện) và tùy chỉnh tên 2 chú chó sân trước." },
+      { kind: "ops", text: "Migration 1058–1061: thêm cấu hình Tham quan 3D (giữ nguyên bố cục chuẩn 42 món làm mặc định), tên 2 chú chó và hàm đọc bảng đọc kinh / QR anh em." },
+    ],
+  },
+  {
     version: "1.10.0",
     date: "2026-11-30",
     title: "Nhạc nền Giáng Sinh và Tết",

@@ -326,6 +326,45 @@ const JSON_RULES: Record<string, (v: unknown, roles?: string[]) => string | null
     if (roles && v.some((x) => !roles.includes(x as string))) return "Có mã vai trò không tồn tại.";
     return null;
   },
+  "org.tour_3d_furniture": (v) => {
+    if (v === null) return null;
+    if (!Array.isArray(v) || v.length > 150) return "Bố cục nội thất 3D phải là danh sách tối đa 150 vật dụng.";
+    const allowedKinds = new Set([
+      "bed",
+      "bunk_bed",
+      "desk_pc",
+      "chair",
+      "wardrobe",
+      "fan",
+      "water_jug",
+      "gym_bench",
+      "prayer_table",
+      "altar_t1",
+      "altar_t2",
+    ]);
+    for (const item of v) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return "Mỗi vật dụng nội thất phải là đối tượng hợp lệ.";
+      const o = item as Record<string, unknown>;
+      if (typeof o.id !== "string" || !o.id.trim() || o.id.length > 64) return "Mã vật dụng không hợp lệ.";
+      if (typeof o.kind !== "string" || !allowedKinds.has(o.kind)) return `Loại vật dụng không hợp lệ: ${String(o.kind)}.`;
+      if (o.floor !== 1 && o.floor !== 2) return "Tầng của vật dụng phải là 1 hoặc 2.";
+      if (typeof o.x !== "number" || !Number.isFinite(o.x) || Math.abs(o.x) > 40) return "Tọa độ X không hợp lệ.";
+      if (typeof o.z !== "number" || !Number.isFinite(o.z) || Math.abs(o.z) > 40) return "Tọa độ Z không hợp lệ.";
+      if (typeof o.rotY !== "number" || !Number.isFinite(o.rotY)) return "Góc xoay không hợp lệ.";
+      if (o.color !== undefined && (typeof o.color !== "string" || o.color.length > 24)) return "Màu vật dụng không hợp lệ.";
+    }
+    return null;
+  },
+  "org.tour_3d_dogs": (v) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return "Tên 2 chú chó phải là một đối tượng hợp lệ.";
+    const o = v as Record<string, unknown>;
+    for (const key of ["binh", "long"] as const) {
+      const val = o[key];
+      if (typeof val !== "string" || !val.trim()) return "Tên chú chó không được để trống.";
+      if (val.trim().length > 32) return "Tên chú chó tối đa 32 ký tự.";
+    }
+    return null;
+  },
 };
 
 export const isEditableJsonKey = (key: string) => key in JSON_RULES;

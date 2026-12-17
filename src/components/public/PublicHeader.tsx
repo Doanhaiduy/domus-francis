@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { PublicAuthButton } from "./PublicClient";
 import { SeasonGarland, SeasonLogoOrnament } from "@/components/season/SeasonDecor";
 
-export type SiteSection = "tin-tuc" | "gioi-thieu" | "vao-o" | "hoi-dap" | "thu-vien" | "lien-he" | "ung-ho";
+export type SiteSection = "tin-tuc" | "gioi-thieu" | "vao-o" | "hoi-dap" | "thu-vien" | "lien-he" | "ung-ho" | "tham-quan-nha";
 
 const SECTIONS: { key: SiteSection; label: string; href: string }[] = [
   { key: "gioi-thieu", label: "Giới thiệu", href: "/gioi-thieu" },
@@ -28,13 +28,19 @@ export function PublicHeader({
   section,
   activeCategory,
   donationEnabled,
+  tour3dEnabled,
 }: {
   org: PublicOrgInfo;
   section?: SiteSection;
   activeCategory?: string | null;
   donationEnabled?: boolean;
+  tour3dEnabled?: boolean;
 }) {
-  const items = donationEnabled ? [...SECTIONS, { key: "ung-ho" as const, label: "Ủng hộ", href: "/ung-ho" }] : SECTIONS;
+  const items = [
+    ...SECTIONS,
+    ...(tour3dEnabled ? [{ key: "tham-quan-nha" as const, label: "Tham quan 3D", href: "/tham-quan-nha" }] : []),
+    ...(donationEnabled ? [{ key: "ung-ho" as const, label: "Ủng hộ", href: "/ung-ho" }] : []),
+  ];
   const pill = (active: boolean) =>
     cn("shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition", active ? "bg-primary text-white shadow-sm shadow-primary/20" : "text-gray-600 hover:bg-purple-50 hover:text-primary");
   const catPill = (active: boolean) =>

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { withTx, type Tx } from "./db";
 import { publicOrgInfo } from "./modules/articles";
-import { getDonationInfo } from "./modules/public-site";
+import { getDonationInfo, getTour3dPublicEnabled } from "./modules/public-site";
 
 /** Truy vấn dưới vai trò luuxa_app KHÔNG có người dùng — chỉ thấy những gì RLS cho phép người chưa đăng nhập (bài đã đăng). */
 export function publicDb<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -21,8 +21,12 @@ export function siteOrigin(): string {
   return `${proto}://${host}`;
 }
 
-/** Thông tin chung cho khung trang công khai: giới thiệu cộng đoàn + có bật trang Ủng hộ không (một lần mỗi request). */
+/** Thông tin chung cho khung trang công khai: giới thiệu cộng đoàn + có bật trang Ủng hộ / Tham quan 3D không (một lần mỗi request). */
 export const getSiteInfo = cache(async () => {
-  const [org, donationEnabled] = await Promise.all([getOrgInfo(), publicDb((tx) => getDonationInfo(tx)).then((d) => d.enabled).catch(() => false)]);
-  return { org, donationEnabled };
+  const [org, donationEnabled, tour3dEnabled] = await Promise.all([
+    getOrgInfo(),
+    publicDb((tx) => getDonationInfo(tx)).then((d) => d.enabled).catch(() => false),
+    publicDb((tx) => getTour3dPublicEnabled(tx)).catch(() => false),
+  ]);
+  return { org, donationEnabled, tour3dEnabled };
 });
