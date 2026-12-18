@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Boxes } from "lucide-react";
 import { getSiteInfo, publicDb } from "@/server/public";
-import { getTour3dDogs, getTour3dFurniture } from "@/server/modules/public-site";
+import { getTour3dDogs, getTour3dFurniture, getTour3dShowGrotto } from "@/server/modules/public-site";
 import { OG_DEFAULT_IMAGES, SITE_KIND } from "@/lib/public-site";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { DormTour3DLoader } from "@/components/tour3d/DormTour3DLoader";
@@ -33,9 +33,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PublicTour3dPage() {
   const site = await getSiteInfo();
   if (!site.tour3dEnabled) notFound();
-  const [initialFurniture, initialDogNames] = await Promise.all([
+  const [initialFurniture, initialDogNames, initialShowGrotto] = await Promise.all([
     publicDb((tx) => getTour3dFurniture(tx)).catch(() => null),
     publicDb((tx) => getTour3dDogs(tx)).catch(() => null),
+    publicDb((tx) => getTour3dShowGrotto(tx)).catch(() => true),
   ]);
 
   return (
@@ -73,6 +74,8 @@ export default async function PublicTour3dPage() {
           houseName={site.org.houseName}
           initialFurniture={initialFurniture}
           initialDogNames={initialDogNames}
+          initialShowGrotto={initialShowGrotto}
+          isPublicMode={true}
           className="h-[72vh] min-h-[540px]"
         />
       </div>

@@ -269,6 +269,10 @@ export const SETTING_CATALOG: Record<string, SettingCatalogEntry> = {
     label: "Công khai trang Tham quan lưu xá 3D",
     help: "Mặc định chỉ thành viên đã đăng nhập xem được ở /tham-quan. Bật để mở trang công khai /tham-quan-nha cho khách tìm hiểu lưu xá.",
   },
+  "org.tour_3d_show_grotto": {
+    label: "Hiện Hang đá Giáng sinh trên Tham quan 3D",
+    help: "Bật để hiển thị Hang đá Giáng sinh ở sân trước (mùa Giáng sinh); tắt vào mùa Thường niên cho toàn nhà và trang công khai.",
+  },
 
   // --- Quyền riêng tư ---
   "privacy.left_member_retention_days": {

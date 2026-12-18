@@ -31,6 +31,18 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.12.0",
+    date: "2026-12-18",
+    title: "Nâng cấp Tham quan 3D: mô hình Poly Pizza, dẫn đường & chỉnh sửa bố cục",
+    changes: [
+      { kind: "feat", text: "Tích hợp chế độ Tự động tham quan toàn nhà (Guided Tour) có phụ đề từng điểm dừng và thẻ xem danh sách anh em theo từng phòng trực tiếp từ CSDL khi bấm vào giường." },
+      { kind: "feat", text: "Đưa tùy chọn bật/tắt Hang đá Giáng sinh vào cấu hình Quản trị (org.tour_3d_show_grotto) áp dụng đồng bộ cho cả trang nội bộ và trang công khai." },
+      { kind: "improve", text: "Nâng cấp cây cối sân vườn (cây xoài, cau cảnh, dừa, bụi chuối nhiều cây), xe máy và bàn học đen dùng mô hình 3D .glb từ Poly Pizza; bổ sung thêm Bàn đứng 2 màn hình và Bàn tròn nhỏ trong công cụ Sắp xếp nội thất." },
+      { kind: "improve", text: "Tinh chỉnh sân trước & sân trái sát thực tế hơn (mở thông lối sân trái ra sân sau, rào B40 sắt xám, bỏ cửa sổ sảnh nguyện T2, kéo dài giàn/sào phơi đồ, hỗ trợ phóng to/thu nhỏ và chỉnh sửa nội thất gọn gàng trên điện thoại)." },
+      { kind: "ops", text: "Migration 1062: thêm khóa org.tour_3d_show_grotto, mở rộng app.fn_tour_3d_board() trả danh sách thành viên theo phòng và sửa kiểm tra hợp lệ cho standing_desk, round_table, clothes_rack." },
+    ],
+  },
+  {
     version: "1.11.2",
     date: "2026-12-18",
     title: "Quảng bá Tham quan 3D lần đầu & tối ưu thanh công cụ trên điện thoại",

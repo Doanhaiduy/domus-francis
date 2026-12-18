@@ -346,6 +346,7 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   const garageFloorMat = new THREE.MeshStandardMaterial({ map: textures.garageFloorTile, roughness: 0.55 });
   const f1WallMat = new THREE.MeshStandardMaterial({ map: textures.pastelBlueWall, bumpMap: textures.plasterBump, bumpScale: 0.014, roughness: 0.85 });
   const f2WallMat = new THREE.MeshStandardMaterial({ map: textures.softWhiteWall, bumpMap: textures.plasterBump, bumpScale: 0.012, roughness: 0.84 });
+  const garagePlasterMat = new THREE.MeshStandardMaterial({ color: "#b8b6af", bumpMap: textures.concreteBump, bumpScale: 0.025, roughness: 0.92 });
   const brickMat = new THREE.MeshStandardMaterial({ map: textures.redBrick, bumpMap: textures.redBrickBump, bumpScale: 0.036, roughness: 0.88 });
   const stoneFenceMat = new THREE.MeshStandardMaterial({ map: textures.splitStoneWall, bumpMap: textures.splitStoneBump, bumpScale: 0.03, roughness: 0.9 });
   const wcWallMat = new THREE.MeshStandardMaterial({ map: textures.wcTile, bumpMap: textures.wcTileBump, bumpScale: 0.01, roughness: 0.22, metalness: 0.05 });
@@ -353,10 +354,12 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   const fenceMetalMat = new THREE.MeshStandardMaterial({ map: textures.corrugatedFence, bumpMap: textures.corrugatedBump, bumpScale: 0.025, roughness: 0.48, metalness: 0.38, side: THREE.DoubleSide });
   const greenFenceMat = new THREE.MeshStandardMaterial({ map: textures.greenMetalFence, bumpMap: textures.corrugatedBump, bumpScale: 0.025, roughness: 0.52, metalness: 0.22, side: THREE.DoubleSide });
   const concreteMat = new THREE.MeshStandardMaterial({ map: textures.concreteYard, bumpMap: textures.concreteBump, bumpScale: 0.02, roughness: 0.88 });
+  const rawConcrete = new THREE.MeshStandardMaterial({ color: "#9c988f", bumpMap: textures.concreteBump, bumpScale: 0.025, roughness: 0.9 });
   const paverMat = new THREE.MeshStandardMaterial({ map: textures.paverWalkway, bumpMap: textures.concreteBump, bumpScale: 0.016, roughness: 0.8 });
   const grassMat = new THREE.MeshStandardMaterial({ map: textures.grass, bumpMap: textures.grassBump, bumpScale: 0.028, roughness: 0.94 });
   const ironMat = new THREE.MeshStandardMaterial({ color: "#43281f", roughness: 0.45, metalness: 0.58 });
   const rustGateMat = new THREE.MeshStandardMaterial({ color: "#76695d", roughness: 0.65, metalness: 0.55 });
+  const b40SteelMat = new THREE.MeshStandardMaterial({ color: "#8c96a3", roughness: 0.45, metalness: 0.58 });
   const chainMeshMat = new THREE.MeshStandardMaterial({ map: textures.chainLinkGate, transparent: true, alphaTest: 0.25, roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide });
   const woodRailMat = new THREE.MeshStandardMaterial({ map: textures.woodDoor, roughness: 0.42 });
   const plinthMat = new THREE.MeshStandardMaterial({ color: "#64748b", roughness: 0.82 });
@@ -434,16 +437,35 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   const porchTileMat = new THREE.MeshStandardMaterial({ map: textures.porchDiamondTile, bumpMap: textures.mintTileBump, bumpScale: 0.008, roughness: 0.35 });
   addBox(floor1Group, sx(167), sx(376), Y_GROUND, 0.025, sz(249), sz(295), porchTileMat, undefined, false, true);
   addBox(floor1Group, sx(448), sx(488), Y_GROUND, 0.025, sz(135), sz(295), porchTileMat, undefined, false, true);
-  // Tấm dốc bê tông nhỏ trước cửa Nhà để xe (ben trái nhà.jpg)
-  const garRamp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 1.1), concreteMat);
-  garRamp.position.set(sx(142), 0.03, sz(258));
+  // Tấm dốc bê tông nhỏ trước cửa Nhà để xe bên phải (khớp cửa panel xám mới sx(138)..sx(163))
+  const garRamp = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.06, 1.1), concreteMat);
+  garRamp.position.set(sx(150.5), 0.03, sz(258));
   garRamp.rotation.x = -0.05;
   garRamp.receiveShadow = true;
   floor1Group.add(garRamp);
 
-  // Đoạn lát gạch con sâu từ hành lang cửa chính nối ra chân dốc cổng mới (nhích trái thẳng mép Nhà xe sx(167))
-  addBox(floor1Group, sx(167), sx(296), Y_GROUND, 0.03, sz(295), sz(328), paverMat, undefined, false, true);
-  addBox(floor1Group, DRIVEWAY_SLOPE.minX, DRIVEWAY_SLOPE.maxX, Y_GROUND, 0.03, sz(328), DRIVEWAY_SLOPE.yardZ, paverMat, undefined, false, true);
+  // Sân lát đá chẻ / gạch con sâu phủ sân trước Nhà xe & cửa chính + chân dốc cổng
+  addBox(floor1Group, sx(85), sx(256), Y_GROUND, 0.03, sz(249), sz(356), paverMat, undefined, false, true);
+  addBox(floor1Group, sx(247), sx(356), Y_GROUND, 0.03, sz(295), sz(352), paverMat, undefined, false, true);
+
+  // LỐI ĐI SÂN BÊN TRÁI (gạch xi măng sáng + 1 bậc bước ở giữa + bậc thềm rêu dọc tường Nhà xe, mở thông ra sân sau)
+  const sideWalkMat = new THREE.MeshStandardMaterial({ map: textures.garageFloorTile, color: "#cbd5e1", roughness: 0.78 });
+  const mossCapMat = new THREE.MeshStandardMaterial({ color: "#4b5842", bumpMap: textures.concreteBump, bumpScale: 0.02, roughness: 0.92 });
+  addBox(floor1Group, sx(54), sx(94), Y_GROUND, 0.02, sz(60), sz(260), sideWalkMat, undefined, false, true);
+  // Bậc thềm dọc tường trái Nhà xe (0..0.42m: thân đá chẻ + mặt trên xi măng rêu)
+  addBox(floor1Group, sx(94), sx(107), Y_GROUND, 0.36, sz(98), sz(249), stoneFenceMat, undefined, true, true);
+  addBox(floor1Group, sx(94), sx(107), 0.36, 0.42, sz(98), sz(249), mossCapMat, undefined, true, true);
+  colliders.push({ minX: sx(94), maxX: sx(107), minZ: sz(98), maxZ: sz(249), minY: 0, maxY: 0.41 });
+  // 1 bậc bước lên giữa sân trái (0..0.20m)
+  addBox(floor1Group, sx(86), sx(94), Y_GROUND, 0.2, sz(156), sz(206), mossCapMat, undefined, true, true);
+  // Đá hộc bước nối đầu lối đi sân trái
+  for (const [bx, bz] of [
+    [sx(66), sz(262)],
+    [sx(78), sz(265)],
+    [sx(72), sz(271)],
+  ]) {
+    addBox(floor1Group, bx - 0.18, bx + 0.18, Y_GROUND, 0.08, bz - 0.16, bz + 0.16, stoneFenceMat, undefined, true, true);
+  }
 
   // Đoạn DỐC LỐI VÀO lát gạch con sâu (từ sz(355), Y=0 lên đến cổng LOT.maxZ, Y=1.35m)
   const slopeRun = DRIVEWAY_SLOPE.gateZ - DRIVEWAY_SLOPE.yardZ;
@@ -455,52 +477,143 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   slopeSlab.receiveShadow = true;
   scene.add(slopeSlab);
 
-  // Thành vỉa dốc 2 bên & hàng rào lưới B40 khung sắt nghiêng dọc mép Tây dốc (truoccong.jpg, truoccong2.jpg)
+  // Thành vỉa dốc 2 bên
   for (const cx of [DRIVEWAY_SLOPE.minX - 0.1, DRIVEWAY_SLOPE.maxX + 0.1]) {
     const curb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, slopeLen), concreteMat);
     curb.position.set(cx, GATE_ELEVATION / 2 - 0.36, (DRIVEWAY_SLOPE.yardZ + DRIVEWAY_SLOPE.gateZ) / 2);
     curb.rotation.x = -slopeAng;
     scene.add(curb);
   }
-  const slopeFenceH = 1.18;
-  const slopeFenceZ1 = DRIVEWAY_SLOPE.yardZ + 0.6;
-  const slopeFenceZ2 = DRIVEWAY_SLOPE.gateZ - 1.2;
-  const slopeFenceLen = slopeFenceZ2 - slopeFenceZ1;
-  const slopeFenceX = DRIVEWAY_SLOPE.minX - 0.16;
-  const sfTop = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, slopeFenceLen), corniceMat);
-  sfTop.position.set(slopeFenceX, GATE_ELEVATION * 0.45 + slopeFenceH, (slopeFenceZ1 + slopeFenceZ2) / 2);
-  sfTop.rotation.x = -slopeAng * 0.72;
-  const sfMid = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, slopeFenceLen), corniceMat);
-  sfMid.position.set(slopeFenceX, GATE_ELEVATION * 0.45 + slopeFenceH * 0.5, (slopeFenceZ1 + slopeFenceZ2) / 2);
-  sfMid.rotation.x = -slopeAng * 0.72;
-  const sfMesh = new THREE.Mesh(new THREE.PlaneGeometry(slopeFenceLen, slopeFenceH), chainMeshMat);
-  sfMesh.rotation.order = "YXZ";
-  sfMesh.rotation.y = Math.PI / 2;
-  sfMesh.rotation.z = -slopeAng * 0.72;
-  sfMesh.position.set(slopeFenceX, GATE_ELEVATION * 0.45 + slopeFenceH * 0.5, (slopeFenceZ1 + slopeFenceZ2) / 2);
-  scene.add(sfTop, sfMid, sfMesh);
-  for (let i = 0; i <= 3; i++) {
-    const pz = slopeFenceZ1 + (i * slopeFenceLen) / 3;
-    const t = (pz - DRIVEWAY_SLOPE.yardZ) / slopeRun;
-    const py = Math.max(0, t * GATE_ELEVATION * 0.75);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, slopeFenceH + 0.1, 0.05), corniceMat);
-    post.position.set(slopeFenceX, py + slopeFenceH * 0.5, pz);
-    scene.add(post);
-  }
 
-  // Thảm cỏ vườn & viền bồn gạch quanh sân trước (sân sau để trống bê tông, không có bồn cây)
-  const gardenPatches: [number, number, number, number][] = [
-    [LOT.minX + 0.4, DRIVEWAY_SLOPE.minX - 0.35, sz(335), LOT.maxZ - 0.8],
-    [DRIVEWAY_SLOPE.maxX + 0.35, LOT.maxX - 0.4, sz(330), LOT.maxZ - 0.8],
-  ];
-  for (const [x1, x2, z1, z2] of gardenPatches) {
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1 + 0.16, 0.09, z2 - z1 + 0.16), stoneFenceMat);
-    curb.position.set((x1 + x2) / 2, Y_GROUND + 0.03, (z1 + z2) / 2);
-    const patch = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, 0.1, z2 - z1), grassMat);
-    patch.position.set((x1 + x2) / 2, Y_GROUND + 0.035, (z1 + z2) / 2);
-    patch.receiveShadow = true;
-    scene.add(curb, patch);
-  }
+  // =========================================================================
+  // HÀNG RÀO LƯỚI B40 BÊN TRÁI 3 KHÚC THEO ĐÚNG VIỀN ĐỎ ẢNH THỰC TẾ
+  // (1) Chéo xuống từ cổng -> (2) Bẻ ngang sang trái qua bụi chuối -> (3) Chạy thẳng dọc hông sân trái
+  // =========================================================================
+  const vineLeafMat = new THREE.MeshStandardMaterial({ color: "#2d6a38", roughness: 0.85, flatShading: true });
+  const buildChainFenceSegment = (
+    x1: number,
+    y1: number,
+    z1: number,
+    x2: number,
+    y2: number,
+    z2: number,
+    height: number,
+    withVine = false,
+    withBottomMetal = false
+  ) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dz = z2 - z1;
+    const horizLen = Math.hypot(dx, dz);
+    const totalLen = Math.hypot(horizLen, dy);
+    const yaw = Math.atan2(dx, dz);
+    const pitch = Math.atan2(dy, horizLen);
+    const segGroup = new THREE.Group();
+    segGroup.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+    segGroup.rotation.order = "YXZ";
+    segGroup.rotation.y = yaw;
+    segGroup.rotation.x = -pitch;
+
+    const meshPlane = new THREE.Mesh(new THREE.PlaneGeometry(totalLen, height), chainMeshMat);
+    meshPlane.rotation.y = Math.PI / 2;
+    meshPlane.position.y = height / 2;
+    segGroup.add(meshPlane);
+
+    for (const barY of [0.06, height * 0.5, height - 0.03]) {
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.04, totalLen), b40SteelMat);
+      hBar.position.y = barY;
+      segGroup.add(hBar);
+    }
+
+    if (withBottomMetal) {
+      const lowMetal = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.48, totalLen * 0.65), fenceMetalMat);
+      lowMetal.position.set(0, 0.24, totalLen * 0.14);
+      segGroup.add(lowMetal);
+    }
+
+    const postCount = Math.max(2, Math.round(totalLen / 1.85) + 1);
+    for (let i = 0; i < postCount; i++) {
+      const frac = i / (postCount - 1) - 0.5;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, height + 0.12, 0.055), b40SteelMat);
+      post.position.set(0, height / 2, frac * totalLen);
+      segGroup.add(post);
+    }
+
+    if (withVine) {
+      for (let i = 0; i < 6; i++) {
+        const vz = (i / 5 - 0.5) * totalLen * 0.85;
+        const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16 + (i % 2) * 0.06, 0), vineLeafMat);
+        leaf.scale.set(0.65, 1.15, 1.25);
+        leaf.position.set(-0.04, height * (0.65 + (i % 3) * 0.12), vz);
+        segGroup.add(leaf);
+      }
+    }
+
+    floor1Group.add(segGroup);
+
+    // Dải collider dọc đoạn rào
+    const colSteps = Math.max(3, Math.ceil(horizLen / 0.85));
+    for (let i = 0; i < colSteps; i++) {
+      const t = (i + 0.5) / colSteps;
+      const cx = x1 + dx * t;
+      const cy = y1 + dy * t;
+      const cz = z1 + dz * t;
+      colliders.push({ minX: cx - 0.18, maxX: cx + 0.18, minZ: cz - 0.18, maxZ: cz + 0.18, minY: cy - 0.2, maxY: cy + height });
+    }
+  };
+
+  // Khúc 1: Chéo theo dốc bên trái từ cổng (sx(164), sz(518)) xuống chân dốc (sx(164), sz(365)) + mảng tường gạch cũ sát trụ cổng
+  buildChainFenceSegment(sx(164), GATE_ELEVATION * 0.92, sz(518), sx(164), 0.02, sz(365), 1.38, true, false);
+  addBox(floor1Group, sx(154), sx(163), Y_GROUND, GATE_ELEVATION + 0.75, sz(492), sz(518), rawConcrete, colliders, true, true);
+  // Khúc 2: Bẻ ngang sang TRÁI ngăn vườn bên kia (từ sx(164), sz(365) sang sx(52), sz(336))
+  buildChainFenceSegment(sx(164), 0, sz(365), sx(52), 0, sz(336), 1.55, false, true);
+  // Khúc 3: Chạy thẳng về sau dọc hông sân trái (từ sx(52), sz(336) tới sx(52), sz(95))
+  buildChainFenceSegment(sx(52), 0, sz(336), sx(52), 0, sz(95), 1.65, false, false);
+
+  // =========================================================================
+  // MÉP PHẢI SÂN TRƯỚC (Bồn đất trồng cây + Tường rào chữ L: Đá chẻ -> Tôn xanh -> Song sắt & Mái hàng xóm)
+  // =========================================================================
+  const soilMat = new THREE.MeshStandardMaterial({ color: "#4b4036", bumpMap: textures.grassBump, bumpScale: 0.025, roughness: 0.95 });
+  const rBedX1 = DRIVEWAY_SLOPE.maxX + 0.16;
+  const rBedX2 = sx(354);
+  const rBedZ1 = sz(352);
+  const rBedZ2 = LOT.maxZ - 0.5;
+  addBox(floor1Group, rBedX1 - 0.08, rBedX2 + 0.08, Y_GROUND, 0.14, rBedZ1 - 0.08, rBedZ2 + 0.08, rawConcrete, undefined, true, true);
+  addBox(floor1Group, rBedX1, rBedX2, Y_GROUND + 0.06, 0.15, rBedZ1, rBedZ2, soilMat, undefined, false, true);
+  // Đoạn đá lát trước bồn đất đặt 3 thùng xốp
+  addBox(floor1Group, DRIVEWAY_SLOPE.maxX + 0.1, sx(356), Y_GROUND, 0.03, sz(330), sz(352), paverMat, undefined, false, true);
+
+  const buildRightYardWall = (x1: number, x2: number, z1: number, z2: number) => {
+    addBox(floor1Group, x1, x2, Y_GROUND, 1.15, z1, z2, stoneFenceMat, colliders, true, true);
+    addBox(floor1Group, x1, x2, 1.15, 1.95, z1, z2, greenFenceMat, colliders, true, true);
+    // Hàng song sắt đứng phía trên (1.95..3.25m)
+    const isAlongZ = Math.abs(z2 - z1) > Math.abs(x2 - x1);
+    const barCount = Math.max(4, Math.floor((isAlongZ ? z2 - z1 : x2 - x1) / 0.18));
+    for (let i = 0; i <= barCount; i++) {
+      const f = i / barCount;
+      const bx = isAlongZ ? (x1 + x2) / 2 : x1 + (x2 - x1) * f;
+      const bz = isAlongZ ? z1 + (z2 - z1) * f : (z1 + z2) / 2;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.025, 1.3, 0.025), corniceMat);
+      bar.position.set(bx, 2.6, bz);
+      floor1Group.add(bar);
+    }
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(isAlongZ ? 0.06 : x2 - x1, 0.05, isAlongZ ? z2 - z1 : 0.06), corniceMat);
+    topRail.position.set((x1 + x2) / 2, 3.25, (z1 + z2) / 2);
+    floor1Group.add(topRail);
+  };
+  buildRightYardWall(sx(356), sx(360), sz(330), LOT.maxZ);
+  buildRightYardWall(sx(356), LOT.maxX, sz(328), sz(332));
+
+  // Mái tôn nhà xưởng hàng xóm mép phải + ánh đèn vàng hắt qua song sắt buổi tối
+  const rightNeighborRoof = new THREE.Mesh(new THREE.BoxGeometry(LOT.maxX - sx(356) + 2.2, 0.06, LOT.maxZ - sz(328) + 0.6), roofMat);
+  rightNeighborRoof.position.set((sx(356) + LOT.maxX) / 2 + 1.0, 3.48, (sz(330) + LOT.maxZ) / 2);
+  rightNeighborRoof.rotation.z = -0.14;
+  rightNeighborRoof.castShadow = true;
+  floor1Group.add(rightNeighborRoof);
+  const rightNeighborLight = new THREE.PointLight("#fef08a", 0.35, 10, 1.5);
+  rightNeighborLight.position.set(sx(372), 2.55, sz(385));
+  floor1Group.add(rightNeighborLight);
+  nightLights.push(rightNeighborLight);
 
   // Nền gạch men xanh ngọc Tầng 1 & nền gạch bông Nhà để xe (02:32)
   addBox(floor1Group, sx(167), sx(376), Y_GROUND, Y_F1, sz(67), sz(249), mintFloorMat, undefined, false, true);
@@ -520,7 +633,8 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
     addBox(floor1Group, x1, x2, baseY + 0.92, baseY + 2.08, z1, z2, metalMat, undefined);
   };
   buildSideFence(LOT.minX, LOT.maxX, LOT.minZ - 0.1, LOT.minZ + 0.1, fenceMetalMat);
-  buildSideFence(LOT.minX - 0.1, LOT.minX + 0.1, LOT.minZ, LOT.maxZ, stoneFenceMat); // Tường đá chẻ bên trái (01:41)
+  // Chỉ giữ tường đá chẻ ngắn ở góc sau bên trái (sz(10)..sz(95)); phần phía trước mở thông nhìn qua hàng rào B40 3 khúc
+  buildSideFence(LOT.minX - 0.1, LOT.minX + 0.1, LOT.minZ, sz(95), stoneFenceMat);
   buildSideFence(LOT.maxX - 0.1, LOT.maxX + 0.1, LOT.minZ, LOT.maxZ, greenFenceMat);
 
   // Mặt tiền hàng rào Nam: bên trái cổng dùng đá chẻ + tôn xanh lá đậm (y hệt Street View!)
@@ -531,7 +645,6 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   buildSideFence(gateRight, LOT.maxX, LOT.maxZ - 0.1, LOT.maxZ + 0.1, greenFenceMat, GATE_ELEVATION * 0.45);
 
   // Hai trụ cổng bê tông thô cũ (không mái che)
-  const rawConcrete = new THREE.MeshStandardMaterial({ color: "#9c988f", bumpMap: textures.concreteBump, bumpScale: 0.025, roughness: 0.9 });
   for (const px of [gateLeft - 0.24, gateRight + 0.24]) {
     addBox(floor1Group, px - 0.24, px + 0.24, Y_GROUND, GATE_ELEVATION + 2.18, LOT.maxZ - 0.24, LOT.maxZ + 0.24, rawConcrete, colliders);
     addBox(floor1Group, px - 0.28, px + 0.28, GATE_ELEVATION + 2.12, GATE_ELEVATION + 2.24, LOT.maxZ - 0.28, LOT.maxZ + 0.28, corniceMat, undefined);
@@ -605,13 +718,25 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   // =========================================================================
   // 3. TƯỜNG TẦNG 1 (THEO ĐÚNG SƠ ĐỒ & VẬT LIỆU THẬT)
   // =========================================================================
-  buildWallWithOpenings({ parent: floor1Group, axis: "z", fixed: sx(107), start: sz(99), end: sz(249), yBase: Y_F1 - 0.04, height: 2.85, mat: brickMat, colliders, doors, textures, floor: 1, trimMat: brickMat });
-  buildWallWithOpenings({ parent: floor1Group, axis: "x", fixed: sz(99), start: sx(107), end: sx(167), yBase: Y_F1 - 0.04, height: 2.85, mat: brickMat, colliders, doors, textures, floor: 1, trimMat: brickMat });
-  // Tấm tôn sóng nửa dưới vách Tây nhà để xe (02:36) + dải bông gió gạch đỏ sát mái (02:32)
+  buildWallWithOpenings({ parent: floor1Group, axis: "z", fixed: sx(107), start: sz(99), end: sz(249), yBase: Y_F1 - 0.04, height: 2.85, mat: garagePlasterMat, colliders, doors, textures, floor: 1, trimMat: garagePlasterMat });
+  buildWallWithOpenings({ parent: floor1Group, axis: "x", fixed: sz(99), start: sx(107), end: sx(167), yBase: Y_F1 - 0.04, height: 2.85, mat: garagePlasterMat, colliders, doors, textures, floor: 1, trimMat: garagePlasterMat });
+  // 3 ô gạch bông gió đất nung trên cao tường trái Nhà để xe (khớp sân bên trái.jpg)
+  const garVentMat = new THREE.MeshStandardMaterial({ map: textures.breezeBlockRed, roughness: 0.85 });
+  for (const vz of [sz(135), sz(175), sz(215)]) {
+    const gv = new THREE.Mesh(new THREE.BoxGeometry(WALL_THICK + 0.025, 0.22, 0.72), garVentMat);
+    gv.position.set(sx(107), Y_F1 + 2.25, vz);
+    floor1Group.add(gv);
+  }
+  // Tấm tôn sóng nửa dưới bên trong vách Tây nhà để xe (02:36) + vách tôn xanh đậm phía trên mái nhà xe
   const garageHalfMetal = new THREE.Mesh(new THREE.PlaneGeometry(sm(146), 1.35), fenceMetalMat);
   garageHalfMetal.rotation.y = Math.PI / 2;
   garageHalfMetal.position.set(sx(107) + 0.095, Y_F1 + 0.65, sz(174));
   floor1Group.add(garageHalfMetal);
+
+  const upperGarageMetal = new THREE.Mesh(new THREE.BoxGeometry(sm(54), Y_F2 + 2.2 - (Y_F1 + 2.75), 0.06), greenFenceMat);
+  upperGarageMetal.position.set(sx(139), (Y_F1 + 2.75 + Y_F2 + 2.2) / 2, sz(145));
+  upperGarageMetal.castShadow = true;
+  floor2Group.add(upperGarageMetal);
 
   buildWallWithOpenings({
     parent: floor1Group,
@@ -621,13 +746,13 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
     end: sx(167),
     yBase: Y_F1 - 0.04,
     height: 2.85,
-    mat: brickMat,
+    mat: garagePlasterMat,
     colliders,
-    openings: [{ kind: "door", start: sx(126), end: sx(158), height: 2.25, doorStyle: "louverWhite", swingDir: 1 }],
+    openings: [{ kind: "door", start: sx(138), end: sx(163), height: 2.25, doorStyle: "panelGrey", swingDir: 1 }],
     doors,
     textures,
     floor: 1,
-    trimMat: brickMat,
+    trimMat: garagePlasterMat,
   });
 
   // Tường Bắc Tầng 1: cửa sổ P.2 + CỬA SAU P.2 (màu xám, khớp media_1797517281006 & sân sau.jpg)
@@ -718,6 +843,27 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
     breezeVent: true,
   });
 
+  // Thanh kéo xà đơn gắn ngang khung trên cửa chính Sảnh 1 (khớp thanh kéo xà (ở cửa trước).jpg)
+  const pullupSteelMat = new THREE.MeshStandardMaterial({ color: "#1e293b", metalness: 0.72, roughness: 0.35 });
+  const pullupGripMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.85 });
+  const pullupCapMat = new THREE.MeshStandardMaterial({ color: "#b91c1c", roughness: 0.45 });
+  const puY = Y_F1 + 2.02;
+  const puZ = sz(249) - 0.03;
+  const puLen = sx(292) - sx(256) - 0.08;
+  const puBar = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, puLen, 10), pullupSteelMat);
+  puBar.rotation.z = Math.PI / 2;
+  puBar.position.set(sx(274), puY, puZ);
+  floor1Group.add(puBar);
+  for (const side of [-1, 1] as const) {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.24, 10), pullupGripMat);
+    grip.rotation.z = Math.PI / 2;
+    grip.position.set(sx(274) + side * 0.28, puY, puZ);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 10), pullupCapMat);
+    pad.rotation.z = Math.PI / 2;
+    pad.position.set(sx(274) + side * (puLen / 2 - 0.015), puY, puZ);
+    floor1Group.add(grip, pad);
+  }
+
   // Cửa WC P.2 dời SÁT VÁCH tường Bắc (sz(69)..sz(88), không còn khoảng trống ở góc!)
   buildWallWithOpenings({
     parent: floor1Group,
@@ -761,6 +907,7 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
     trimMat: interiorTrimMat,
     breezeVent: true,
   });
+
   buildWallWithOpenings({
     parent: floor1Group,
     axis: "x",
@@ -778,6 +925,7 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
     trimMat: interiorTrimMat,
     breezeVent: true,
   });
+
   buildWallWithOpenings({ parent: floor1Group, axis: "z", fixed: sx(376), start: sz(249), end: sz(273), yBase: Y_F1, height: F1_CLEAR_H, mat: f1WallMat, colliders, doors, textures, floor: 1, trimMat: interiorTrimMat });
 
   // Họa tiết THÁNH GIÁ gạch đỏ viền trắng gắn sát vách tường P.3 ngay cạnh bộ bàn hiên trước (bỏ tường nhô ra cũ)
@@ -1023,7 +1171,6 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
     height: F2_WALL_H,
     mat: f1WallMat,
     colliders,
-    openings: [{ kind: "window", start: sz(212), end: sz(238), sill: 0.75, height: 1.25 }],
     doors,
     textures,
     floor: 2,
@@ -1056,10 +1203,9 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
     trimMat: interiorTrimMat,
   });
 
-  // Vách ốp gỗ ép vàng ấm mặt Nam tường P.4 + 6 khung ảnh nhỏ trong Sảnh nguyện T2 (khớp media_1797517379077!)
+  // Vách ốp gỗ ép vàng ấm mặt Nam tường P.4 + 6 khung ảnh kỷ niệm thật trong Sảnh nguyện T2
   const plyMat = new THREE.MeshStandardMaterial({ map: textures.plywoodWall, bumpMap: textures.woodBump, bumpScale: 0.008, roughness: 0.65 });
   const picFrameMat = new THREE.MeshStandardMaterial({ color: "#8a5a36", roughness: 0.5 });
-  const picInnerMat = new THREE.MeshStandardMaterial({ color: "#dbeafe", roughness: 0.6 });
   for (const [px1, px2] of [
     [sx(199), sx(213)],
     [sx(243), sx(302)],
@@ -1067,20 +1213,25 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   ]) {
     addBox(floor2Group, px1, px2, Y_F2 + 0.08, Y_ROOF - 0.04, sz(145) + 0.082, sz(145) + 0.1, plyMat, undefined, false, true);
   }
-  for (const [fx, fy] of [
+  const memCoords: [number, number][] = [
     [sx(254), Y_F2 + 2.08],
-    [sx(266), Y_F2 + 1.88],
-    [sx(278), Y_F2 + 2.12],
-    [sx(260), Y_F2 + 1.48],
-    [sx(272), Y_F2 + 1.54],
-    [sx(286), Y_F2 + 1.72],
-  ]) {
-    const fr = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.3, 0.025, 2, 0.006), picFrameMat);
+    [sx(271), Y_F2 + 1.88],
+    [sx(289), Y_F2 + 2.1],
+    [sx(256), Y_F2 + 1.5],
+    [sx(273), Y_F2 + 1.46],
+    [sx(290), Y_F2 + 1.66],
+  ];
+  memCoords.forEach(([fx, fy], idx) => {
+    const fr = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.25, 0.025, 2, 0.006), picFrameMat);
     fr.position.set(fx, fy, sz(145) + 0.115);
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.24), picInnerMat);
+    const picMat = new THREE.MeshStandardMaterial({
+      map: textures.t2MemoryPhotos[idx % textures.t2MemoryPhotos.length],
+      roughness: 0.42,
+    });
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.195), picMat);
     pic.position.set(fx, fy, sz(145) + 0.13);
     floor2Group.add(fr, pic);
-  }
+  });
 
   // Tường Đông Sảnh nguyện T2 dùng sơn xanh pastel nhạt khớp media_1797517379077
   buildWallWithOpenings({

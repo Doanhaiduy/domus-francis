@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "../db";
 import { forbidden } from "../errors";
-import type { TourBoardAbsence, TourBoardData, TourMemberQrItem } from "@/components/tour3d/boardData";
+import type { TourBoardAbsence, TourBoardData, TourMemberQrItem, TourRoomInfo } from "@/components/tour3d/boardData";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -39,6 +39,19 @@ export async function getTour3dBoard(tx: Tx): Promise<TourBoardData> {
     note: q.note ? String(q.note) : null,
   }));
 
+  const rawRooms = Array.isArray(j.rooms) ? (j.rooms as Row[]) : [];
+  const rooms: TourRoomInfo[] = rawRooms.map((r) => ({
+    roomCode: String(r.roomCode ?? "").trim(),
+    roomName: String(r.roomName ?? "").trim(),
+    capacity: Number(r.capacity) || 0,
+    members: (Array.isArray(r.members) ? (r.members as Row[]) : []).map((m) => ({
+      memberId: String(m.memberId ?? ""),
+      displayName: String(m.displayName ?? m.fullName ?? "").trim(),
+      fullName: String(m.fullName ?? m.displayName ?? "").trim(),
+      status: String(m.status ?? "active"),
+    })),
+  }));
+
   return {
     isAuthenticatedData: true,
     houseHead: String(j.houseHead ?? "").trim(),
@@ -47,5 +60,6 @@ export async function getTour3dBoard(tx: Tx): Promise<TourBoardData> {
     dutyMembers: Array.isArray(j.dutyMembers) ? j.dutyMembers.map((x) => String(x).trim()).filter(Boolean) : [],
     absences,
     memberQrs,
+    rooms,
   };
 }

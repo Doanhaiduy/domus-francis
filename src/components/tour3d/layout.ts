@@ -262,7 +262,7 @@ export const TELEPORT_POINTS: TeleportPoint[] = [
   { id: "SAN_PHAI", label: "Sân phải & Mái hiên", group: "Khuôn viên", x: sx(530), y: Y_GROUND, z: sz(220), yaw: Math.PI / 2 },
   { id: "P.WC_NGOAI", label: "Khu WC & Giặt ngoài", group: "Khuôn viên", x: sx(580), y: Y_GROUND, z: sz(118), yaw: 0 },
   { id: "SAN_SAU", label: "Sân sau", group: "Khuôn viên", x: sx(285), y: Y_GROUND, z: sz(40), yaw: Math.PI },
-  { id: "SAN_TRAI", label: "Sân trái", group: "Khuôn viên", x: sx(62), y: Y_GROUND, z: sz(175), yaw: -Math.PI / 2 },
+  { id: "SAN_TRAI", label: "Sân trái", group: "Khuôn viên", x: sx(74), y: Y_GROUND, z: sz(225), yaw: -Math.PI / 2 },
   { id: "P.SANH1", label: "Sảnh chung Tầng 1", group: "Tầng 1", x: sx(274), y: Y_F1, z: sz(226), yaw: 0 },
   { id: "P.XE", label: "Nhà để xe", group: "Tầng 1", x: sx(137), y: Y_F1 - 0.04, z: sz(220), yaw: 0 },
   { id: "P.1", label: "Phòng 1", group: "Tầng 1", x: sx(205), y: Y_F1, z: sz(148), yaw: 0 },

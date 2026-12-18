@@ -41,6 +41,13 @@ export interface TourTextures {
   contactShadow: THREE.CanvasTexture;
   whiteboard: THREE.CanvasTexture;
   qrBoard: THREE.CanvasTexture;
+  t2MemoryPhotos: THREE.Texture[];
+  t1JosPlaque: THREE.Texture;
+  t1DonBosco: THREE.Texture;
+  t2DivineMercy: THREE.Texture;
+  t2StMichael: THREE.Texture;
+  t2RisenChrist: THREE.Texture;
+  grottoInterior: THREE.Texture;
   all: THREE.Texture[];
 }
 
@@ -592,6 +599,22 @@ export function createTourTextures(_houseName = "LƯU XÁ PHANXICÔ"): TourTextu
   gateNoticeA5.colorSpace = THREE.SRGBColorSpace;
   gateNoticeA5.anisotropy = 8;
 
+  const photoLoader = new THREE.TextureLoader();
+  const loadPhoto = (url: string): THREE.Texture => {
+    const tex = photoLoader.load(url);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return track(tex);
+  };
+
+  const t2MemoryPhotos = [1, 2, 3, 4, 5, 6].map((n) => loadPhoto(`/tour3d/textures/t2_mem_${n}.jpg`));
+  const t1JosPlaque = loadPhoto("/tour3d/textures/t1_jos_plaque.png");
+  const t1DonBosco = loadPhoto("/tour3d/textures/t1_don_bosco.jpg");
+  const t2DivineMercy = loadPhoto("/tour3d/textures/t2_divine_mercy.jpg");
+  const t2StMichael = loadPhoto("/tour3d/textures/t2_st_michael.jpg");
+  const t2RisenChrist = loadPhoto("/tour3d/textures/t2_risen_christ.png");
+  const grottoInterior = loadPhoto("/tour3d/textures/grotto_interior.jpg");
+
   return {
     mintTile,
     mintTileBump,
@@ -632,6 +655,13 @@ export function createTourTextures(_houseName = "LƯU XÁ PHANXICÔ"): TourTextu
     contactShadow,
     whiteboard,
     qrBoard,
+    t2MemoryPhotos,
+    t1JosPlaque,
+    t1DonBosco,
+    t2DivineMercy,
+    t2StMichael,
+    t2RisenChrist,
+    grottoInterior,
     all,
   };
 }

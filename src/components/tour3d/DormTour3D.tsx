@@ -13,10 +13,14 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BedDouble,
   Check,
+  ChevronDown,
+  ChevronRight,
   ChevronUp,
   Compass,
   Eye,
+  FileText,
   HelpCircle,
   Layers,
   MapPin,
@@ -24,19 +28,26 @@ import {
   Minimize2,
   Moon,
   Move,
+  Pause,
+  Play,
   Plus,
   QrCode,
   RotateCcw,
   RotateCw,
   Save,
   SlidersHorizontal,
+  Sparkles,
+  Square,
   Sun,
   Trash2,
   User,
+  Users,
   Video,
   Volume2,
   VolumeX,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildArchitecture } from "./buildArchitecture";
@@ -81,13 +92,37 @@ import {
 } from "./layout";
 import { Minimap2D } from "./Minimap2D";
 import { updateQrBoardTexture, updateWhiteboardTexture } from "./boardCanvas";
-import type { TourBoardData } from "./boardData";
+import type { TourBoardData, TourRoomInfo } from "./boardData";
 import { TourQrBoardModal } from "./TourQrBoardModal";
 import { createTourTextures, type TourTextures } from "./textures";
+import { findNearestHotspot, type TourHotspot } from "./hotspots";
+import { getGuidedTourStops, type GuidedTourStop } from "./guidedTour";
 
 type CameraMode = "third" | "first" | "overview";
 type OverviewLayer = "all" | "cut" | "f1";
 type LightingMode = "day" | "night";
+
+function normalizeRoomCode(code: string): string {
+  const up = code.trim().toUpperCase();
+  const m = /^P(\d+)$/.exec(up);
+  return m ? `P.${m[1]}` : up;
+}
+
+function getRoomIdAtPoint(x: number, z: number, floor: 1 | 2): string | null {
+  if (floor === 1) {
+    if (x >= sx(167) && x <= sx(243) && z >= sz(67) && z <= sz(198)) return "P.1";
+    if (x >= sx(243) && x <= sx(376) && z >= sz(67) && z <= sz(198)) return "P.2";
+    if (x >= sx(376) && x <= sx(448) && z >= sz(108) && z <= sz(273)) return "P.3";
+    return null;
+  }
+  if (x >= sx(167) && x <= sx(376) && z >= sz(67) && z <= sz(145)) return "P.4";
+  if (x >= sx(376) && x <= sx(448) && z >= sz(137) && z <= sz(278)) return "P.5";
+  return null;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
 
 export interface DormTour3DProps {
   houseName?: string;
@@ -95,10 +130,13 @@ export interface DormTour3DProps {
   className?: string;
   initialFurniture?: unknown;
   initialDogNames?: unknown;
+  initialShowGrotto?: boolean;
   boardData?: TourBoardData | null;
   canEditLayout?: boolean;
+  isPublicMode?: boolean;
   onSaveFurniture?: (items: FurnitureItem[]) => Promise<void>;
   onSaveDogNames?: (names: DogNames) => Promise<void>;
+  onSaveShowGrotto?: (show: boolean) => Promise<void>;
 }
 
 function resolveHeightAt(x: number, z: number, prevY: number): number {
@@ -146,6 +184,14 @@ function resolveHeightAt(x: number, z: number, prevY: number): number {
     (x >= sx(448) && x <= sx(488) && z >= sz(135) && z <= sz(295))
   ) {
     return 0.025;
+  }
+
+  // Sân bên trái: bậc thềm rêu dọc tường Nhà xe (0.42m) & 1 bậc bước lên ở giữa (0.20m)
+  if (x >= sx(94) && x <= sx(107) && z >= sz(98) && z <= sz(249) && prevY >= 0.14) {
+    return 0.42;
+  }
+  if (x >= sx(86) && x <= sx(94) && z >= sz(156) && z <= sz(206)) {
+    return 0.2;
   }
 
   // Dốc lối vào cổng kéo & mặt đường ngoài cổng (+1.35m)
@@ -239,10 +285,13 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   className,
   initialFurniture,
   initialDogNames,
+  initialShowGrotto = true,
   boardData,
   canEditLayout = false,
+  isPublicMode = false,
   onSaveFurniture,
   onSaveDogNames,
+  onSaveShowGrotto,
 }) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
@@ -255,13 +304,24 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const [showHelp, setShowHelp] = useState(false);
   const [showTeleport, setShowTeleport] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [whiteboardModalOpen, setWhiteboardModalOpen] = useState(false);
+  const [roomCardCode, setRoomCardCode] = useState<string | null>(null);
+  const [nearbyHotspot, setNearbyHotspot] = useState<TourHotspot | null>(null);
+  const [nearbyDogId, setNearbyDogId] = useState<"binh" | "long" | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
+  const [showGrotto, setShowGrotto] = useState<boolean>(initialShowGrotto);
+  const [savingGrotto, setSavingGrotto] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+
+  const [guidedActive, setGuidedActive] = useState(false);
+  const [guidedPaused, setGuidedPaused] = useState(false);
+  const [guidedIdx, setGuidedIdx] = useState(0);
 
   const [furnitureItems, setFurnitureItems] = useState<FurnitureItem[]>(() => normalizeFurnitureList(initialFurniture));
   const [dogNames, setDogNames] = useState<DogNames>(() => normalizeDogNames(initialDogNames));
   const [editMode, setEditMode] = useState(false);
+  const [mobileEditExpanded, setMobileEditExpanded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -282,11 +342,126 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const editModeRef = useRef(editMode);
   const selectedIdRef = useRef<string | null>(selectedId);
   const soundEnabledRef = useRef(soundEnabled);
+  const showGrottoRef = useRef(showGrotto);
+  const syncGrottoRef = useRef<((visible: boolean) => void) | null>(null);
+  const barkDogRef = useRef<((id: "binh" | "long") => void) | null>(null);
   const rebuildFurnitureRef = useRef<((items: FurnitureItem[]) => void) | null>(null);
+
+  const guidedStops = useMemo(() => getGuidedTourStops(houseName, showGrotto), [houseName, showGrotto]);
+  const guidedStopsRef = useRef<GuidedTourStop[]>(guidedStops);
+  const guidedRef = useRef({
+    active: false,
+    paused: false,
+    stopIdx: 0,
+    elapsed: 0,
+    fromPos: [TELEPORT_POINTS[0].x, TELEPORT_POINTS[0].y + 1.58, TELEPORT_POINTS[0].z] as [number, number, number],
+    fromLook: [TELEPORT_POINTS[0].x, TELEPORT_POINTS[0].y + 1.58, TELEPORT_POINTS[0].z - 3] as [number, number, number],
+  });
+
+  useEffect(() => {
+    guidedStopsRef.current = guidedStops;
+  }, [guidedStops]);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
+
+  useEffect(() => {
+    setShowGrotto(initialShowGrotto);
+  }, [initialShowGrotto]);
+
+  useEffect(() => {
+    showGrottoRef.current = showGrotto;
+    syncGrottoRef.current?.(showGrotto);
+  }, [showGrotto]);
+
+  const handleToggleGrotto = async () => {
+    const next = !showGrotto;
+    setShowGrotto(next);
+    if (!onSaveShowGrotto) return;
+    setSavingGrotto(true);
+    setSaveError(null);
+    try {
+      await onSaveShowGrotto(next);
+    } catch (e) {
+      setShowGrotto(!next);
+      setSaveError(e instanceof Error ? e.message : "Không thể lưu trạng thái Hang đá.");
+    } finally {
+      setSavingGrotto(false);
+    }
+  };
+
+  const roomMap = useMemo(() => {
+    const m = new Map<string, TourRoomInfo>();
+    for (const r of boardData?.rooms ?? []) {
+      m.set(normalizeRoomCode(r.roomCode), r);
+    }
+    return m;
+  }, [boardData?.rooms]);
+
+  const stopGuidedTour = useCallback(() => {
+    guidedRef.current.active = false;
+    guidedRef.current.paused = false;
+    setGuidedActive(false);
+    setGuidedPaused(false);
+  }, []);
+
+  const jumpGuidedStop = useCallback(
+    (nextIdx: number, curPos?: [number, number, number], curLook?: [number, number, number]) => {
+      const stops = guidedStopsRef.current;
+      const clamped = Math.max(0, Math.min(stops.length - 1, nextIdx));
+      const g = guidedRef.current;
+      if (curPos && curLook) {
+        g.fromPos = curPos;
+        g.fromLook = curLook;
+      } else {
+        const prev = stops[Math.max(0, g.stopIdx)];
+        g.fromPos = [...prev.pos];
+        g.fromLook = [...prev.lookAt];
+      }
+      g.stopIdx = clamped;
+      g.elapsed = 0;
+      g.paused = false;
+      setGuidedIdx(clamped);
+      setGuidedPaused(false);
+    },
+    []
+  );
+
+  const startGuidedTour = useCallback(() => {
+    setEditMode(false);
+    setShowTeleport(false);
+    setRoomCardCode(null);
+    setWhiteboardModalOpen(false);
+    const stops = guidedStopsRef.current;
+    const s = stateRef.current;
+    const startPos: [number, number, number] =
+      s.cameraMode === "overview"
+        ? [Math.sin(s.ovYaw) * Math.cos(s.ovPitch) * s.ovDist, 1.6 + Math.sin(s.ovPitch) * s.ovDist, Math.cos(s.ovYaw) * Math.cos(s.ovPitch) * s.ovDist]
+        : [s.px, s.py + 1.58, s.pz];
+    const startLook: [number, number, number] =
+      s.cameraMode === "overview"
+        ? [0, 1.5, 0]
+        : [
+            s.px - Math.sin(s.camYaw) * Math.cos(s.camPitch) * 3,
+            s.py + 1.58 - Math.sin(s.camPitch) * 3,
+            s.pz - Math.cos(s.camYaw) * Math.cos(s.camPitch) * 3,
+          ];
+    guidedRef.current = {
+      active: true,
+      paused: false,
+      stopIdx: 0,
+      elapsed: 0,
+      fromPos: startPos,
+      fromLook: startLook,
+    };
+    setGuidedIdx(0);
+    setGuidedPaused(false);
+    setGuidedActive(true);
+    if (stops.length > 0 && isPublicMode) {
+      setShowHelp(false);
+    }
+  }, [isPublicMode]);
 
   useEffect(() => {
     boardDataRef.current = boardData;
@@ -308,7 +483,12 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
 
   useEffect(() => {
     editModeRef.current = editMode;
-    if (!editMode) setSelectedId(null);
+    if (!editMode) {
+      setSelectedId(null);
+      setMobileEditExpanded(false);
+    } else {
+      setMobileEditExpanded(false);
+    }
   }, [editMode]);
 
   useEffect(() => {
@@ -340,13 +520,35 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     playerYaw: TELEPORT_POINTS[0].yaw,
     camYaw: TELEPORT_POINTS[0].yaw,
     camPitch: 0.05,
+    firstFov: 64,
+    targetFirstFov: 64,
     thirdDist: 3.0,
+    targetThirdDist: 3.0,
     ovYaw: 0.48,
     ovPitch: 0.68,
     ovDist: 23,
+    targetOvDist: 23,
     joyX: 0,
     joyY: 0,
   });
+
+  const adjustZoom = useCallback((steps: number) => {
+    const s = stateRef.current;
+    if (s.cameraMode === "overview") {
+      s.targetOvDist = Math.max(5.5, Math.min(46, s.targetOvDist - steps * 2.6));
+    } else if (s.cameraMode === "third") {
+      s.targetThirdDist = Math.max(1.2, Math.min(8.5, s.targetThirdDist - steps * 0.65));
+    } else {
+      s.targetFirstFov = Math.max(32, Math.min(82, s.targetFirstFov - steps * 6));
+    }
+  }, []);
+
+  const resetZoom = useCallback(() => {
+    const s = stateRef.current;
+    s.targetFirstFov = 64;
+    s.targetThirdDist = 3.0;
+    s.targetOvDist = 23;
+  }, []);
 
   useEffect(() => {
     stateRef.current.cameraMode = cameraMode;
@@ -359,6 +561,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   }, [lighting]);
 
   const teleportTo = (pt: TeleportPoint) => {
+    if (guidedRef.current.active) stopGuidedTour();
     const s = stateRef.current;
     s.px = pt.x;
     s.py = pt.y;
@@ -518,6 +721,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     };
     setFurnitureItems((prev) => [...prev, item]);
     setSelectedId(id);
+    setMobileEditExpanded(false);
     setSaveState("idle");
   }, []);
 
@@ -635,6 +839,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     updateQrBoardTexture(textures.qrBoard, boardDataRef.current);
     const arch = buildArchitecture(scene, textures);
     const ext = buildExterior(scene, arch.colliders, textures);
+    ext.grottoGroup.visible = showGrottoRef.current;
     const inter = buildInterior(arch.floor1Group, arch.floor2Group, arch.colliders, textures);
     const yardDogs = createYardDogs(scene, textures.contactShadow, dogNamesRef.current);
     yardDogsRef.current = yardDogs;
@@ -660,7 +865,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     selectionBox.visible = false;
     scene.add(selectionBox);
 
-    let allColliders: ColliderBox[] = [...arch.colliders];
+    let allColliders: ColliderBox[] = [...arch.colliders, ...(showGrottoRef.current ? [ext.grottoCollider] : [])];
     let dynamicFanBlades: THREE.Object3D[] = [];
     let itemGroupMap = new Map<string, THREE.Group>();
 
@@ -671,11 +876,27 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       const r2 = buildMovableFurnitureGroup(items, 2, textures);
       f1DynContainer.add(r1.group);
       f2DynContainer.add(r2.group);
-      allColliders = [...arch.colliders, ...r1.colliders, ...r2.colliders];
+      allColliders = [
+        ...arch.colliders,
+        ...(showGrottoRef.current ? [ext.grottoCollider] : []),
+        ...r1.colliders,
+        ...r2.colliders,
+      ];
       dynamicFanBlades = [...r1.fanBlades, ...r2.fanBlades];
       itemGroupMap = new Map<string, THREE.Group>([...r1.itemGroups, ...r2.itemGroups]);
     };
     rebuildFurnitureRef.current = rebuildFurniture;
+    syncGrottoRef.current = (visible: boolean) => {
+      ext.grottoGroup.visible = visible;
+      rebuildFurniture(furnitureRef.current);
+    };
+    barkDogRef.current = (id: "binh" | "long") => {
+      const found = yardDogs.find((d) => d.id === id);
+      if (found) {
+        const s = stateRef.current;
+        triggerDogBark(found, soundEnabledRef.current, [s.px, s.pz]);
+      }
+    };
     rebuildFurniture(furnitureRef.current);
 
     const allLights = [...arch.nightLights, ...ext.nightLights, ...inter.nightLights];
@@ -731,6 +952,14 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     let lastX = 0;
     let lastY = 0;
     let lookTouchId: number | null = null;
+    const activeTouches = new Map<number, { x: number; y: number }>();
+    let prevPinchDist: number | null = null;
+
+    const getPinchDist = (): number | null => {
+      if (activeTouches.size < 2) return null;
+      const pts = Array.from(activeTouches.values());
+      return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    };
 
     const raycastFurniture = (clientX: number, clientY: number): { id: string; point: THREE.Vector3 } | null => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -751,11 +980,29 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const k = e.key.toLowerCase();
       keys.add(k);
-      if (k === "1") setCameraMode("first");
-      else if (k === "2") setCameraMode("third");
-      else if (k === "3") setCameraMode("overview");
-      else if (k === "n") setLighting((m) => (m === "day" ? "night" : "day"));
+      if (k === "escape") {
+        setWhiteboardModalOpen(false);
+        setRoomCardCode(null);
+        if (guidedRef.current.active) stopGuidedTour();
+        return;
+      }
+      if (guidedRef.current.active && ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+        stopGuidedTour();
+      }
+      if (k === "1") {
+        if (guidedRef.current.active) stopGuidedTour();
+        setCameraMode("first");
+      } else if (k === "2") {
+        if (guidedRef.current.active) stopGuidedTour();
+        setCameraMode("third");
+      } else if (k === "3") {
+        if (guidedRef.current.active) stopGuidedTour();
+        setCameraMode("overview");
+      } else if (k === "n") setLighting((m) => (m === "day" ? "night" : "day"));
       else if (k === "m") setShowMinimap((v) => !v);
+      else if (k === "=" || k === "+") adjustZoom(1);
+      else if (k === "-" || k === "_") adjustZoom(-1);
+      else if (k === "0") resetZoom();
       else if ((k === "delete" || k === "backspace") && editModeRef.current && selectedIdRef.current) {
         e.preventDefault();
         const delId = selectedIdRef.current;
@@ -767,12 +1014,48 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
 
     const canvas = renderer.domElement;
+    const tryStartItemDrag = (e: PointerEvent): boolean => {
+      if (!editModeRef.current) return false;
+      const hit = raycastFurniture(e.clientX, e.clientY);
+      if (!hit || hit.id !== selectedIdRef.current) return false;
+      const item = furnitureRef.current.find((x) => x.id === hit.id);
+      if (!item) return false;
+      draggingItemId = hit.id;
+      floorPlane.constant = -(item.floor === 2 ? Y_F2 : Y_F1);
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+        dragOffsetX = item.x - hitPoint.x;
+        dragOffsetZ = item.z - hitPoint.z;
+      } else {
+        dragOffsetX = 0;
+        dragOffsetZ = 0;
+      }
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Bỏ qua nếu trình duyệt không hỗ trợ capture cho touch
+      }
+      return true;
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       downX = e.clientX;
       downY = e.clientY;
       dragMovedDist = 0;
 
       if (e.pointerType === "touch") {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size >= 2) {
+          draggingItemId = null;
+          draggingLook = false;
+          lookTouchId = null;
+          prevPinchDist = getPinchDist();
+          return;
+        }
+        if (tryStartItemDrag(e)) return;
         if (lookTouchId === null) {
           lookTouchId = e.pointerId;
           lastX = e.clientX;
@@ -781,29 +1064,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         return;
       }
 
-      if (editModeRef.current) {
-        const hit = raycastFurniture(e.clientX, e.clientY);
-        if (hit && hit.id === selectedIdRef.current) {
-          const item = furnitureRef.current.find((x) => x.id === hit.id);
-          if (item) {
-            draggingItemId = hit.id;
-            floorPlane.constant = -(item.floor === 2 ? Y_F2 : Y_F1);
-            const rect = canvas.getBoundingClientRect();
-            pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-            pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-            raycaster.setFromCamera(pointerNdc, camera);
-            if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
-              dragOffsetX = item.x - hitPoint.x;
-              dragOffsetZ = item.z - hitPoint.z;
-            } else {
-              dragOffsetX = 0;
-              dragOffsetZ = 0;
-            }
-            canvas.setPointerCapture(e.pointerId);
-            return;
-          }
-        }
-      }
+      if (tryStartItemDrag(e)) return;
 
       draggingLook = true;
       lastX = e.clientX;
@@ -813,6 +1074,26 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
 
     const onPointerMove = (e: PointerEvent) => {
       dragMovedDist = Math.max(dragMovedDist, Math.hypot(e.clientX - downX, e.clientY - downY));
+
+      if (e.pointerType === "touch") {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size >= 2) {
+          const curDist = getPinchDist();
+          if (curDist !== null && prevPinchDist !== null) {
+            const delta = curDist - prevPinchDist;
+            const s = stateRef.current;
+            if (s.cameraMode === "overview") {
+              s.targetOvDist = Math.max(5.5, Math.min(46, s.targetOvDist - delta * 0.08));
+            } else if (s.cameraMode === "third") {
+              s.targetThirdDist = Math.max(1.2, Math.min(8.5, s.targetThirdDist - delta * 0.02));
+            } else {
+              s.targetFirstFov = Math.max(32, Math.min(82, s.targetFirstFov - delta * 0.14));
+            }
+          }
+          prevPinchDist = curDist;
+          return;
+        }
+      }
 
       if (draggingItemId) {
         const item = furnitureRef.current.find((x) => x.id === draggingItemId);
@@ -852,7 +1133,11 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (e.pointerType === "touch" && e.pointerId === lookTouchId) lookTouchId = null;
+      if (e.pointerType === "touch") {
+        activeTouches.delete(e.pointerId);
+        if (activeTouches.size < 2) prevPinchDist = null;
+        if (e.pointerId === lookTouchId) lookTouchId = null;
+      }
 
       if (draggingItemId) {
         const finishedId = draggingItemId;
@@ -868,7 +1153,8 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       }
 
       draggingLook = false;
-      if (dragMovedDist < 6) {
+      const tapThreshold = e.pointerType === "touch" ? 10 : 6;
+      if (dragMovedDist < tapThreshold) {
         if (editModeRef.current) {
           const hit = raycastFurniture(e.clientX, e.clientY);
           setSelectedId(hit ? hit.id : null);
@@ -896,6 +1182,17 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
             if (found) {
               const s = stateRef.current;
               triggerDogBark(found, soundEnabledRef.current, [s.px, s.pz]);
+              return;
+            }
+          }
+
+          // Bấm vào giường ngủ trong 3D -> hiển thị thẻ danh sách anh em đang ở phòng đó
+          const bedHit = raycastFurniture(e.clientX, e.clientY);
+          if (bedHit) {
+            const item = furnitureRef.current.find((x) => x.id === bedHit.id);
+            if (item && (item.kind === "bed" || item.kind === "bunk_bed")) {
+              const rc = getRoomIdAtPoint(item.x, item.z, item.floor);
+              if (rc) setRoomCardCode(rc);
             }
           }
         }
@@ -906,9 +1203,11 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       e.preventDefault();
       const s = stateRef.current;
       if (s.cameraMode === "overview") {
-        s.ovDist = Math.max(9, Math.min(36, s.ovDist + e.deltaY * 0.014));
+        s.targetOvDist = Math.max(5.5, Math.min(46, s.targetOvDist + e.deltaY * 0.018));
       } else if (s.cameraMode === "third") {
-        s.thirdDist = Math.max(1.7, Math.min(5.6, s.thirdDist + e.deltaY * 0.003));
+        s.targetThirdDist = Math.max(1.2, Math.min(8.5, s.targetThirdDist + e.deltaY * 0.004));
+      } else {
+        s.targetFirstFov = Math.max(32, Math.min(82, s.targetFirstFov + e.deltaY * 0.032));
       }
     };
 
@@ -986,32 +1285,90 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
 
       character.root.position.set(s.px, s.py, s.pz);
       character.root.rotation.y = s.playerYaw;
-      character.root.visible = s.cameraMode !== "first";
+      character.root.visible = !guidedRef.current.active && s.cameraMode !== "first";
       updateCharacterAnimation(character, speed, dt);
 
+      // Tính vị trí tham chiếu mở cửa / cổng (lấy camera khi đang Guided Tour để cửa tự mở đón góc quay)
+      let actorX = s.px;
+      let actorY = s.py;
+      let actorZ = s.pz;
+
+      const gState = guidedRef.current;
+      const gStops = guidedStopsRef.current;
+      let guidedCamPos: THREE.Vector3 | null = null;
+      let guidedLookAt: THREE.Vector3 | null = null;
+      let guidedActiveStop: GuidedTourStop | null = null;
+
+      if (gState.active && gStops.length > 0) {
+        const idx = Math.min(gState.stopIdx, gStops.length - 1);
+        const curStop = gStops[idx];
+        guidedActiveStop = curStop;
+        if (!gState.paused) {
+          gState.elapsed += dt;
+          if (gState.elapsed >= curStop.durationSec) {
+            if (idx < gStops.length - 1) {
+              gState.fromPos = [...curStop.pos];
+              gState.fromLook = [...curStop.lookAt];
+              gState.stopIdx = idx + 1;
+              gState.elapsed = 0;
+              setGuidedIdx(gState.stopIdx);
+            } else {
+              gState.paused = true;
+              setGuidedPaused(true);
+            }
+          }
+        }
+
+        const activeStop = gStops[Math.min(gState.stopIdx, gStops.length - 1)];
+        guidedActiveStop = activeStop;
+        const transDur = Math.min(2.2, activeStop.durationSec * 0.45);
+        const t = easeInOutCubic(Math.min(1, gState.elapsed / Math.max(0.2, transDur)));
+        const swayT = gState.elapsed * 0.45;
+        const swayX = activeStop.overviewLayer ? Math.sin(swayT) * 1.4 : Math.sin(swayT) * 0.35;
+        const swayY = activeStop.overviewLayer ? 0 : Math.cos(swayT * 0.8) * 0.08;
+
+        guidedCamPos = new THREE.Vector3(
+          gState.fromPos[0] + (activeStop.pos[0] + swayX - gState.fromPos[0]) * t,
+          gState.fromPos[1] + (activeStop.pos[1] + swayY - gState.fromPos[1]) * t,
+          gState.fromPos[2] + (activeStop.pos[2] - gState.fromPos[2]) * t
+        );
+        guidedLookAt = new THREE.Vector3(
+          gState.fromLook[0] + (activeStop.lookAt[0] - gState.fromLook[0]) * t,
+          gState.fromLook[1] + (activeStop.lookAt[1] - gState.fromLook[1]) * t,
+          gState.fromLook[2] + (activeStop.lookAt[2] - gState.fromLook[2]) * t
+        );
+
+        actorX = guidedCamPos.x;
+        actorY = guidedCamPos.y - 1.5;
+        actorZ = guidedCamPos.z;
+      }
+
       for (const door of arch.doors) {
-        const dDist = Math.hypot(s.px - door.worldPos.x, s.pz - door.worldPos.z);
-        const sameFloor = Math.abs(s.py + 1 - door.worldPos.y) < 1.65;
-        const target = dDist < 2.2 && sameFloor ? door.openAngle : door.closedAngle;
+        const dDist = Math.hypot(actorX - door.worldPos.x, actorZ - door.worldPos.z);
+        const sameFloor = Math.abs(actorY + 1 - door.worldPos.y) < 1.85;
+        const target = dDist < 2.6 && sameFloor ? door.openAngle : door.closedAngle;
         door.currentAngle += (target - door.currentAngle) * Math.min(1, dt * 8);
         door.pivot.rotation.y = door.currentAngle;
       }
 
       for (const gate of arch.slidingGates) {
-        const gDist = Math.hypot(s.px - gate.worldPos.x, s.pz - gate.worldPos.z);
-        const targetX = gDist < 3.4 ? gate.openX : gate.closedX;
+        const gDist = Math.hypot(actorX - gate.worldPos.x, actorZ - gate.worldPos.z);
+        const targetX = gDist < 4.2 ? gate.openX : gate.closedX;
         gate.currentX += (targetX - gate.currentX) * Math.min(1, dt * 5);
         gate.group.position.x = gate.currentX;
       }
 
       for (const blade of dynamicFanBlades) blade.rotation.z += dt * 11;
-      updateYardDogs(yardDogs, dt, s.px, s.pz, resolveHeightAt, soundEnabledRef.current);
+      updateYardDogs(yardDogs, dt, actorX, actorZ, resolveHeightAt, soundEnabledRef.current);
       for (const cl of clouds) {
         cl.position.x += dt * 0.25;
         if (cl.position.x > 42) cl.position.x = -42;
       }
 
-      if (s.cameraMode === "overview") {
+      if (guidedActiveStop?.overviewLayer) {
+        arch.roofGroup.visible = guidedActiveStop.overviewLayer === "all";
+        arch.floor2Group.visible = guidedActiveStop.overviewLayer !== "f1";
+      } else if (s.cameraMode === "overview" && !gState.active) {
         arch.roofGroup.visible = s.overviewLayer === "all";
         arch.floor2Group.visible = s.overviewLayer !== "f1";
       } else {
@@ -1049,9 +1406,23 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       fillLight.intensity = 0.38 - nightBlend * 0.3;
       bloomPass.strength = 0.14 + nightBlend * 0.26;
       for (const l of allLights) l.intensity = 0.45 + nightBlend * 2.15;
+      for (const gl of ext.grottoLights) gl.intensity = showGrottoRef.current ? 0.45 + nightBlend * 2.15 : 0;
       for (const b of allBulbs) b.emissiveIntensity = 0.25 + nightBlend * 1.15;
 
-      if (s.cameraMode === "first") {
+      const zoomDamp = Math.min(1, dt * 10);
+      s.firstFov += (s.targetFirstFov - s.firstFov) * zoomDamp;
+      s.thirdDist += (s.targetThirdDist - s.thirdDist) * zoomDamp;
+      s.ovDist += (s.targetOvDist - s.ovDist) * zoomDamp;
+      const desiredFov = gState.active ? 58 : s.cameraMode === "first" ? s.firstFov : 64;
+      if (Math.abs(camera.fov - desiredFov) > 0.05) {
+        camera.fov = desiredFov;
+        camera.updateProjectionMatrix();
+      }
+
+      if (guidedCamPos && guidedLookAt) {
+        camera.position.copy(guidedCamPos);
+        camera.lookAt(guidedLookAt);
+      } else if (s.cameraMode === "first") {
         const bob = speed > 0.2 ? Math.sin(s.bobPhase * 2) * 0.02 : 0;
         const eyeY = s.py + 1.58 + bob;
         camera.position.set(s.px, eyeY, s.pz);
@@ -1090,9 +1461,28 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       hudTimer += dt;
       if (hudTimer >= 0.1) {
         hudTimer = 0;
-        const z = detectZone(s.px, s.py, s.pz);
+        const z = detectZone(actorX, Math.max(0, actorY), actorZ);
         setCurrentZone((prev) => (prev.id === z.id ? prev : z));
         setHudPose({ x: s.px, z: s.pz, yaw: s.camYaw, floor: s.py >= Y_F2 - 0.5 ? 2 : 1 });
+
+        if (!editModeRef.current && !guidedRef.current.active && s.cameraMode !== "overview") {
+          const hs = findNearestHotspot(s.px, s.py, s.pz, showGrottoRef.current, !!boardDataRef.current?.isAuthenticatedData);
+          setNearbyHotspot((prev) => (prev?.id === hs?.id ? prev : hs));
+
+          let closestDog: "binh" | "long" | null = null;
+          let closestDogDist = 3.2;
+          for (const d of yardDogs) {
+            const dist = Math.hypot(s.px - d.x, s.pz - d.z);
+            if (s.py < 0.8 && dist < closestDogDist) {
+              closestDogDist = dist;
+              closestDog = d.id;
+            }
+          }
+          setNearbyDogId((prev) => (prev === closestDog ? prev : closestDog));
+        } else {
+          setNearbyHotspot((prev) => (prev ? null : prev));
+          setNearbyDogId((prev) => (prev ? null : prev));
+        }
       }
     };
     raf = requestAnimationFrame(tick);
@@ -1128,6 +1518,8 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         }
       });
       renderer.dispose();
+      syncGrottoRef.current = null;
+      barkDogRef.current = null;
       rebuildFurnitureRef.current = null;
     };
   }, [houseName, initialMode]);
@@ -1165,6 +1557,16 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   }, []);
 
   const selectedItem = useMemo(() => furnitureItems.find((it) => it.id === selectedId) ?? null, [furnitureItems, selectedId]);
+  const activeRoomInfo = useMemo(() => roomMap.get(currentZone.id) ?? null, [roomMap, currentZone.id]);
+  const selectedRoomInfo = useMemo(() => (roomCardCode ? roomMap.get(normalizeRoomCode(roomCardCode)) ?? null : null), [roomMap, roomCardCode]);
+
+  const handleOpenHotspot = (hs: TourHotspot) => {
+    if (hs.kind === "whiteboard") {
+      setWhiteboardModalOpen(true);
+    } else if (hs.kind === "qr") {
+      setShowQrModal(true);
+    }
+  };
 
   if (webglError) {
     return (
@@ -1232,7 +1634,10 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
             <div className="pointer-events-auto flex flex-wrap items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 shadow-xl max-w-full">
               <button
                 type="button"
-                onClick={() => setCameraMode("first")}
+                onClick={() => {
+                  if (guidedRef.current.active) stopGuidedTour();
+                  setCameraMode("first");
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
                   cameraMode === "first" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
@@ -1244,7 +1649,10 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setCameraMode("third")}
+                onClick={() => {
+                  if (guidedRef.current.active) stopGuidedTour();
+                  setCameraMode("third");
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
                   cameraMode === "third" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
@@ -1256,7 +1664,10 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setCameraMode("overview")}
+                onClick={() => {
+                  if (guidedRef.current.active) stopGuidedTour();
+                  setCameraMode("overview");
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
                   cameraMode === "overview" ? "bg-[#7c3aed] text-[#ffffff] shadow-sm" : "text-[#e2e8f0] hover:bg-white/10"
@@ -1280,6 +1691,43 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
               >
                 {lighting === "night" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-[#fcd34d]" />}
                 <span className="hidden md:inline">{lighting === "night" ? "Buổi tối" : "Ban ngày"}</span>
+              </button>
+
+              {(!isPublicMode || canEditLayout) && (
+                <button
+                  type="button"
+                  onClick={handleToggleGrotto}
+                  disabled={savingGrotto}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition disabled:opacity-60",
+                    showGrotto ? "bg-[#d97706]/40 text-[#fde68a] border border-[#f59e0b]/40" : "text-[#94a3b8] hover:bg-white/10"
+                  )}
+                  title={
+                    onSaveShowGrotto
+                      ? showGrotto
+                        ? "Ẩn Hang đá Giáng sinh & lưu cấu hình"
+                        : "Hiện Hang đá Giáng sinh & lưu cấu hình"
+                      : showGrotto
+                        ? "Ẩn Hang đá Giáng sinh"
+                        : "Hiện Hang đá Giáng sinh"
+                  }
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">{savingGrotto ? "Đang lưu..." : "Hang đá"}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => (guidedActive ? stopGuidedTour() : startGuidedTour())}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition",
+                  guidedActive ? "bg-[#10b981] text-[#0f172a] shadow-sm" : "bg-white/10 text-[#a7f3d0] hover:bg-white/20"
+                )}
+                title={guidedActive ? "Dừng tự động tham quan" : "Đi tự động tham quan toàn nhà có thuyết minh"}
+              >
+                {guidedActive ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                <span className={isPublicMode ? "inline" : "hidden sm:inline"}>{guidedActive ? "Dừng tour" : "Tự động"}</span>
               </button>
 
               <button
@@ -1399,11 +1847,11 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         )}
       </div>
 
-      {/* BẢNG SẮP XẾP NỘI THẤT TRỰC TIẾP CHO ADMIN */}
+      {/* BẢNG SẮP XẾP NỘI THẤT TRỰC TIẾP CHO ADMIN — DESKTOP */}
       {canEditLayout && editMode && (
         <div
           className={cn(
-            "absolute left-3 z-30 w-72 max-h-[68%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#38bdf8]/40 shadow-2xl p-3 space-y-3 text-[#f8fafc]",
+            "hidden md:block absolute left-3 z-30 w-72 max-h-[68%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#38bdf8]/40 shadow-2xl p-3 space-y-3 text-[#f8fafc]",
             cameraMode === "overview" ? "top-28 sm:top-24" : "top-16"
           )}
         >
@@ -1586,6 +2034,278 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         </div>
       )}
 
+      {/* THANH SẮP XẾP NỘI THẤT GỌN GÀNG CHO MOBILE (< md) — CHỪA >75% MÀN HÌNH QUAN SÁT & KÉO THẢ */}
+      {canEditLayout && editMode && (
+        <div
+          className={cn(
+            "md:hidden fixed z-30 pointer-events-auto",
+            isFullscreen ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))]" : "bottom-2",
+            !mobileEditExpanded && !selectedItem ? "right-2 left-32" : "left-2 right-2"
+          )}
+        >
+          {mobileEditExpanded ? (
+            <div className="max-h-[46dvh] overflow-y-auto bg-[#0f172a]/94 backdrop-blur-md rounded-2xl border border-[#38bdf8]/40 shadow-2xl p-3 space-y-3 text-[#f8fafc]">
+              <div className="flex items-center justify-between border-b border-white/15 pb-2 sticky top-0 bg-[#0f172a]/95 z-10">
+                <div className="flex items-center gap-1.5">
+                  <Move className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  <span className="text-xs font-extrabold">Thêm đồ &amp; Cài đặt</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setMobileEditExpanded(false)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold text-[#e2e8f0]"
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" /> Thu gọn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditMode(false)}
+                    className="p-1 rounded-lg text-[#94a3b8] hover:text-[#ffffff]"
+                    aria-label="Thoát chỉnh sửa"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-white/5 border border-white/10 p-2 space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#fde68a]">Tên 2 chú chó sân trước</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <label className="block space-y-0.5">
+                    <span className="text-[9px] text-[#cbd5e1]">Chó đen (đực)</span>
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={dogNames.binh}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setDogNames((prev) => ({ ...prev, binh: v }));
+                        setSaveState("idle");
+                      }}
+                      className="w-full px-2 py-1 rounded-lg bg-[#1e293b] border border-white/20 text-[11px] font-semibold text-[#f8fafc] focus:outline-none focus:border-[#38bdf8]"
+                    />
+                  </label>
+                  <label className="block space-y-0.5">
+                    <span className="text-[9px] text-[#cbd5e1]">Chó vàng (cái)</span>
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={dogNames.long}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setDogNames((prev) => ({ ...prev, long: v }));
+                        setSaveState("idle");
+                      }}
+                      className="w-full px-2 py-1 rounded-lg bg-[#1e293b] border border-white/20 text-[11px] font-semibold text-[#f8fafc] focus:outline-none focus:border-[#38bdf8]"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#7dd3fc] mb-1.5 flex items-center gap-1">
+                  <Plus className="w-3 h-3" /> Thêm vật dụng vào phòng
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {FURNITURE_KIND_LIST.map((meta) => (
+                    <button
+                      key={meta.kind}
+                      type="button"
+                      onClick={() => addNewFurniture(meta.kind)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white/10 active:bg-[#0ea5e9] text-[#f8fafc] text-[11px] font-semibold"
+                    >
+                      + {meta.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {saveError && <p className="text-[10px] text-[#fda4af] font-semibold">{saveError}</p>}
+
+              <div className="flex items-center gap-1.5 pt-1 border-t border-white/15">
+                <button
+                  type="button"
+                  onClick={handleSaveLayout}
+                  disabled={saveState === "saving"}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#059669] text-[#ffffff] text-[11px] font-bold"
+                >
+                  {saveState === "saved" ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>{saveState === "saving" ? "Đang lưu..." : saveState === "saved" ? "Đã lưu!" : "Lưu bố cục"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetLayout}
+                  className="px-3 py-2 rounded-xl bg-white/10 text-[#e2e8f0] text-[11px] font-semibold"
+                >
+                  Mặc định
+                </button>
+              </div>
+            </div>
+          ) : selectedItem ? (
+            <div className="bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#38bdf8]/40 shadow-2xl p-2 space-y-1.5 text-[#f8fafc]">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-extrabold text-[#7dd3fc] truncate pl-1">
+                  {FURNITURE_CATALOG[selectedItem.kind].label}
+                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  {([1, 2] as const).map((fl) => (
+                    <button
+                      key={fl}
+                      type="button"
+                      onClick={() => updateSelectedItem((it) => ({ ...it, floor: fl }))}
+                      className={cn(
+                        "px-1.5 py-0.5 rounded text-[10px] font-bold",
+                        selectedItem.floor === fl ? "bg-[#0ea5e9] text-[#ffffff]" : "bg-white/10 text-[#cbd5e1]"
+                      )}
+                    >
+                      T{fl}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={deleteSelectedItem}
+                    className="p-1 rounded bg-[#dc2626]/85 text-[#ffffff]"
+                    title="Xóa món đồ"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-semibold text-[#cbd5e1]"
+                  >
+                    Bỏ chọn
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-1 flex-wrap">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => updateSelectedItem((it) => ({ ...it, x: Number((it.x - 0.15).toFixed(3)) }))}
+                    className="p-1.5 rounded-lg bg-white/15"
+                    aria-label="Dịch trái"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSelectedItem((it) => ({ ...it, z: Number((it.z - 0.15).toFixed(3)) }))}
+                    className="p-1.5 rounded-lg bg-white/15"
+                    aria-label="Dịch lên"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSelectedItem((it) => ({ ...it, z: Number((it.z + 0.15).toFixed(3)) }))}
+                    className="p-1.5 rounded-lg bg-white/15"
+                    aria-label="Dịch xuống"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSelectedItem((it) => ({ ...it, x: Number((it.x + 0.15).toFixed(3)) }))}
+                    className="p-1.5 rounded-lg bg-white/15"
+                    aria-label="Dịch phải"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => updateSelectedItem((it) => ({ ...it, rotY: Number((it.rotY + Math.PI / 4).toFixed(3)) }))}
+                    className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold"
+                  >
+                    45°
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSelectedItem((it) => ({ ...it, rotY: Number((it.rotY - Math.PI / 2).toFixed(3)) }))}
+                    className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold"
+                  >
+                    90°
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileEditExpanded(true)}
+                    className="px-2 py-1 rounded-lg bg-white/15 text-[10px] font-bold text-[#7dd3fc]"
+                  >
+                    + Thêm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveLayout}
+                    disabled={saveState === "saving"}
+                    className="px-2.5 py-1 rounded-lg bg-[#059669] text-[#ffffff] text-[10px] font-bold"
+                  >
+                    {saveState === "saved" ? "Đã lưu" : "Lưu"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-end gap-1.5 bg-[#0f172a]/90 backdrop-blur-md rounded-2xl border border-[#38bdf8]/40 shadow-xl px-2.5 py-1.5 text-[#f8fafc]">
+              <button
+                type="button"
+                onClick={() => setMobileEditExpanded(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#0ea5e9]/30 border border-[#38bdf8]/40 text-[11px] font-bold text-[#bae6fd]"
+              >
+                <Plus className="w-3.5 h-3.5" /> Thêm đồ
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveLayout}
+                disabled={saveState === "saving"}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#059669] text-[#ffffff] text-[11px] font-bold"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saveState === "saved" ? "Đã lưu" : "Lưu"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditMode(false)}
+                className="p-1 rounded-xl bg-white/10 text-[#cbd5e1]"
+                aria-label="Thoát chỉnh sửa"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CỤM NÚT THU PHÓNG ZOOM IN / ZOOM OUT BÊN MÉP PHẢI */}
+      <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 bg-[#0f172a]/80 backdrop-blur-md p-1 rounded-2xl border border-white/20 shadow-xl">
+        <button
+          type="button"
+          onClick={() => adjustZoom(1)}
+          className="p-2 rounded-xl text-[#f8fafc] hover:bg-white/15 active:scale-95 transition"
+          title="Phóng to (Zoom In · phím +)"
+        >
+          <ZoomIn className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => adjustZoom(-1)}
+          className="p-2 rounded-xl text-[#f8fafc] hover:bg-white/15 active:scale-95 transition"
+          title="Thu nhỏ (Zoom Out · phím -)"
+        >
+          <ZoomOut className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={resetZoom}
+          className="px-1.5 py-1 rounded-lg text-[9px] font-extrabold text-[#cbd5e1] hover:bg-white/15 transition"
+          title="Đưa góc thu phóng về mặc định (phím 0)"
+        >
+          1x
+        </button>
+      </div>
+
       {showTeleport && (
         <div
           className={cn(
@@ -1603,7 +2323,9 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
             <div key={grp} className="space-y-1">
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#c4b5fd]">{grp}</div>
               <div className="grid grid-cols-1 gap-1">
-                {groupedTeleports[grp].map((pt) => (
+                {groupedTeleports[grp]
+                  .filter((pt) => showGrotto || pt.id !== "HANG_DA")
+                  .map((pt) => (
                   <button
                     key={pt.id}
                     type="button"
@@ -1626,7 +2348,30 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       <div className="hidden md:block absolute bottom-3 left-3 z-20 max-w-xs bg-[#0f172a]/85 backdrop-blur-md rounded-2xl border border-white/20 px-3.5 py-2.5 shadow-xl pointer-events-none">
         <div className="text-xs font-extrabold text-[#f8fafc]">{currentZone.name}</div>
         <p className="text-[11px] text-[#cbd5e1] leading-relaxed mt-0.5">{currentZone.description}</p>
-        {currentZone.id === "P.SANH1" && (
+        {activeRoomInfo && (
+          <div className="mt-2 rounded-xl bg-white/10 border border-white/15 p-2 space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-extrabold text-[#a7f3d0]">
+              <span className="inline-flex items-center gap-1">
+                <Users className="w-3 h-3" /> Thành viên {activeRoomInfo.roomCode}
+              </span>
+              <span>
+                {activeRoomInfo.members.length}/{activeRoomInfo.capacity} chỗ
+              </span>
+            </div>
+            {activeRoomInfo.members.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {activeRoomInfo.members.map((m) => (
+                  <span key={m.memberId} className="px-1.5 py-0.5 rounded-md bg-[#1e293b]/90 text-[10px] font-semibold text-[#f8fafc]">
+                    {m.displayName}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[10px] text-[#94a3b8]">Chưa xếp thành viên trong phòng này.</div>
+            )}
+          </div>
+        )}
+        {currentZone.id === "P.SANH1" && boardData?.isAuthenticatedData && (
           <button
             type="button"
             onClick={() => setShowQrModal(true)}
@@ -1637,13 +2382,252 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           </button>
         )}
         <p className="text-[10px] text-[#c4b5fd] font-semibold mt-1">
-          WASD / Mũi tên để đi · Giữ chuột kéo để nhìn · Phím 1/2/3 đổi góc nhìn
+          WASD / Mũi tên để đi · Bấm vào giường để xem phòng · Phím 1/2/3 đổi góc nhìn
         </p>
       </div>
 
+      {/* CHIP THÀNH VIÊN PHÒNG TRÊN MOBILE KHI ĐỨNG TRONG P.1–P.5 */}
+      {!editMode && !guidedActive && activeRoomInfo && (
+        <button
+          type="button"
+          onClick={() => setRoomCardCode(activeRoomInfo.roomCode)}
+          className={cn(
+            "md:hidden absolute left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0f172a]/85 backdrop-blur-md border border-[#34d399]/40 text-[#a7f3d0] text-[11px] font-bold shadow-lg",
+            isFullscreen ? "top-[max(3.75rem,calc(env(safe-area-inset-top)+3rem))]" : "top-14"
+          )}
+        >
+          <Users className="w-3.5 h-3.5" />
+          <span>
+            {activeRoomInfo.roomCode}: {activeRoomInfo.members.length}/{activeRoomInfo.capacity} ae
+          </span>
+        </button>
+      )}
+
+      {/* THANH GỢI Ý TƯƠNG TÁC HOTSPOT KHI ĐI GẦN */}
+      {!editMode && !guidedActive && (nearbyHotspot || nearbyDogId) && (
+        <div
+          className={cn(
+            "absolute left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 max-w-[92vw] bg-[#0f172a]/92 backdrop-blur-md border border-[#a78bfa]/45 rounded-2xl px-3 py-2 shadow-2xl",
+            isFullscreen ? "bottom-[max(8.25rem,env(safe-area-inset-bottom))] md:bottom-4" : "bottom-32 md:bottom-4"
+          )}
+        >
+          {nearbyHotspot && (
+            <button
+              type="button"
+              onClick={() => handleOpenHotspot(nearbyHotspot)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#7c3aed] hover:bg-[#6d28d9] text-[#ffffff] text-xs font-bold transition shadow-sm"
+            >
+              {nearbyHotspot.kind === "whiteboard" ? (
+                <FileText className="w-3.5 h-3.5" />
+              ) : (
+                <QrCode className="w-3.5 h-3.5" />
+              )}
+              <span>{nearbyHotspot.actionLabel}</span>
+            </button>
+          )}
+          {nearbyDogId && (
+            <button
+              type="button"
+              onClick={() => barkDogRef.current?.(nearbyDogId)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#d97706] hover:bg-[#b45309] text-[#ffffff] text-xs font-bold transition shadow-sm"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span>Gọi {nearbyDogId === "binh" ? dogNames.binh : dogNames.long} sủa</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* BẢNG PHỤ ĐỀ & ĐIỀU KHIỂN GUIDED TOUR */}
+      {guidedActive && guidedStops[guidedIdx] && (
+        <div
+          className={cn(
+            "absolute left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-xl bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#10b981]/45 shadow-2xl p-3.5 space-y-2.5 text-[#f8fafc]",
+            isFullscreen ? "bottom-[max(1rem,env(safe-area-inset-bottom))]" : "bottom-4"
+          )}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#34d399]">
+                <span>
+                  Chặng {guidedIdx + 1}/{guidedStops.length}
+                </span>
+                <span>· Tham quan tự động</span>
+              </div>
+              <h4 className="text-sm font-extrabold text-[#ffffff]">{guidedStops[guidedIdx].title}</h4>
+              <p className="text-xs text-[#cbd5e1] leading-relaxed">{guidedStops[guidedIdx].subtitle}</p>
+            </div>
+            <button
+              type="button"
+              onClick={stopGuidedTour}
+              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#e2e8f0] shrink-0"
+              title="Thoát tham quan tự động (Esc)"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/15">
+            <div className="flex items-center gap-1">
+              {guidedStops.map((st, idx) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => jumpGuidedStop(idx)}
+                  aria-label={`Chặng ${idx + 1}`}
+                  className={cn(
+                    "h-1.5 rounded-full transition-all",
+                    idx === guidedIdx ? "w-6 bg-[#34d399]" : idx < guidedIdx ? "w-2.5 bg-[#34d399]/50" : "w-2.5 bg-white/20"
+                  )}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={guidedIdx === 0}
+                onClick={() => jumpGuidedStop(guidedIdx - 1)}
+                className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-[11px] font-bold"
+              >
+                Trước
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const g = guidedRef.current;
+                  if (guidedIdx >= guidedStops.length - 1 && g.paused) {
+                    jumpGuidedStop(0);
+                    return;
+                  }
+                  g.paused = !g.paused;
+                  setGuidedPaused(g.paused);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[#10b981] hover:bg-[#059669] text-[#0f172a] text-[11px] font-extrabold"
+              >
+                {guidedPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                <span>{guidedIdx >= guidedStops.length - 1 && guidedPaused ? "Xem lại" : guidedPaused ? "Tiếp tục" : "Tạm dừng"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={guidedIdx >= guidedStops.length - 1}
+                onClick={() => jumpGuidedStop(guidedIdx + 1)}
+                className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-[11px] font-bold"
+              >
+                <span>Tiếp</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* THẺ THÔNG TIN PHÒNG & ANH EM KHI BẤM VÀO GIƯỜNG */}
+      {roomCardCode && (
+        <div
+          className="absolute inset-0 z-40 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setRoomCardCode(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-[#1e293b] border border-[#34d399]/40 shadow-2xl p-4 space-y-3 text-[#f8fafc]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/15 pb-2">
+              <div className="flex items-center gap-2">
+                <BedDouble className="w-4 h-4 text-[#34d399]" />
+                <h3 className="text-sm font-extrabold">
+                  {selectedRoomInfo ? `${selectedRoomInfo.roomCode} · ${selectedRoomInfo.roomName}` : `Phòng ${roomCardCode}`}
+                </h3>
+              </div>
+              <button type="button" onClick={() => setRoomCardCode(null)} className="p-1 rounded-lg text-[#cbd5e1] hover:bg-white/10">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {boardData?.isAuthenticatedData ? (
+              selectedRoomInfo ? (
+                <div className="space-y-2">
+                  <div className="text-xs text-[#cbd5e1] flex items-center justify-between">
+                    <span>Thành viên đang ở hiện tại:</span>
+                    <span className="font-bold text-[#34d399]">
+                      {selectedRoomInfo.members.length}/{selectedRoomInfo.capacity} giường
+                    </span>
+                  </div>
+                  {selectedRoomInfo.members.length > 0 ? (
+                    <ul className="space-y-1.5">
+                      {selectedRoomInfo.members.map((m) => (
+                        <li key={m.memberId} className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0f172a]/80 border border-white/10 text-xs">
+                          <span className="font-bold text-[#ffffff]">{m.fullName}</span>
+                          {m.status === "on_leave" && (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold">Đang nghỉ phép</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-[#94a3b8]">Hiện chưa có thành viên được xếp vào phòng này.</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-[#cbd5e1]">Chưa tìm thấy thông tin chi tiết của {roomCardCode} trong dữ liệu phòng.</p>
+              )
+            ) : (
+              <p className="text-xs text-[#cbd5e1]">Đăng nhập tài khoản thành viên để xem danh sách anh em đang ở phòng {roomCardCode}.</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ĐỌC RÕ NỘI DUNG BẢNG ĐỌC KINH & TRỰC TUẦN */}
+      {whiteboardModalOpen && (
+        <div
+          className="absolute inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setWhiteboardModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#1e293b] border border-white/20 shadow-2xl p-5 space-y-3 text-[#f8fafc]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/15 pb-2">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#a78bfa]" />
+                <h3 className="text-sm font-extrabold uppercase">Lưu xá Phanxicô Nha Trang</h3>
+              </div>
+              <button type="button" onClick={() => setWhiteboardModalOpen(false)} className="p-1 rounded-lg text-[#cbd5e1] hover:bg-white/10">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {boardData?.isAuthenticatedData ? (
+              <div className="space-y-2.5 text-xs text-[#e2e8f0]">
+                <div>
+                  <span className="font-bold text-[#93c5fd]">Trưởng Nhà:</span> {boardData.houseHead || "Chưa cập nhật"}
+                </div>
+                <div>
+                  <span className="font-bold text-[#93c5fd]">Trực tuần:</span>{" "}
+                  {boardData.dutyMembers.length > 0 ? boardData.dutyMembers.join(" - ") : "Chưa phân công"}
+                </div>
+                <div>
+                  <span className="font-bold text-[#93c5fd]">Thành viên ({boardData.members.length}):</span>{" "}
+                  <span className="text-[#cbd5e1]">{boardData.members.join(", ")}</span>
+                </div>
+                <div>
+                  <span className="font-bold text-[#fda4af]">Vắng hôm nay:</span>{" "}
+                  {boardData.absences.length > 0
+                    ? boardData.absences.map((a) => `${a.name} (${a.dateRange})`).join(", ")
+                    : "Đầy đủ"}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-[#cbd5e1]">
+                Bảng đọc kinh và phân công trực tuần hiển thị dữ liệu thời gian thực cho thành viên đã đăng nhập.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       <TourQrBoardModal open={showQrModal} onClose={() => setShowQrModal(false)} boardData={boardData} />
 
-      {cameraMode !== "overview" && (
+      {cameraMode !== "overview" && !guidedActive && (
         <div
           ref={joyRef}
           onPointerDown={(e) => {
@@ -1657,7 +2641,13 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           onPointerCancel={resetJoy}
           className={cn(
             "md:hidden absolute left-5 z-20 w-24 h-24 rounded-full bg-[#0f172a]/60 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center touch-none",
-            isFullscreen ? "bottom-[max(1.25rem,env(safe-area-inset-bottom))]" : "bottom-5"
+            isFullscreen
+              ? editMode && selectedItem && !mobileEditExpanded
+                ? "bottom-[max(7.25rem,env(safe-area-inset-bottom))]"
+                : "bottom-[max(1.25rem,env(safe-area-inset-bottom))]"
+              : editMode && selectedItem && !mobileEditExpanded
+                ? "bottom-28"
+                : "bottom-5"
           )}
         >
           <div
@@ -1667,14 +2657,15 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         </div>
       )}
 
-      {showMinimap && (
+      {showMinimap && !guidedActive && (
         <div
           className={cn(
             "absolute right-3 z-20",
+            editMode && "hidden md:block",
             isFullscreen ? "bottom-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-3"
           )}
         >
-          <Minimap2D playerX={hudPose.x} playerZ={hudPose.z} playerYaw={hudPose.yaw} floor={hudPose.floor} onTeleport={teleportTo} />
+          <Minimap2D playerX={hudPose.x} playerZ={hudPose.z} playerYaw={hudPose.yaw} floor={hudPose.floor} showGrotto={showGrotto} onTeleport={teleportTo} />
         </div>
       )}
 
@@ -1706,6 +2697,9 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
                 <kbd className="px-1.5 py-0.5 bg-[#0f172a] border border-white/20 rounded">M</kbd> Bản đồ nhỏ.
               </li>
             </ul>
+            <p className="text-[10px] text-[#94a3b8] leading-relaxed border-t border-white/10 pt-2">
+              Một số mô hình 3D lấy từ Poly Pizza (CC-BY 3.0: Tree – Zsky, Banana Tree – Sean Tarrant, Palm/Coconut Palm – Poly by Google, Standing Desk – dook, Vespa – Jasmine Roberts; CC0: Kenney, Quaternius).
+            </p>
             <button
               type="button"
               onClick={() => setShowHelp(false)}

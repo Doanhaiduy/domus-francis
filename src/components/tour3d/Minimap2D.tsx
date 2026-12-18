@@ -8,10 +8,11 @@ interface Minimap2DProps {
   playerZ: number;
   playerYaw: number;
   floor: 1 | 2;
+  showGrotto?: boolean;
   onTeleport: (pt: TeleportPoint) => void;
 }
 
-export const Minimap2D: React.FC<Minimap2DProps> = ({ playerX, playerZ, playerYaw, floor, onTeleport }) => {
+export const Minimap2D: React.FC<Minimap2DProps> = ({ playerX, playerZ, playerYaw, floor, showGrotto = true, onTeleport }) => {
   const pxSvg = playerX / SCALE + ORIGIN_X;
   const pySvg = playerZ / SCALE + ORIGIN_Y;
   const deg = (-playerYaw * 180) / Math.PI;
@@ -30,9 +31,11 @@ export const Minimap2D: React.FC<Minimap2DProps> = ({ playerX, playerZ, playerYa
       <svg viewBox="15 5 660 530" className="w-full h-auto rounded-xl bg-[#0b1220] border border-white/15">
         {/* Khung lô đất mở rộng tới y=525 */}
         <rect x="20" y="10" width="650" height="515" rx="6" fill="#1e293b" stroke="#64748b" strokeWidth="2" strokeDasharray="6 4" />
-        {/* Nắp giếng & Bụi chuối góc Tây-Nam */}
-        <circle cx="136" cy="340" r="17" fill="#475569" stroke="#94a3b8" strokeWidth="1.5" />
-        <circle cx="118" cy="378" r="22" fill="#14532d" stroke="#22c55e" strokeWidth="1.5" opacity="0.85" />
+        {/* Nắp giếng trước Nhà xe, Bụi chuối & Hàng rào B40 3 khúc + tường phải */}
+        <circle cx="138" cy="296" r="19" fill="#475569" stroke="#94a3b8" strokeWidth="1.5" />
+        <circle cx="64" cy="308" r="18" fill="#14532d" stroke="#22c55e" strokeWidth="1.5" opacity="0.85" />
+        <polyline points="164,518 164,365 52,336 52,95" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeDasharray="5 3" />
+        <polyline points="358,525 358,330 670,330" fill="none" stroke="#94a3b8" strokeWidth="2.5" />
         {/* Lối đi dốc gạch con sâu + cổng kéo nhích trái thẳng mép Nhà xe */}
         <rect x="167" y="295" width="80" height="230" fill="#334155" stroke="#475569" strokeWidth="1.5" />
         <line x1="169" y1="525" x2="245" y2="525" stroke="#a78bfa" strokeWidth="8" />
@@ -75,9 +78,9 @@ export const Minimap2D: React.FC<Minimap2DProps> = ({ playerX, playerZ, playerYa
               WC &amp; Giặt
             </text>
             {/* Hang đá Giáng sinh */}
-            <circle cx="226" cy="264" r="12" fill="#f59e0b" stroke="#fef3c7" strokeWidth="2" className="cursor-pointer" onClick={() => pick("HANG_DA")} />
-            {/* Thùng rác */}
-            <rect x="340" y="356" width="96" height="34" rx="4" fill="#334155" stroke="#94a3b8" strokeWidth="1.5" />
+            {showGrotto && (
+              <circle cx="226" cy="264" r="12" fill="#f59e0b" stroke="#fef3c7" strokeWidth="2" className="cursor-pointer" onClick={() => pick("HANG_DA")} />
+            )}
           </g>
         ) : (
           <g>

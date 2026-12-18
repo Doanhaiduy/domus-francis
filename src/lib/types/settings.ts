@@ -333,6 +333,8 @@ const JSON_RULES: Record<string, (v: unknown, roles?: string[]) => string | null
       "bed",
       "bunk_bed",
       "desk_pc",
+      "standing_desk",
+      "round_table",
       "chair",
       "wardrobe",
       "fan",
@@ -341,6 +343,7 @@ const JSON_RULES: Record<string, (v: unknown, roles?: string[]) => string | null
       "prayer_table",
       "altar_t1",
       "altar_t2",
+      "clothes_rack",
     ]);
     for (const item of v) {
       if (!item || typeof item !== "object" || Array.isArray(item)) return "Mỗi vật dụng nội thất phải là đối tượng hợp lệ.";

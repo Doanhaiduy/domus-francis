@@ -98,7 +98,6 @@ function buildBed(x: number, y: number, z: number, rotY: number, textures: TourT
   blanket.position.set(0, 0.57, 0.58);
   g.add(mattress, pillow, blanket);
 
-  tryAttachGltfReplacement(g, "bed", 0.9);
   return g;
 }
 
@@ -150,7 +149,6 @@ function buildBunkBed(x: number, y: number, z: number, rotY: number, textures: T
     g.add(rung);
   }
 
-  tryAttachGltfReplacement(g, "bunk_bed", 1.72);
   return g;
 }
 
@@ -167,10 +165,13 @@ function buildDeskWithPC(x: number, y: number, z: number, rotY: number, textures
   const screenMat = new THREE.MeshStandardMaterial({ color: "#0f172a", emissive: "#38bdf8", emissiveIntensity: 0.38, roughness: 0.14 });
   const periMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.4 });
 
+  const deskBase = new THREE.Group();
+  g.add(deskBase);
+
   const top = new THREE.Mesh(new RoundedBoxGeometry(1.08, 0.038, 0.58, 3, 0.014), topMat);
   top.position.y = 0.74;
   top.castShadow = true;
-  g.add(top);
+  deskBase.add(top);
 
   for (const [lx, lz] of [
     [-0.49, -0.24],
@@ -180,12 +181,12 @@ function buildDeskWithPC(x: number, y: number, z: number, rotY: number, textures
   ]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.73, 10), legMat);
     leg.position.set(lx, 0.365, lz);
-    g.add(leg);
+    deskBase.add(leg);
   }
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.96, 8), legMat);
   bar.rotation.z = Math.PI / 2;
   bar.position.set(0, 0.22, -0.24);
-  g.add(bar);
+  deskBase.add(bar);
 
   // Màn hình máy tính để bàn 24" + chân đế
   const standBase = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.015, 0.14, 2, 0.005), bezelMat);
@@ -212,7 +213,59 @@ function buildDeskWithPC(x: number, y: number, z: number, rotY: number, textures
   book2.rotation.y = 0.14;
 
   g.add(standBase, standNeck, monitorBezel, monitorScreen, keyboard, mouse, book1, book2);
-  tryAttachGltfReplacement(g, "desk", 0.76);
+  tryAttachGltfReplacement(deskBase, "desk", 0.74, Math.PI, [1.12, 0.74, 0.6], { wood: "#1f242c", metal: "#94a3b8" });
+  return g;
+}
+
+/** Bàn đứng làm việc 2 màn hình trên tay arm (Standing Desk GLB, giữ song song với bàn học cũ). */
+function buildStandingDesk(x: number, y: number, z: number, rotY: number, textures: TourTextures): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  addShadow(g, textures.contactShadow, 1.4, 0.96, 0.012);
+
+  const topMat = new THREE.MeshStandardMaterial({ color: "#334155", roughness: 0.48 });
+  const legMat = new THREE.MeshStandardMaterial({ color: "#1e293b", metalness: 0.5, roughness: 0.4 });
+  const screenMat = new THREE.MeshStandardMaterial({ color: "#0f172a", emissive: "#38bdf8", emissiveIntensity: 0.35, roughness: 0.16 });
+
+  const top = new THREE.Mesh(new RoundedBoxGeometry(1.28, 0.04, 0.72, 3, 0.014), topMat);
+  top.position.y = 0.76;
+  top.castShadow = true;
+  g.add(top);
+
+  for (const lx of [-0.56, 0.56]) {
+    const leg = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.74, 0.48, 2, 0.01), legMat);
+    leg.position.set(lx, 0.37, 0);
+    g.add(leg);
+  }
+  for (const mx of [-0.26, 0.26]) {
+    const mon = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.28, 0.025, 2, 0.006), screenMat);
+    mon.position.set(mx, 0.98, -0.18);
+    g.add(mon);
+  }
+
+  tryAttachGltfReplacement(g, "standing_desk", 1.15, Math.PI);
+  return g;
+}
+
+/** Bàn tròn gỗ nhỏ đa năng (Table Round Small GLB). */
+function buildRoundTable(x: number, y: number, z: number, rotY: number, textures: TourTextures): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  addShadow(g, textures.contactShadow, 1.05, 1.05, 0.012);
+
+  const woodMat = new THREE.MeshStandardMaterial({ map: textures.woodDoor, roughness: 0.55 });
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.04, 24), woodMat);
+  top.position.y = 0.56;
+  top.castShadow = true;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 0.54, 14), woodMat);
+  stem.position.y = 0.27;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.04, 18), woodMat);
+  base.position.y = 0.02;
+  g.add(top, stem, base);
+
+  tryAttachGltfReplacement(g, "round_table", 0.58, 0);
   return g;
 }
 
@@ -240,7 +293,7 @@ function buildPlasticChair(color: string, x: number, y: number, z: number, rotY 
     leg.rotation.x = lz < 0 ? 0.06 : -0.06;
     g.add(leg);
   }
-  tryAttachGltfReplacement(g, "chair", 0.84);
+  tryAttachGltfReplacement(g, "chair", 0.86, 0);
   return g;
 }
 
@@ -291,7 +344,6 @@ function buildStandingFan(x: number, y: number, z: number, rotY = 0, bladeColor 
   innerRing.position.set(0, 0.96, 0.11);
 
   g.add(base, pole, motor, blades, outerRing, innerRing);
-  tryAttachGltfReplacement(g, "fan", 1.15);
   return { group: g, blades };
 }
 
@@ -441,12 +493,30 @@ function buildAltarT1(x: number, y: number, z: number, rotY: number, textures: T
   mary.position.set(0.2, 0.86, 0);
   g.add(jesus, mary);
 
-  for (const cx of [-0.6, 0.6]) {
+  for (const cx of [-0.42, 0.42]) {
     const baseC = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.14, 10), woodMat);
     baseC.position.set(cx, 0.93, 0);
     const bulbC = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), candleMat);
     bulbC.position.set(cx, 1.02, 0);
     g.add(baseC, bulbC);
+  }
+
+  // Khung ảnh Cha Thánh Don Bosco bên phải & chồng sách kinh bên trái (khớp ảnh bàn thờ T1 thật)
+  const dbGroup = new THREE.Group();
+  dbGroup.position.set(0.56, 0.86 + 0.14, 0.06);
+  dbGroup.rotation.y = -0.18;
+  dbGroup.rotation.x = -0.12;
+  const dbBack = new THREE.Mesh(new RoundedBoxGeometry(0.21, 0.29, 0.016, 2, 0.004), woodMat);
+  const dbFace = new THREE.Mesh(new THREE.PlaneGeometry(0.195, 0.275), new THREE.MeshStandardMaterial({ map: textures.t1DonBosco, roughness: 0.38 }));
+  dbFace.position.z = 0.009;
+  dbGroup.add(dbBack, dbFace);
+  g.add(dbGroup);
+
+  for (const [bi, col] of ["#7f1d1d", "#1e3a8a", "#064e3b"].entries()) {
+    const bk = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.032, 0.17, 2, 0.005), new THREE.MeshStandardMaterial({ color: col, roughness: 0.72 }));
+    bk.position.set(-0.62, 0.876 + bi * 0.034, 0.02);
+    bk.rotation.y = bi * 0.06;
+    g.add(bk);
   }
   return g;
 }
@@ -469,13 +539,34 @@ function buildAltarT2(x: number, y: number, z: number, rotY: number, textures: T
   topShelf.position.set(0, 1.298, 0);
 
   const jesus = buildJesusStatue(0.4);
-  jesus.position.set(0, 1.315, -0.13);
+  jesus.position.set(0.04, 1.315, -0.13);
   jesus.rotation.y = -Math.PI / 2;
   const mary = buildMaryStatue(0.38);
-  mary.position.set(0, 1.315, 0.13);
+  mary.position.set(0.04, 1.315, 0.12);
   mary.rotation.y = -Math.PI / 2;
 
-  g.add(basePlate, pedBody, topShelf, jesus, mary);
+  // Khung ảnh Thánh Tổng lãnh Thiên thần Micae & nến Phục Sinh trắng có thập giá đỏ (khớp ảnh bàn thờ T2 thật)
+  const smGroup = new THREE.Group();
+  smGroup.position.set(0.05, 1.315 + 0.105, -0.22);
+  smGroup.rotation.y = -Math.PI / 2 + 0.16;
+  smGroup.rotation.z = 0.08;
+  const smBack = new THREE.Mesh(new RoundedBoxGeometry(0.015, 0.21, 0.15, 2, 0.004), altarWoodMat);
+  const smFace = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.2), new THREE.MeshStandardMaterial({ map: textures.t2StMichael, roughness: 0.4 }));
+  smFace.rotation.y = Math.PI / 2;
+  smFace.position.x = -0.009;
+  smGroup.add(smBack, smFace);
+
+  const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.045, 0.014, 14), new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.25 }));
+  saucer.position.set(-0.08, 1.322, 0.02);
+  const paschalCandle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.11, 14), new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.45 }));
+  paschalCandle.position.set(-0.08, 1.384, 0.02);
+  const redCrossMat = new THREE.MeshStandardMaterial({ color: "#b91c1c", roughness: 0.35 });
+  const pcV = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.068, 0.01), redCrossMat);
+  pcV.position.set(-0.116, 1.384, 0.02);
+  const pcH = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.01, 0.04), redCrossMat);
+  pcH.position.set(-0.116, 1.4, 0.02);
+
+  g.add(basePlate, pedBody, topShelf, jesus, mary, smGroup, saucer, paschalCandle, pcV, pcH);
   return g;
 }
 
@@ -504,14 +595,63 @@ function buildToilet(parent: THREE.Object3D, x: number, y: number, z: number, ro
   parent.add(g);
 }
 
+/** Giá treo quần áo inox kèm móc áo, túi đeo & tai nghe (khớp giá treo đồ và quần áo.jpg). */
+function buildClothesRack(x: number, y: number, z: number, rotY = 0): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  const chromeMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", metalness: 0.8, roughness: 0.22 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.55 });
+
+  for (const lz of [-0.68, 0.68]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.54, 8), chromeMat);
+    leg.position.set(0, 0.77, lz);
+    leg.castShadow = true;
+    const footBar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 8), chromeMat);
+    footBar.rotation.z = Math.PI / 2;
+    footBar.position.set(0, 0.02, lz);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), chromeMat);
+    knob.position.set(0, 1.54, lz);
+    g.add(leg, footBar, knob);
+  }
+  const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.48, 8), chromeMat);
+  topBar.rotation.x = Math.PI / 2;
+  topBar.position.set(0, 1.53, 0);
+  const lowBar = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1.36, 8), chromeMat);
+  lowBar.rotation.x = Math.PI / 2;
+  lowBar.position.set(0, 0.14, 0);
+  g.add(topBar, lowBar);
+
+  const garmentPalette = ["#334155", "#f8fafc", "#f1f5f9", "#5b728c", "#1e293b", "#d6ccb8", "#f8fafc", "#475569", "#e2e8f0"];
+  garmentPalette.forEach((col, i) => {
+    const gz = -0.52 + i * 0.13;
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 6, 12), chromeMat);
+    hook.position.set(0, 1.49, gz);
+    const shirt = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.56 + (i % 2) * 0.08, 0.075, 2, 0.015), new THREE.MeshStandardMaterial({ color: col, roughness: 0.84 }));
+    shirt.position.set(0, 1.16, gz);
+    shirt.castShadow = true;
+    g.add(hook, shirt);
+  });
+
+  // Túi đeo chéo & tai nghe treo đầu thanh inox
+  const bagStrap = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.45, 0.02), darkMat);
+  bagStrap.position.set(0, 1.32, -0.64);
+  const bag = new THREE.Mesh(new RoundedBoxGeometry(0.12, 0.24, 0.18, 2, 0.02), darkMat);
+  bag.position.set(0, 1.02, -0.64);
+  const headphones = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 6, 12), darkMat);
+  headphones.position.set(0, 1.46, 0.62);
+  g.add(bagStrap, bag, headphones);
+  return g;
+}
+
 /** Vòi tắm truyền thống đơn giản đi ống dọc sát tường bên phải lên trên cùng 1 nắm vòi sen + xô nước. */
-function buildSimpleWallShower(parent: THREE.Object3D, x: number, y: number, z: number, rotY = 0) {
+function buildSimpleWallShower(parent: THREE.Object3D, x: number, y: number, z: number, rotY = 0, bucketColor = "#2563eb") {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.rotation.y = rotY;
   const pipeMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", metalness: 0.65, roughness: 0.28 });
   const valveMat = new THREE.MeshStandardMaterial({ color: "#94a3b8", metalness: 0.72, roughness: 0.25 });
-  const bucketMat = new THREE.MeshStandardMaterial({ color: "#2563eb", roughness: 0.45 });
+  const bucketMat = new THREE.MeshStandardMaterial({ color: bucketColor, roughness: 0.45 });
 
   // Ống nước đứng đi sát tường (từ van khóa lên cao 2.0m)
   const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.35, 8), pipeMat);
@@ -562,6 +702,10 @@ export function buildMovableFurnitureGroup(items: FurnitureItem[], floor: 1 | 2,
       obj = buildBunkBed(item.x, baseY, item.z, item.rotY, textures, item.color || "#5b728c");
     } else if (item.kind === "desk_pc") {
       obj = buildDeskWithPC(item.x, baseY, item.z, item.rotY, textures);
+    } else if (item.kind === "standing_desk") {
+      obj = buildStandingDesk(item.x, baseY, item.z, item.rotY, textures);
+    } else if (item.kind === "round_table") {
+      obj = buildRoundTable(item.x, baseY, item.z, item.rotY, textures);
     } else if (item.kind === "chair") {
       obj = buildPlasticChair(item.color || "#b94a48", item.x, baseY, item.z, item.rotY);
     } else if (item.kind === "wardrobe") {
@@ -578,6 +722,8 @@ export function buildMovableFurnitureGroup(items: FurnitureItem[], floor: 1 | 2,
       obj = buildAltarT1(item.x, baseY, item.z, item.rotY, textures);
     } else if (item.kind === "altar_t2") {
       obj = buildAltarT2(item.x, baseY, item.z, item.rotY, textures);
+    } else if (item.kind === "clothes_rack") {
+      obj = buildClothesRack(item.x, baseY, item.z, item.rotY);
     } else {
       obj = buildWaterDispenser(item.x, baseY, item.z, item.id === "s1-jug-stair");
     }
@@ -592,6 +738,39 @@ export function buildMovableFurnitureGroup(items: FurnitureItem[], floor: 1 | 2,
   }
 
   return { group, colliders, fanBlades, itemGroups };
+}
+
+/** Biển tên phòng 3D gắn ngay cạnh cửa từng phòng ngủ (P.1 – P.5). */
+function buildRoomDoorplate(code: string): THREE.Group {
+  const g = new THREE.Group();
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 112;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#1e1b4b";
+  ctx.fillRect(0, 0, 256, 112);
+  ctx.strokeStyle = "#a78bfa";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(8, 8, 240, 96);
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "800 54px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(code, 128, 58);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const plate = new THREE.Mesh(
+    new RoundedBoxGeometry(0.32, 0.14, 0.02, 2, 0.006),
+    new THREE.MeshStandardMaterial({ color: "#312e81", roughness: 0.4 })
+  );
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.3, 0.125),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3 })
+  );
+  face.position.z = 0.012;
+  g.add(plate, face);
+  return g;
 }
 
 /** Xây dựng các hạng mục nội thất cố định (nhà xe, sảnh sinh hoạt, bàn thờ, WC, đèn trần). */
@@ -652,10 +831,11 @@ export function buildInterior(
   // 2. SẢNH CHUNG TẦNG 1 (hạng mục gắn tường cố định; bàn thờ, ghế, ghế gym & bình nước cho Admin sửa)
   // =========================================================================
   const altarWoodMat = new THREE.MeshStandardMaterial({ map: textures.woodDoor, roughness: 0.46 });
-  const plaque = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 16), altarWoodMat);
-  plaque.scale.set(0.85, 1, 2.2);
-  plaque.rotation.x = Math.PI / 2;
-  plaque.position.set(sx(277), Y_F1 + 1.98, sz(199) + 0.09);
+  const plaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.24, 0.74),
+    new THREE.MeshStandardMaterial({ map: textures.t1JosPlaque, transparent: true, alphaTest: 0.25, roughness: 0.42 })
+  );
+  plaque.position.set(sx(277), Y_F1 + 2.08, sz(199) + 0.092);
   const wallCrossV = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.36, 0.03, 2, 0.008), altarWoodMat);
   wallCrossV.position.set(sx(277), Y_F1 + 1.54, sz(199) + 0.09);
   const wallCrossH = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.05, 0.03, 2, 0.008), altarWoodMat);
@@ -726,15 +906,28 @@ export function buildInterior(
   addCeilingLight(floor1Group, sx(310), Y_F1 + 3.05, sz(132));
   addCeilingLight(floor1Group, sx(412), Y_F1 + 3.05, sz(190));
 
-  // WC P.2 (cửa phía Tây): bồn cầu giữa tường Đông, ống vòi sen sát tường phải (Nam)
-  buildToilet(floor1Group, sx(448) - 0.36, Y_F1, sz(87.5), -Math.PI / 2);
-  buildSimpleWallShower(floor1Group, sx(418), Y_F1, sz(108) - 0.09, Math.PI);
+  // Biển tên phòng P.1, P.2, P.3 trên Tầng 1
+  const plateP1 = buildRoomDoorplate("P.1");
+  plateP1.position.set(sx(206), Y_F1 + 1.85, sz(198) + 0.092);
+  const plateP2 = buildRoomDoorplate("P.2");
+  plateP2.position.set(sx(359), Y_F1 + 2.66, sz(198) + 0.092);
+  const plateP3In = buildRoomDoorplate("P.3");
+  plateP3In.position.set(sx(376) - 0.092, Y_F1 + 1.85, sz(216));
+  plateP3In.rotation.y = -Math.PI / 2;
+  const plateP3Porch = buildRoomDoorplate("P.3");
+  plateP3Porch.position.set(sx(448) + 0.092, Y_F1 + 1.85, sz(238));
+  plateP3Porch.rotation.y = Math.PI / 2;
+  floor1Group.add(plateP1, plateP2, plateP3In, plateP3Porch);
 
-  // Hai phòng WC ngoài (cửa phía Nam): bồn cầu giữa tường Bắc, ống vòi sen sát tường phải (Đông)
+  // WC P.2 (cửa phía Tây): bồn cầu giữa tường Đông, ống vòi sen sát tường phải (Nam) + xô ĐỎ
+  buildToilet(floor1Group, sx(448) - 0.36, Y_F1, sz(87.5), -Math.PI / 2);
+  buildSimpleWallShower(floor1Group, sx(418), Y_F1, sz(108) - 0.09, Math.PI, "#dc2626");
+
+  // Hai phòng WC ngoài (cửa phía Nam): bồn cầu giữa tường Bắc, ống vòi sen sát tường phải (Đông) + xô ĐỎ
   buildToilet(floor1Group, sx(526.5), 0.1, sz(15) + 0.36, 0);
-  buildSimpleWallShower(floor1Group, sx(553) - 0.09, 0.1, sz(52), -Math.PI / 2);
+  buildSimpleWallShower(floor1Group, sx(553) - 0.09, 0.1, sz(52), -Math.PI / 2, "#dc2626");
   buildToilet(floor1Group, sx(579.5), 0.1, sz(15) + 0.36, 0);
-  buildSimpleWallShower(floor1Group, sx(606) - 0.09, 0.1, sz(52), -Math.PI / 2);
+  buildSimpleWallShower(floor1Group, sx(606) - 0.09, 0.1, sz(52), -Math.PI / 2, "#dc2626");
 
   // Phòng giặt đồ (ô Đông P.WC_NGOAI): có thêm 1 bồn cầu giữa tường Bắc + thau giặt tay bên tường Tây
   buildToilet(floor1Group, sx(632.5), 0.1, sz(15) + 0.36, 0);
@@ -783,44 +976,46 @@ export function buildInterior(
   floor1Group.add(detBottle);
 
   // =========================================================================
-  // 3. SẢNH NGUYỆN TẦNG 2 (Thánh Giá treo tường cố định; bục bàn thờ & bàn gỗ dài cho Admin sửa)
+  // 3. SẢNH NGUYỆN TẦNG 2 (Ảnh Chúa Phục Sinh & Lòng Chúa Thương Xót gắn tường thật)
   // =========================================================================
   const pedX = sx(376);
   const pedZ = sz(186);
-  const iconFrame = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.32, 0.22, 2, 0.005), new THREE.MeshStandardMaterial({ color: "#1e3a8a", roughness: 0.4 }));
-  iconFrame.position.set(pedX - 0.092, Y_F2 + 1.98, pedZ);
-  const t2CrossV = new THREE.Mesh(new RoundedBoxGeometry(0.026, 0.26, 0.035, 2, 0.005), altarWoodMat);
-  t2CrossV.position.set(pedX - 0.105, Y_F2 + 1.98, pedZ);
-  const t2CrossH = new THREE.Mesh(new RoundedBoxGeometry(0.026, 0.035, 0.16, 2, 0.005), altarWoodMat);
-  t2CrossH.position.set(pedX - 0.105, Y_F2 + 2.04, pedZ);
-  floor2Group.add(iconFrame, t2CrossV, t2CrossH);
+  const iconBack = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.36, 0.24, 2, 0.005), altarWoodMat);
+  iconBack.position.set(pedX - 0.092, Y_F2 + 1.88, pedZ);
+  const iconFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.22, 0.34),
+    new THREE.MeshStandardMaterial({ map: textures.t2DivineMercy, roughness: 0.38 })
+  );
+  iconFace.rotation.y = -Math.PI / 2;
+  iconFace.position.set(pedX - 0.104, Y_F2 + 1.88, pedZ);
+  const risenChrist = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.46, 0.68),
+    new THREE.MeshStandardMaterial({ map: textures.t2RisenChrist, transparent: true, alphaTest: 0.25, roughness: 0.4 })
+  );
+  risenChrist.rotation.y = -Math.PI / 2;
+  risenChrist.position.set(pedX - 0.102, Y_F2 + 2.48, pedZ);
+  floor2Group.add(iconBack, iconFace, risenChrist);
 
   addCeilingLight(floor2Group, sx(280), Y_F2 + 3.05, sz(198), "#ffe6c2", 10);
 
-  // Giá treo quần áo góc Đông P.4 + Đèn trần P.4, P.5 & Thiết bị WC T2
-  const rackMat = new THREE.MeshStandardMaterial({ color: "#1e293b", metalness: 0.6, roughness: 0.35 });
-  for (const rz of [sz(110), sz(128)]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.55, 8), rackMat);
-    p.position.set(sx(371), Y_F2 + 0.775, rz);
-    floor2Group.add(p);
-  }
-  const rackTop = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.92, 8), rackMat);
-  rackTop.rotation.x = Math.PI / 2;
-  rackTop.position.set(sx(371), Y_F2 + 1.53, sz(119));
-  floor2Group.add(rackTop);
-  ["#334155", "#e2e8f0", "#466fa3"].forEach((col, i) => {
-    const shirt = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.54, 0.08, 2, 0.015), new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 }));
-    shirt.position.set(sx(371), Y_F2 + 1.2, sz(113 + i * 6));
-    floor2Group.add(shirt);
-  });
+  // Giá treo quần áo inox chi tiết góc Đông P.4 + Đèn trần P.4, P.5 & Thiết bị WC T2 (xô XANH DƯƠNG)
+  floor2Group.add(buildClothesRack(sx(371), Y_F2, sz(119), 0));
+
+  // Biển tên phòng P.4, P.5 trên Tầng 2
+  const plateP4 = buildRoomDoorplate("P.4");
+  plateP4.position.set(sx(185), Y_F2 + 2.66, sz(145) + 0.092);
+  const plateP5 = buildRoomDoorplate("P.5");
+  plateP5.position.set(sx(376) - 0.092, Y_F2 + 1.85, sz(214));
+  plateP5.rotation.y = -Math.PI / 2;
+  floor2Group.add(plateP4, plateP5);
 
   addCeilingLight(floor2Group, sx(270), Y_F2 + 3.05, sz(106));
-  // WC P.4 (cửa phía Tây): bồn cầu giữa tường Đông, ống vòi sen sát tường phải (Nam)
+  // WC P.4 (cửa phía Tây): bồn cầu giữa tường Đông, ống vòi sen sát tường phải (Nam) + xô XANH
   buildToilet(floor2Group, sx(448) - 0.36, Y_F2, sz(85.5), -Math.PI / 2);
-  buildSimpleWallShower(floor2Group, sx(418), Y_F2, sz(104) - 0.09, Math.PI);
-  // WC P.5 (cửa phía Nam): bồn cầu giữa tường Bắc, ống vòi sen sát tường phải (Đông)
-  buildToilet(floor2Group, sx(412), Y_F2, sz(104) + 0.36, 0);
-  buildSimpleWallShower(floor2Group, sx(448) - 0.09, Y_F2, sz(120.5), -Math.PI / 2);
+  buildSimpleWallShower(floor2Group, sx(418), Y_F2, sz(104) - 0.09, Math.PI, "#2563eb");
+  // WC P.5 (đã hoán đổi vị trí): bồn cầu sang tường Đông, vòi sen + xô XANH sang tường Bắc
+  buildToilet(floor2Group, sx(448) - 0.36, Y_F2, sz(120.5), -Math.PI / 2);
+  buildSimpleWallShower(floor2Group, sx(412), Y_F2, sz(104) + 0.09, 0, "#2563eb");
   addCeilingLight(floor2Group, sx(412), Y_F2 + 3.05, sz(206));
 
   return { nightLights, emissiveBulbs, qrBoardGroup };

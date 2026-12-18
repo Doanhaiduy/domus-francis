@@ -7,6 +7,9 @@ import type { TourTextures } from "./textures";
 export interface ExteriorFX {
   nightLights: THREE.Light[];
   emissiveBulbs: THREE.MeshStandardMaterial[];
+  grottoGroup: THREE.Group;
+  grottoLights: THREE.Light[];
+  grottoCollider: ColliderBox;
 }
 
 function addShadowBlob(parent: THREE.Object3D, tex: THREE.Texture, w: number, d: number, y = 0.016) {
@@ -106,7 +109,7 @@ export function buildMotorbike(color = "#1e293b", shadowTex?: THREE.Texture): TH
   exhaust.position.set(0.15, 0.32, 0.34);
 
   g.add(engine, bodyRear, frontApron, seat, headUnit, headlight, tailLight, handleBar, exhaust);
-  tryAttachGltfReplacement(g, "motorbike", 1.12);
+  tryAttachGltfReplacement(g, "motorbike", 1.08, Math.PI);
   return g;
 }
 
@@ -250,7 +253,7 @@ function buildTree(
 
   foliageGroup.rotation.y = (seed * 1.618) % (Math.PI * 2);
   g.add(foliageGroup);
-  tryAttachGltfReplacement(g, "tree", trunkHeight + 1.65 * scale);
+  tryAttachGltfReplacement(g, "tree", trunkHeight + 1.65 * scale, (seed * 1.618) % (Math.PI * 2));
   return g;
 }
 
@@ -340,6 +343,7 @@ function buildMangoTree(shadowTex?: THREE.Texture, textures?: TourTextures): THR
     crMesh.receiveShadow = true;
     g.add(crMesh);
   }
+  tryAttachGltfReplacement(g, "mango_tree", 6.2, 0.4);
   return g;
 }
 
@@ -604,11 +608,22 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
     grotto.add(rMesh);
   });
 
-  // Vòm hang trong màu đá vàng rọi sáng + dây kim tuyến viền cửa hang
+  // Vòm hang trong màu đá vàng + phông ảnh lòng Hang đá Giáng sinh thật rọi sáng ấm
   const innerDome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12, 0, Math.PI, 0, Math.PI * 0.8), rockInner);
   innerDome.scale.set(1.05, 1.35, 0.68);
-  innerDome.position.set(0, 0.82, -0.22);
-  grotto.add(innerDome);
+  innerDome.position.set(0, 0.82, -0.28);
+  const grottoBackPhoto = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.92, 1.16),
+    new THREE.MeshStandardMaterial({
+      map: textures.grottoInterior,
+      emissiveMap: textures.grottoInterior,
+      emissive: new THREE.Color("#fff4d6"),
+      emissiveIntensity: 0.55,
+      roughness: 0.68,
+    })
+  );
+  grottoBackPhoto.position.set(0, 0.96, -0.2);
+  grotto.add(innerDome, grottoBackPhoto);
 
   for (let i = 0; i <= 14; i++) {
     const t = i / 14;
@@ -699,9 +714,9 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
   const grottoTopLight = new THREE.PointLight("#22c55e", 0.45, 5.5, 1.5);
   grottoTopLight.position.set(gx + 0.15, 1.92, gz + 0.15);
   scene.add(grottoLight, grottoTopLight);
-  nightLights.push(grottoLight, grottoTopLight);
   scene.add(grotto);
-  colliders.push({ minX: gx - 0.78, maxX: gx + 0.78, minZ: gz - 0.56, maxZ: gz + 0.66, minY: 0, maxY: 2.0 });
+  const grottoLights: THREE.Light[] = [grottoLight, grottoTopLight];
+  const grottoCollider: ColliderBox = { minX: gx - 0.78, maxX: gx + 0.78, minZ: gz - 0.56, maxZ: gz + 0.66, minY: 0, maxY: 2.0 };
 
   // Chậu cây lá xanh đặt ngay bên phải hang đá (khớp hangda.jpg!)
   const potGrotto = buildPottedPlant(0.95, false);
@@ -709,12 +724,12 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
   scene.add(potGrotto);
 
   // =========================================================================
-  // 3. ĐÔN XI MĂNG + 3 THÙNG XỐP + NẮP GIẾNG + BỤI CHUỐI + CÂY CỔ THỤ (10 ẢNH MỚI!)
+  // 3. BỆ ĐÁ + 3 THÙNG XỐP + NẮP GIẾNG TRƯỚC NHÀ XE + BỤI CHUỐI + CÂY XOÀI
   // =========================================================================
   const stoneMat = new THREE.MeshStandardMaterial({ color: "#78716c", roughness: 0.85 });
   const rawConcrete = new THREE.MeshStandardMaterial({ color: "#8f8b84", bumpMap: textures.concreteBump, bumpScale: 0.02, roughness: 0.9 });
 
-  // Đôn trụ xi măng tròn bên trái dốc nhìn ra cổng (= phía Đông sz(352), khớp truoccong.jpg & ben phai nha truoc cong.jpg)
+  // Bệ chậu đá tròn đặt trong bồn đất mép phải dốc (khớp Trước sân nhà.jpg)
   const basinPts = [
     new THREE.Vector2(0.01, 0),
     new THREE.Vector2(0.36, 0),
@@ -728,73 +743,140 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
     new THREE.Vector2(0.01, 0.86),
   ];
   const basin = new THREE.Mesh(new THREE.LatheGeometry(basinPts, 24), stoneMat);
-  basin.position.set(sx(336), 0, sz(352));
+  basin.position.set(sx(288), 0.12, sz(378));
   basin.castShadow = true;
   scene.add(basin);
-  colliders.push({ minX: sx(336) - 0.56, maxX: sx(336) + 0.56, minZ: sz(352) - 0.56, maxZ: sz(352) + 0.56, minY: 0, maxY: 1.0 });
+  colliders.push({ minX: sx(288) - 0.56, maxX: sx(288) + 0.56, minZ: sz(378) - 0.56, maxZ: sz(378) + 0.56, minY: 0, maxY: 1.1 });
 
-  // 3 thùng xốp (2 xám trắng + 1 vàng) ở chân dốc (khớp truoccong.jpg & truoccong2.jpg)
+  // 3 thùng xốp trên nền đá lát trước bồn đất phải (1 vàng sát dốc + 2 trắng xám cũ)
   for (const [bx, bz, bw, bd, bh, col] of [
-    [sx(298), sz(352), 0.44, 0.34, 0.32, "#dbe2e8"],
-    [sx(309), sz(350), 0.42, 0.34, 0.31, "#cbd5e1"],
-    [sx(318), sz(360), 0.52, 0.38, 0.36, "#eab308"],
+    [sx(264), sz(342), 0.52, 0.38, 0.36, "#eab308"],
+    [sx(288), sz(341), 0.44, 0.34, 0.32, "#dbe2e8"],
+    [sx(301), sz(340), 0.42, 0.34, 0.31, "#cbd5e1"],
   ] as const) {
     const fBox = new THREE.Mesh(new RoundedBoxGeometry(bw, bh, bd, 2, 0.02), new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 }));
-    fBox.position.set(bx, bh / 2, bz);
+    fBox.position.set(bx, bh / 2 + 0.02, bz);
     fBox.castShadow = true;
     scene.add(fBox);
+    colliders.push({ minX: bx - bw / 2, maxX: bx + bw / 2, minZ: bz - bd / 2, maxZ: bz + bd / 2, minY: 0, maxY: bh + 0.05 });
   }
 
-  // Nắp giếng bê tông tròn lớn ở góc sân Tây-Nam trước Nhà để xe (dời sang trái né dốc cổng mới)
-  const wellCover = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.0, 0.14, 24), rawConcrete);
-  wellCover.position.set(sx(136), 0.07, sz(340));
-  wellCover.receiveShadow = true;
-  wellCover.castShadow = true;
-  scene.add(wellCover);
+  // Nắp giếng bê tông tròn lớn trước cửa Nhà để xe (sx(138), sz(296) — khớp ảnh thực tế!)
+  const wellGroup = new THREE.Group();
+  wellGroup.position.set(sx(138), 0, sz(296));
+  const wellBase = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.06, 0.18, 24), rawConcrete);
+  wellBase.position.y = 0.09;
+  wellBase.castShadow = true;
+  wellBase.receiveShadow = true;
+  const wellLid = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.1, 24), new THREE.MeshStandardMaterial({ color: "#6e6b65", bumpMap: textures.concreteBump, bumpScale: 0.02, roughness: 0.92 }));
+  wellLid.position.y = 0.22;
+  wellLid.castShadow = true;
+  wellLid.receiveShadow = true;
+  const wellHatch = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.25, 0.04, 16), new THREE.MeshStandardMaterial({ color: "#57534e", roughness: 0.9 }));
+  wellHatch.position.y = 0.285;
+  const wellHandle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.02), new THREE.MeshStandardMaterial({ color: "#334155", metalness: 0.6 }));
+  wellHandle.position.y = 0.315;
+  wellGroup.add(wellBase, wellLid, wellHatch, wellHandle);
+  scene.add(wellGroup);
+  colliders.push({ minX: sx(138) - 1.0, maxX: sx(138) + 1.0, minZ: sz(296) - 1.0, maxZ: sz(296) + 1.0, minY: 0, maxY: 0.45 });
 
-  // Bụi chuối lá lớn ở góc sân Tây-Nam (lá uốn cong mềm tự nhiên, khớp truoccong2.jpg & ben trái nhà.jpg!)
+  // Đôn bê tông nhỏ kê sát mép trái mặt tiền Nhà xe
+  const sidePlinth = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.22, 0.42, 2, 0.02), rawConcrete);
+  sidePlinth.position.set(sx(120), 0.11, sz(256));
+  sidePlinth.castShadow = true;
+  scene.add(sidePlinth);
+
+  // Bụi chuối nhiều cây rậm rạp góc Tây-Nam (trong góc B40 + ngoài vườn B40)
   const buildBananaClump = (cx: number, cz: number) => {
     const g = new THREE.Group();
     g.position.set(cx, 0, cz);
     const stemMat = new THREE.MeshStandardMaterial({ color: "#4d6b3c", roughness: 0.85 });
     const leafMat = new THREE.MeshStandardMaterial({ color: "#3b7d31", roughness: 0.72, side: THREE.DoubleSide });
-    for (const [ox, oz, h] of [
-      [0, 0, 2.5],
-      [-0.45, 0.35, 2.1],
-      [0.42, -0.3, 2.25],
-      [-0.25, -0.45, 1.75],
-    ]) {
+    const clumpSpecs: [number, number, number, number][] = [
+      [0, 0, 2.75, 0.2],
+      [0.52, -0.34, 2.45, 1.5],
+      [0.44, 0.42, 2.2, 2.9],
+      [-0.22, -0.44, 2.0, 4.1],
+      [0.14, 0.54, 1.78, 5.2],
+    ];
+    for (const [ox, oz, h, rotY] of clumpSpecs) {
+      const stemGroup = new THREE.Group();
+      stemGroup.position.set(ox, 0, oz);
       const st = buildTaperedTube(
-        [new THREE.Vector3(ox, 0, oz), new THREE.Vector3(ox * 1.05, h * 0.55, oz * 1.05), new THREE.Vector3(ox * 1.1, h, oz * 1.1)],
+        [new THREE.Vector3(0, 0, 0), new THREE.Vector3(ox * 0.05, h * 0.55, oz * 0.05), new THREE.Vector3(ox * 0.1, h, oz * 0.1)],
         0.11,
         0.065,
         stemMat,
         6,
         6
       );
-      g.add(st);
+      stemGroup.add(st);
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI * 2) / 6 + ox;
         // Lá chuối chia 2 đốt uốn võng tự nhiên thay vì khối phẳng
         const leafBase = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.015, 0.78, 2, 0.006), leafMat);
-        leafBase.position.set(ox + Math.cos(a) * 0.38, h + 0.14, oz + Math.sin(a) * 0.38);
+        leafBase.position.set(Math.cos(a) * 0.38, h + 0.14, Math.sin(a) * 0.38);
         leafBase.rotation.y = -a + Math.PI / 2;
         leafBase.rotation.x = 0.2;
         const leafTip = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.015, 0.65, 2, 0.006), leafMat);
-        leafTip.position.set(ox + Math.cos(a) * 0.94, h - 0.12, oz + Math.sin(a) * 0.94);
+        leafTip.position.set(Math.cos(a) * 0.94, h - 0.12, Math.sin(a) * 0.94);
         leafTip.rotation.y = -a + Math.PI / 2;
         leafTip.rotation.x = 0.72;
         leafBase.castShadow = true;
         leafTip.castShadow = true;
-        g.add(leafBase, leafTip);
+        stemGroup.add(leafBase, leafTip);
       }
+      tryAttachGltfReplacement(stemGroup, "banana_clump", h, rotY);
+      g.add(stemGroup);
     }
     scene.add(g);
   };
-  buildBananaClump(sx(118), sz(378));
-  colliders.push({ minX: sx(102), maxX: sx(134), minZ: sz(362), maxZ: sz(394), minY: 0, maxY: 2.5 });
+  buildBananaClump(sx(64), sz(308));
+  buildBananaClump(sx(30), sz(352));
+  colliders.push({ minX: sx(54), maxX: sx(78), minZ: sz(296), maxZ: sz(320), minY: 0, maxY: 2.5 });
 
-  // Cây cau thân cong mảnh hai bên dốc (thân TubeGeometry + tàu lá uốn cong!)
+  // Chồng gạch lát xám xếp thẳng cạnh bụi chuối & rào B40 (khớp bụi chuối.jpg)
+  const tileStackMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.78 });
+  for (let i = 0; i < 10; i++) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.035, 0.24), tileStackMat);
+    slab.position.set(sx(74), 0.02 + i * 0.04, sz(342));
+    slab.rotation.y = 0.12;
+    slab.castShadow = true;
+    scene.add(slab);
+  }
+  colliders.push({ minX: sx(74) - 0.22, maxX: sx(74) + 0.22, minZ: sz(342) - 0.16, maxZ: sz(342) + 0.16, minY: 0, maxY: 0.5 });
+
+  // Khung sắt và xe nâng tay màu cam gọn cuối lối đi sân trái (khớp sân bên trái.jpg)
+  const leftFrameMat = new THREE.MeshStandardMaterial({ color: "#334155", metalness: 0.55, roughness: 0.45 });
+  const jackMat = new THREE.MeshStandardMaterial({ color: "#d94e34", roughness: 0.48 });
+  for (const [fx, fz] of [
+    [sx(62), sz(124)],
+    [sx(72), sz(124)],
+    [sx(62), sz(138)],
+    [sx(72), sz(138)],
+  ]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.28, 0.03), leftFrameMat);
+    leg.position.set(fx, 0.64, fz);
+    scene.add(leg);
+  }
+  for (const barZ of [sz(124), sz(138)]) {
+    const topB = new THREE.Mesh(new THREE.BoxGeometry(sm(10), 0.03, 0.03), leftFrameMat);
+    topB.position.set(sx(67), 1.28, barZ);
+    scene.add(topB);
+  }
+  const jackBody = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.34, 0.22, 2, 0.02), jackMat);
+  jackBody.position.set(sx(66), 0.2, sz(113));
+  const jackHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.85, 8), jackMat);
+  jackHandle.position.set(sx(66), 0.72, sz(113));
+  for (const forkX of [-0.11, 0.11]) {
+    const fork = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.75), jackMat);
+    fork.position.set(sx(66) + forkX, 0.05, sz(121));
+    scene.add(fork);
+  }
+  scene.add(jackBody, jackHandle);
+  colliders.push({ minX: sx(58), maxX: sx(76), minZ: sz(108), maxZ: sz(142), minY: 0, maxY: 1.3 });
+
+  // Cây cau thân cong mảnh & bụi cau cảnh thấp dọc bồn đất phải + ngoài vườn B40 trái
   const buildPalmTree = (px: number, pz: number, height = 4.6, seed = 1) => {
     const g = new THREE.Group();
     g.position.set(px, 0, pz);
@@ -824,24 +906,51 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
       frondB.castShadow = true;
       g.add(frondA, frondB);
     }
+    const palmModel = height >= 4.5 ? "coconut_palm" : "palm_tree";
+    tryAttachGltfReplacement(g, palmModel, height + 0.55, seed * 1.1);
     scene.add(g);
   };
   for (const [idx, [px, pz, ph]] of (
     [
-      [sx(335), sz(398), 4.6],
-      [sx(332), sz(458), 5.0],
+      [sx(328), sz(418), 4.6],
+      [sx(322), sz(474), 5.0],
       [sx(144), sz(448), 3.6],
+      [sx(118), sz(410), 4.2],
     ] as const
   ).entries()) {
     buildPalmTree(px, pz, ph, idx + 1);
-    colliders.push({ minX: px - 0.15, maxX: px + 0.15, minZ: pz - 0.15, maxZ: pz + 0.15, minY: 0, maxY: 2.5 });
+    if (px > sx(160)) {
+      colliders.push({ minX: px - 0.15, maxX: px + 0.15, minZ: pz - 0.15, maxZ: pz + 0.15, minY: 0, maxY: 2.5 });
+    }
   }
 
-  // CÂY XOÀI TO ĐẶT TẠI GÓC SÂN TRƯỚC PHẢI (khớp khung đỏ trong media_1797520166581!)
+  // 4 bụi cau cảnh lá xòe thấp quanh bệ đá trong bồn đất phải (khớp Trước sân nhà.jpg)
+  const lowPalmMat = new THREE.MeshStandardMaterial({ color: "#2d6a38", roughness: 0.75, flatShading: true });
+  for (const [lpx, lpz, sc] of [
+    [sx(276), sz(408), 0.9],
+    [sx(306), sz(400), 1.05],
+    [sx(336), sz(372), 0.95],
+    [sx(298), sz(448), 1.15],
+  ] as const) {
+    const lp = new THREE.Group();
+    lp.position.set(lpx, 0.12, lpz);
+    for (let i = 0; i < 7; i++) {
+      const a = (i * Math.PI * 2) / 7;
+      const frond = new THREE.Mesh(new RoundedBoxGeometry(0.18 * sc, 0.018, 0.78 * sc, 2, 0.006), lowPalmMat);
+      frond.position.set(Math.cos(a) * 0.34 * sc, 0.42 * sc + (i % 2) * 0.14, Math.sin(a) * 0.34 * sc);
+      frond.rotation.y = -a + Math.PI / 2;
+      frond.rotation.x = 0.48;
+      frond.castShadow = true;
+      lp.add(frond);
+    }
+    scene.add(lp);
+  }
+
+  // CÂY XOÀI TO ĐẶT TẠI GÓC GIAO MÁI HIÊN & TƯỜNG MÉP PHẢI SÂN TRƯỚC
   const mangoTree = buildMangoTree(textures.contactShadow, textures);
-  mangoTree.position.set(sx(362), 0, sz(326));
+  mangoTree.position.set(sx(348), 0, sz(318));
   scene.add(mangoTree);
-  colliders.push({ minX: sx(362) - 0.34, maxX: sx(362) + 0.34, minZ: sz(326) - 0.34, maxZ: sz(326) + 0.34, minY: 0, maxY: 2.8 });
+  colliders.push({ minX: sx(348) - 0.34, maxX: sx(348) + 0.34, minZ: sz(318) - 0.34, maxZ: sz(318) + 0.34, minY: 0, maxY: 2.8 });
 
   // BỘ BÀN GÓC HIÊN TRƯỚC + 2 GHẾ ĐẨU ĐẶT TRÊN GẠCH BÔNG ngay cạnh bức tường họa tiết Thánh Giá
   const porchTableMat = new THREE.MeshStandardMaterial({ map: textures.woodDoor, roughness: 0.5 });
@@ -885,12 +994,12 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
   basinSteel.position.set(sx(652), 0.08, sz(268));
   scene.add(basinSteel);
 
-  // Hàng cây xanh quanh sân trước & sân phải (sân sau không có cây cối, sân trái để trống)
+  // Hàng cây xanh ngoài rào B40 trái & sân phải (sân sau không có cây cối, sân trái thông thoáng)
   const treeCoords: [number, number, number][] = [
     [sx(55), sz(480), 1.15],
     [sx(128), sz(445), 1.05],
-    [sx(595), sz(450), 1.15],
-    [sx(635), sz(355), 1.0],
+    [sx(40), sz(390), 1.05],
+    [sx(36), sz(218), 1.2],
     [sx(630), sz(185), 0.95],
     [LOT.minX - 2.6, LOT.maxZ + 1.2, 1.15],
     [LOT.maxX + 2.6, LOT.maxZ + 1.2, 1.15],
@@ -917,11 +1026,11 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
 
   // Giàn phơi đồ inox 2 thanh đặt bên SÂN PHẢI (bên sân trái để trống hoàn toàn)
   const poleMat = new THREE.MeshStandardMaterial({ color: "#94a3b8", metalness: 0.72, roughness: 0.25 });
-  const rackZ1 = sz(158);
-  const rackZ2 = sz(242);
+  const rackZ1 = sz(140);
+  const rackZ2 = sz(264);
   for (const [rx, shirtColors] of [
-    [sx(530), ["#2c5282", "#e2e8f0", "#334155", "#5a7ea8"]],
-    [sx(570), ["#0f172a", "#cbd5e1", "#1e40af", "#64748b"]],
+    [sx(530), ["#2c5282", "#e2e8f0", "#334155", "#5a7ea8", "#1e293b", "#94a3b8"]],
+    [sx(570), ["#0f172a", "#cbd5e1", "#1e40af", "#64748b", "#334155", "#e2e8f0"]],
   ] as const) {
     for (const pz of [rackZ1, rackZ2]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 1.85, 10), poleMat);
@@ -937,7 +1046,7 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
     scene.add(bar);
     shirtColors.forEach((col, i) => {
       const cloth = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.56, 0.36, 2, 0.01), new THREE.MeshStandardMaterial({ color: col, roughness: 0.88 }));
-      cloth.position.set(rx, 1.5, rackZ1 + 0.65 + i * 0.85);
+      cloth.position.set(rx, 1.5, rackZ1 + 0.65 + i * 0.95);
       cloth.castShadow = true;
       scene.add(cloth);
     });
@@ -945,34 +1054,15 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
   colliders.push({ minX: sx(524), maxX: sx(576), minZ: rackZ1 - 0.15, maxZ: rackZ2 + 0.15, minY: 0, maxY: 1.9 });
 
   // Sào phơi đồ ngoài sân sau (sân sau.jpg)
-  const backLine = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, sm(160), 6), poleMat);
+  const backLine = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, sm(200), 6), poleMat);
   backLine.rotation.z = Math.PI / 2;
   backLine.position.set(sx(270), 1.95, sz(36));
   scene.add(backLine);
-  ["#1e293b", "#f8fafc", "#1d4ed8", "#111827"].forEach((col, i) => {
+  ["#1e293b", "#f8fafc", "#1d4ed8", "#111827", "#475569"].forEach((col, i) => {
     const cMesh = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.54, 0.035, 2, 0.01), new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 }));
-    cMesh.position.set(sx(215 + i * 28), 1.66, sz(36));
+    cMesh.position.set(sx(200 + i * 32), 1.66, sz(36));
     scene.add(cMesh);
   });
-
-  // =========================================================================
-  // 5. KHU ĐỂ THÙNG RÁC & CỘT ĐIỆN ĐÔI NGOÀI RÀO TÂY-NAM (truoccong2.jpg)
-  // =========================================================================
-  const plinthMat = new THREE.MeshStandardMaterial({ color: "#94a3b8", roughness: 0.72 });
-  const trashBase = new THREE.Mesh(new RoundedBoxGeometry(sx(436) - sx(340), 0.06, sz(390) - sz(356), 2, 0.01), plinthMat);
-  trashBase.position.set(sx(388), 0.03, sz(373));
-  scene.add(trashBase);
-  ["#3f7d58", "#b58b35", "#475569"].forEach((c, idx) => {
-    const bx = sx(356 + idx * 32);
-    const bz = sz(373);
-    const bin = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.8, 0.52, 3, 0.04), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
-    bin.position.set(bx, 0.44, bz);
-    bin.castShadow = true;
-    const lid = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.09, 0.56, 3, 0.035), new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.5 }));
-    lid.position.set(bx, 0.87, bz);
-    scene.add(bin, lid);
-  });
-  colliders.push({ minX: sx(342), maxX: sx(434), minZ: sz(356), maxZ: sz(390), minY: 0, maxY: 1.2 });
 
   // Cột điện đôi phía Tây-Nam bên ngoài hàng rào (truoccong2.jpg)
   for (const px of [sx(86), sx(108)]) {
@@ -1010,5 +1100,5 @@ export function buildExterior(scene: THREE.Scene, colliders: ColliderBox[], text
   scene.add(wcLight);
   nightLights.push(wcLight);
 
-  return { nightLights, emissiveBulbs };
+  return { nightLights, emissiveBulbs, grottoGroup: grotto, grottoLights, grottoCollider };
 }

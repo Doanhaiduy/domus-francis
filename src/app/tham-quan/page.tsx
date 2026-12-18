@@ -23,6 +23,7 @@ export default function ThamQuanNoiBoPage() {
   const isPublic = org.values?.["org.tour_3d_public"] === true;
   const savedFurniture = org.values?.["org.tour_3d_furniture"];
   const savedDogNames = org.values?.["org.tour_3d_dogs"];
+  const savedShowGrotto = org.values?.["org.tour_3d_show_grotto"] !== false;
 
   const handleSaveFurniture = async (items: FurnitureItem[]) => {
     await settingsApi.save([{ key: "org.tour_3d_furniture", value: items }]);
@@ -31,6 +32,11 @@ export default function ThamQuanNoiBoPage() {
 
   const handleSaveDogNames = async (names: DogNames) => {
     await settingsApi.save([{ key: "org.tour_3d_dogs", value: names }]);
+    await refreshSettings();
+  };
+
+  const handleSaveShowGrotto = async (show: boolean) => {
+    await settingsApi.save([{ key: "org.tour_3d_show_grotto", value: show }]);
     await refreshSettings();
   };
 
@@ -95,10 +101,12 @@ export default function ThamQuanNoiBoPage() {
         houseName={org.houseName || "Lưu Xá Phanxicô"}
         initialFurniture={savedFurniture}
         initialDogNames={savedDogNames}
+        initialShowGrotto={savedShowGrotto}
         boardData={boardData}
         canEditLayout={canManage}
         onSaveFurniture={canManage ? handleSaveFurniture : undefined}
         onSaveDogNames={canManage ? handleSaveDogNames : undefined}
+        onSaveShowGrotto={canManage ? handleSaveShowGrotto : undefined}
         className="h-[calc(100vh-13.5rem)] min-h-[540px]"
       />
     </div>

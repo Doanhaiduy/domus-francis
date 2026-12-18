@@ -4,6 +4,8 @@ export type FurnitureKind =
   | "bed"
   | "bunk_bed"
   | "desk_pc"
+  | "standing_desk"
+  | "round_table"
   | "chair"
   | "wardrobe"
   | "fan"
@@ -11,7 +13,8 @@ export type FurnitureKind =
   | "gym_bench"
   | "prayer_table"
   | "altar_t1"
-  | "altar_t2";
+  | "altar_t2"
+  | "clothes_rack";
 
 export interface FurnitureItem {
   id: string;
@@ -36,6 +39,8 @@ export const FURNITURE_CATALOG: Record<FurnitureKind, FurnitureCatalogMeta> = {
   bed: { kind: "bed", label: "Giường đơn", halfW: 0.46, halfD: 0.96, height: 0.95, defaultColor: "#475569" },
   bunk_bed: { kind: "bunk_bed", label: "Giường tầng", halfW: 0.48, halfD: 0.98, height: 1.8, defaultColor: "#5b728c" },
   desk_pc: { kind: "desk_pc", label: "Bàn học + Máy tính", halfW: 0.54, halfD: 0.3, height: 1.1 },
+  standing_desk: { kind: "standing_desk", label: "Bàn đứng 2 màn hình", halfW: 0.66, halfD: 0.47, height: 1.15 },
+  round_table: { kind: "round_table", label: "Bàn tròn nhỏ", halfW: 0.49, halfD: 0.49, height: 0.58 },
   chair: { kind: "chair", label: "Ghế ngồi", halfW: 0.21, halfD: 0.21, height: 0.85, defaultColor: "#b94a48" },
   wardrobe: { kind: "wardrobe", label: "Tủ gỗ", halfW: 0.55, halfD: 0.22, height: 1.45 },
   fan: { kind: "fan", label: "Quạt đứng", halfW: 0.22, halfD: 0.22, height: 1.15, defaultColor: "#d97742" },
@@ -44,6 +49,7 @@ export const FURNITURE_CATALOG: Record<FurnitureKind, FurnitureCatalogMeta> = {
   prayer_table: { kind: "prayer_table", label: "Bàn phòng nguyện", halfW: 1.34, halfD: 0.36, height: 0.98 },
   altar_t1: { kind: "altar_t1", label: "Bàn thờ Tầng 1", halfW: 0.94, halfD: 0.28, height: 1.25 },
   altar_t2: { kind: "altar_t2", label: "Bục bàn thờ T2", halfW: 0.22, halfD: 0.3, height: 1.7 },
+  clothes_rack: { kind: "clothes_rack", label: "Giá treo đồ", halfW: 0.24, halfD: 0.74, height: 1.58 },
 };
 
 export const FURNITURE_KIND_LIST: FurnitureCatalogMeta[] = Object.values(FURNITURE_CATALOG);

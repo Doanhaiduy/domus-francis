@@ -15,7 +15,24 @@ function loadCachedModel(modelName: string): Promise<THREE.Group | null> {
       return new Promise<THREE.Group | null>((resolve) => {
         loader.load(
           url,
-          (gltf) => resolve(gltf.scene),
+          (gltf) => {
+            // Chỉnh nhẹ độ nhám cho vật liệu quá bóng (chạy 1 lần cho mỗi model cache)
+            gltf.scene.traverse((obj) => {
+              if (!(obj instanceof THREE.Mesh)) return;
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const mat of mats) {
+                if (
+                  mat instanceof THREE.MeshStandardMaterial &&
+                  !mat.roughnessMap &&
+                  mat.roughness < 0.35 &&
+                  mat.metalness < 0.2
+                ) {
+                  mat.roughness = 0.55;
+                }
+              }
+            });
+            resolve(gltf.scene);
+          },
           undefined,
           () => resolve(null)
         );
@@ -36,32 +53,69 @@ export function tryAttachGltfReplacement(
   targetGroup: THREE.Group,
   modelName: string,
   targetHeight: number,
-  rotYOffset = 0
-) {
+  rotYOffset = 0,
+  exactSize?: [number, number, number],
+  materialColorOverrides?: Record<string, string>
+): void {
   void loadCachedModel(modelName).then((template) => {
     if (!template || !targetGroup.parent) return;
     const instance = template.clone(true);
+    const wrapper = new THREE.Group();
+    if (rotYOffset !== 0) instance.rotation.y = rotYOffset;
+    wrapper.add(instance);
+    wrapper.updateMatrixWorld(true);
 
-    // Tính kích thước thật của model để chuẩn hóa chiều cao
-    const box = new THREE.Box3().setFromObject(instance);
+    // Tính kích thước thật sau khi xoay để căn tỉ lệ chuẩn xác và không bị lệch tâm
+    const box = new THREE.Box3().setFromObject(wrapper);
     const size = new THREE.Vector3();
     box.getSize(size);
-    if (size.y <= 0.001) return;
+    if (size.y <= 0.0001) return;
 
-    const scale = targetHeight / size.y;
-    instance.scale.setScalar(scale);
+    if (exactSize) {
+      const [w, h, d] = exactSize;
+      wrapper.scale.set(
+        w / Math.max(size.x, 0.0001),
+        h / size.y,
+        d / Math.max(size.z, 0.0001)
+      );
+    } else {
+      const scale = targetHeight / size.y;
+      wrapper.scale.setScalar(scale);
+    }
 
     // Đặt đáy chạm y = 0 và căn tâm XZ
-    const scaledBox = new THREE.Box3().setFromObject(instance);
+    wrapper.updateMatrixWorld(true);
+    const scaledBox = new THREE.Box3().setFromObject(wrapper);
     const center = new THREE.Vector3();
     scaledBox.getCenter(center);
-    instance.position.set(-center.x, -scaledBox.min.y, -center.z);
-    if (rotYOffset !== 0) instance.rotation.y = rotYOffset;
+    wrapper.position.set(-center.x, -scaledBox.min.y, -center.z);
 
-    instance.traverse((obj) => {
+    const furnitureId =
+      targetGroup.userData.furnitureId ?? targetGroup.parent?.userData.furnitureId;
+
+    const overrideMaterial = (mat: THREE.Material): THREE.Material => {
+      if (!materialColorOverrides) return mat;
+      const hex = materialColorOverrides[mat.name] ?? materialColorOverrides["*"];
+      if (!hex) return mat;
+      const cloned = mat.clone();
+      if ("color" in cloned && cloned.color instanceof THREE.Color) {
+        cloned.color.set(hex);
+      }
+      return cloned;
+    };
+
+    wrapper.traverse((obj) => {
+      if (furnitureId !== undefined) {
+        obj.userData.furnitureId = furnitureId;
+      }
       if (obj instanceof THREE.Mesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
+        if (materialColorOverrides) {
+          obj.material = Array.isArray(obj.material)
+            ? obj.material.map(overrideMaterial)
+            : overrideMaterial(obj.material);
+        }
       }
     });
 
@@ -70,6 +124,6 @@ export function tryAttachGltfReplacement(
       if (child instanceof THREE.Mesh && child.geometry instanceof THREE.PlaneGeometry) continue;
       child.visible = false;
     }
-    targetGroup.add(instance);
+    targetGroup.add(wrapper);
   });
 }

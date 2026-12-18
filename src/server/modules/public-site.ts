@@ -234,6 +234,11 @@ export async function getTour3dDogs(tx: Tx): Promise<unknown> {
   return row?.v ?? null;
 }
 
+export async function getTour3dShowGrotto(tx: Tx): Promise<boolean> {
+  const row = (await tx.query<{ show: boolean }>("SELECT app.fn_public_tour_3d_show_grotto() AS show")).rows[0];
+  return row ? row.show !== false : true;
+}
+
 export interface PublicDonationInput {
   /** Họ tên / danh xưng; trống ⇒ "Ẩn danh" */
   donorName?: string | null;

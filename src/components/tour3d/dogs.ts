@@ -430,19 +430,19 @@ export function updateYardDogNames(dogs: DogAgent[], names: DogNames): void {
 
 export function createYardDogs(scene: THREE.Scene, shadowTex?: THREE.Texture, names?: DogNames): DogAgent[] {
   const resolved = normalizeDogNames(names);
-  // Lộ trình đi tuần tra qua lại trên sân trước (tránh dốc cổng mới sx(167)..sx(247), cây xoài, đôn xi măng, thùng rác)
+  // Lộ trình đi tuần tra qua lại trên sân trước (tránh giếng sx(138),sz(296), cây xoài, 3 thùng xốp & tường mép phải)
   const aBinh = buildDogModel({
     id: "binh",
     name: resolved.binh,
     isMale: true,
     shadowTex,
     waypoints: [
-      [sx(230), sz(312)],
-      [sx(292), sz(306)],
-      [sx(298), sz(326)],
+      [sx(195), sz(312)],
+      [sx(255), sz(308)],
+      [sx(242), sz(338)],
       [sx(207), sz(410)],
-      [sx(207), sz(342)],
-      [sx(192), sz(316)],
+      [sx(207), sz(348)],
+      [sx(176), sz(318)],
     ],
   });
 
@@ -452,12 +452,12 @@ export function createYardDogs(scene: THREE.Scene, shadowTex?: THREE.Texture, na
     isMale: false,
     shadowTex,
     waypoints: [
-      [sx(318), sz(300)],
-      [sx(404), sz(298)],
-      [sx(424), sz(322)],
-      [sx(388), sz(314)],
-      [sx(318), sz(324)],
-      [sx(265), sz(318)],
+      [sx(285), sz(298)],
+      [sx(334), sz(300)],
+      [sx(336), sz(322)],
+      [sx(305), sz(316)],
+      [sx(270), sz(322)],
+      [sx(250), sz(305)],
     ],
   });
 

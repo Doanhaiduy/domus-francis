@@ -19,6 +19,20 @@ export interface TourMemberQrItem {
   note: string | null;
 }
 
+export interface TourRoomMember {
+  memberId: string;
+  displayName: string;
+  fullName: string;
+  status: string;
+}
+
+export interface TourRoomInfo {
+  roomCode: string;
+  roomName: string;
+  capacity: number;
+  members: TourRoomMember[];
+}
+
 export interface TourBoardData {
   isAuthenticatedData: boolean;
   houseHead: string;
@@ -27,6 +41,7 @@ export interface TourBoardData {
   dutyMembers: string[];
   absences: TourBoardAbsence[];
   memberQrs: TourMemberQrItem[];
+  rooms?: TourRoomInfo[];
 }
 
 export const DEFAULT_PUBLIC_BOARD_DATA: TourBoardData = {
@@ -37,4 +52,5 @@ export const DEFAULT_PUBLIC_BOARD_DATA: TourBoardData = {
   dutyMembers: ["Cập nhật theo tuần trực"],
   absences: [],
   memberQrs: [],
+  rooms: [],
 };
