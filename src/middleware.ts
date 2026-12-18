@@ -48,6 +48,8 @@ function ensureCsrfCookie(req: NextRequest, res: NextResponse) {
 // Tiêu đề bảo mật
 // ---------------------------------------------------------------------
 const DEV = process.env.NODE_ENV !== "production";
+// Bật chặn thật khi CSP_ENFORCE=1 trên Vercel (sau khi đã rà sạch báo cáo CSP ở Quản trị → Hệ thống)
+const CSP_ENFORCE = process.env.CSP_ENFORCE === "1";
 // Trang Preview của Vercel (nhánh staging) chèn thanh công cụ vercel.live — cho phép ở chính sách để báo cáo không bị nhiễu
 const VERCEL_LIVE = process.env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
 const SUPABASE = "https://*.supabase.co";
@@ -89,7 +91,7 @@ function pageHeaders(req: NextRequest, res: NextResponse) {
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("Referrer-Policy", "same-origin");
   res.headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
-  res.headers.set("Content-Security-Policy-Report-Only", CSP_REPORT_ONLY);
+  res.headers.set(CSP_ENFORCE ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", CSP_REPORT_ONLY);
   // Reporting API (Chrome/Edge gửi application/reports+json tới endpoint có tên trong chỉ thị report-to)
   res.headers.set("Reporting-Endpoints", `csp-endpoint="${req.nextUrl.origin}${CSP_REPORT_PATH}"`);
   return res;

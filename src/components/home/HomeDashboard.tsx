@@ -20,7 +20,10 @@ import SetupCard from "@/components/SetupCard";
 import OnboardingChecklist from "@/components/OnboardingChecklist";
 import { MyTodayCard } from "./MyTodayCard";
 import { InboxCard } from "./InboxCard";
+import { DailyStatusBar } from "./DailyStatusBar";
+import { CelebrationBanner } from "./CelebrationBanner";
 import { SeasonBanner, useSeasonGreeting } from "@/components/season/SeasonDecor";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import type { FinanceSummaryDto, PlanSummaryDto } from "@/lib/types/finance";
 
 const GREETING: Record<string, string> = {
@@ -203,6 +206,12 @@ export default function HomeDashboard() {
       {/* Lời chúc theo mùa (Mùa Vọng, Giáng Sinh, Tết…) — tự ẩn ở Thường Niên / khi người dùng tắt trang trí */}
       <SeasonBanner />
 
+      {/* Trạng thái nhanh trong ngày của bản thân & anh em */}
+      <DailyStatusBar />
+
+      {/* Chúc mừng Sinh nhật & Lễ Bổn mạng sắp tới */}
+      <CelebrationBanner />
+
       {/* VIỆC CỦA TÔI HÔM NAY (mọi thành viên) + VIỆC CẦN XỬ LÝ (người quản lý — tự ẩn với thành viên thường) */}
       <MyTodayCard />
       <InboxCard />
@@ -282,7 +291,9 @@ export default function HomeDashboard() {
               {finLoading ? (
                 <Skeleton className="w-40 h-8 mt-1" />
               ) : (
-                <div className="text-2xl font-extrabold text-gray-900 tracking-tight mt-0.5">{finance?.fundBalanceVnd != null ? formatVND(finance.fundBalanceVnd) : "—"}</div>
+                <div className="text-2xl font-extrabold text-gray-900 tracking-tight mt-0.5">
+                  {finance?.fundBalanceVnd != null ? <AnimatedNumber value={finance.fundBalanceVnd} suffix=" ₫" /> : "—"}
+                </div>
               )}
             </div>
           </div>

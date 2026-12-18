@@ -97,8 +97,7 @@ tên miền riêng đã xác minh). Thiếu email thì: "Quên mật khẩu" ẩ
 ## 7. Để sau (cần quyết định / công sức lớn)
 
 - [ ] **Nâng Next.js 14 → 15** (kế hoạch ở mục cuối file này). Khi lên 15, hook `onRequestError` (đã viết sẵn) tự có tác dụng.
-- [ ] **Bật chặn thật Content-Security-Policy**: hiện chỉ *Report-Only* (ghi vi phạm vào nhật ký lỗi, nguồn `csp`). Theo dõi 1–2 tuần ở Cài đặt → Hệ thống;
-      không còn vi phạm hợp lệ ⇒ đổi header sang `Content-Security-Policy`.
+- [ ] **Bật chặn thật Content-Security-Policy**: mã đã hỗ trợ biến môi trường `CSP_ENFORCE=1` và đếm vi phạm CSP 7 ngày trong Quản trị → Hệ thống (Checklist vận hành & bảo mật). Theo dõi 1–2 tuần ở đó; không còn vi phạm hợp lệ ⇒ đặt `CSP_ENFORCE=1` trên Vercel.
 - [ ] **Cloudinary**: video tải lên kiểu công khai theo URL. Bật *Strict transformations* (Cloudinary Console → Settings → Security) để người có URL
       không tự tạo biến thể tốn credit; muốn kín hẳn cần URL ký (gói trả phí cho HLS có token).
 

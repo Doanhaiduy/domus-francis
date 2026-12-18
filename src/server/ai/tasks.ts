@@ -1240,6 +1240,67 @@ const articleTask: TaskDef<"content.article_assist"> = {
   },
 };
 
+// ======================= 9) Gợi ý bộ câu hỏi Đố vui cuối tuần =======================
+const quizGenIn = z.object({
+  topic: z.string().trim().min(3).max(200),
+  category: z.enum(["bible", "catechism", "dorm", "saint", "mixed"]).default("mixed"),
+  count: z.number().int().min(3).max(8).default(5),
+});
+const quizGenOut = z.object({
+  title: str(140, 3),
+  questions: z
+    .array(
+      z.object({
+        question: str(400, 5),
+        options: z.array(str(160, 1)).min(2).max(4),
+        correctIndex: z.number().int().min(0).max(3),
+        explanation: str(400, 3).optional().default(""),
+      })
+    )
+    .min(1)
+    .max(8),
+});
+
+const quizGenerateTask: TaskDef<"community.quiz_generate"> = {
+  code: "community.quiz_generate",
+  suggestionType: "quiz_draft",
+  input: quizGenIn,
+  async prepare(tx, input: z.infer<typeof quizGenIn>) {
+    const ok = (await tx.query<{ ok: boolean }>("SELECT app.has_permission('community.activity.manage') AS ok")).rows[0]?.ok;
+    if (!ok) throw forbidden("Chỉ người quản lý sinh hoạt mới dùng được tính năng gợi ý câu hỏi.");
+    const user = [
+      `Hãy soạn ${input.count} câu hỏi trắc nghiệm tiếng Việt thú vị, chính xác cho sinh viên Công giáo Lưu Xá Phanxicô.`,
+      `Nhóm chủ đề: ${input.category}.`,
+      "Mỗi câu có 4 lựa chọn ngắn gọn, 1 đáp án đúng (`correctIndex` từ 0 đến 3) và 1 câu giải thích ngắn.",
+      'Lược đồ JSON: {"title":"…","questions":[{"question":"…","options":["A","B","C","D"],"correctIndex":0,"explanation":"…"}]}',
+      block(`Chủ đề cụ thể:\n${maskPatterns(input.topic)}`),
+    ].join("\n");
+    return {
+      system: BASE_SYSTEM,
+      user,
+      hashInput: `quiz|${input.category}|${input.count}|${input.topic}`,
+      inputRef: { kind: "quiz_generate" },
+      maxOutputTokens: 2200,
+      parse(raw) {
+        const o = quizGenOut.parse(raw);
+        return {
+          title: sanitizeOutput(o.title, 140),
+          questions: o.questions.map((q) => {
+            const opts = q.options.map((x) => sanitizeOutput(x, 160));
+            const idx = Math.min(Math.max(0, q.correctIndex), opts.length - 1);
+            return {
+              question: sanitizeOutput(q.question, 400),
+              options: opts,
+              correctIndex: idx,
+              explanation: sanitizeOutput(q.explanation || "", 400),
+            };
+          }),
+        };
+      },
+    };
+  },
+};
+
 export const TASKS: { [C in AiTaskCode]: TaskDef<C> } = {
   "finance.dues_message": duesTask,
   "community.policy_rag": ragTask,
@@ -1253,6 +1314,7 @@ export const TASKS: { [C in AiTaskCode]: TaskDef<C> } = {
   "content.article_research": articleResearchTask,
   "content.article_image": articleImageTask,
   "content.image_caption": imageCaptionTask,
+  "community.quiz_generate": quizGenerateTask,
 };
 
 export function parseInput(code: AiTaskCode, raw: unknown) {

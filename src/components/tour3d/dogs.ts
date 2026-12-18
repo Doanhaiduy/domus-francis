@@ -32,7 +32,9 @@ export interface DogAgent {
   legs: THREE.Group[]; // [FL, FR, BL, BR]
   nameSprite: THREE.Sprite;
   barkSprite: THREE.Sprite;
+  happySprite: THREE.Sprite;
   barkTex: THREE.CanvasTexture;
+  happyTex: THREE.CanvasTexture;
   nameTex: THREE.CanvasTexture;
   x: number;
   z: number;
@@ -43,6 +45,7 @@ export interface DogAgent {
   walkPhase: number;
   pauseTimer: number;
   barkTimer: number;
+  happyTimer: number;
   barkCooldown: number;
 }
 
@@ -354,6 +357,12 @@ function buildDogModel(opts: {
   barkSprite.visible = false;
   root.add(barkSprite);
 
+  const { sprite: happySprite, tex: happyTex } = makeLabelSprite("❤️ Cảm ơn!", "#fce7f3", "#9d174d", "#ec4899");
+  happySprite.scale.set(0.84, 0.26, 1);
+  happySprite.position.set(0, 1.14, -0.12);
+  happySprite.visible = false;
+  root.add(happySprite);
+
   // Gắn userData.dogId lên toàn bộ mesh để click trực tiếp vào chó là sủa!
   root.traverse((obj) => {
     obj.userData.dogId = id;
@@ -374,7 +383,9 @@ function buildDogModel(opts: {
     legs,
     nameSprite,
     barkSprite,
+    happySprite,
     barkTex,
+    happyTex,
     nameTex,
     x: start[0],
     z: start[1],
@@ -385,6 +396,7 @@ function buildDogModel(opts: {
     walkPhase: isMale ? 0 : 1.7,
     pauseTimer: 0,
     barkTimer: 0,
+    happyTimer: 0,
     barkCooldown: 1.5,
   };
 }
@@ -478,6 +490,50 @@ export function triggerDogBark(dog: DogAgent, soundEnabled: boolean, faceTarget?
   if (soundEnabled) playDogBark(dog.isMale);
 }
 
+export function interactWithDog(dog: DogAgent, kind: "pet" | "treat", soundEnabled: boolean, faceTarget?: [number, number]): void {
+  dog.happyTimer = 2.6;
+  dog.pauseTimer = Math.max(dog.pauseTimer, 2.2);
+  dog.barkTimer = 0;
+  if (faceTarget) {
+    const dx = faceTarget[0] - dog.x;
+    const dz = faceTarget[1] - dog.z;
+    if (Math.hypot(dx, dz) > 0.15) {
+      dog.yaw = Math.atan2(-dx, -dz);
+    }
+  }
+  const text = kind === "treat" ? "🦴 Ngon quá!" : "❤️ Thích quá!";
+  const bg = kind === "treat" ? "#fef3c7" : "#fce7f3";
+  const fg = kind === "treat" ? "#92400e" : "#9d174d";
+  const border = kind === "treat" ? "#f59e0b" : "#ec4899";
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 84;
+  const g = c.getContext("2d")!;
+  g.clearRect(0, 0, 256, 84);
+  g.fillStyle = bg;
+  g.beginPath();
+  g.roundRect(14, 10, 228, 60, 28);
+  g.fill();
+  g.strokeStyle = border;
+  g.lineWidth = 4;
+  g.stroke();
+  g.fillStyle = fg;
+  g.font = "bold 30px sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, 128, 41);
+  const oldTex = dog.happyTex;
+  const nextTex = new THREE.CanvasTexture(c);
+  nextTex.colorSpace = THREE.SRGBColorSpace;
+  dog.happyTex = nextTex;
+  const mat = dog.happySprite.material as THREE.SpriteMaterial;
+  mat.map = nextTex;
+  mat.needsUpdate = true;
+  oldTex.dispose();
+
+  if (soundEnabled) playDogBark(dog.isMale);
+}
+
 export function updateYardDogs(
   dogs: DogAgent[],
   dt: number,
@@ -498,6 +554,9 @@ export function updateYardDogs(
 
     if (dog.barkTimer > 0) {
       dog.barkTimer = Math.max(0, dog.barkTimer - dt);
+    }
+    if (dog.happyTimer > 0) {
+      dog.happyTimer = Math.max(0, dog.happyTimer - dt);
     }
 
     let moving = false;
@@ -542,22 +601,23 @@ export function updateYardDogs(
     } else {
       dog.walkPhase += dt * 2.2;
       for (const leg of dog.legs) leg.rotation.x *= Math.max(0, 1 - dt * 10);
-      dog.bodyGroup.position.y = Math.sin(dog.walkPhase) * 0.008;
+      dog.bodyGroup.position.y = dog.happyTimer > 0 ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.11 : Math.sin(dog.walkPhase) * 0.008;
     }
 
-    // Vẫy đuôi 3 đốt mượt mà (nhanh hơn khi sủa!)
-    const tailFreq = dog.barkTimer > 0 ? 16 : 6.5;
+    // Vẫy đuôi 3 đốt mượt mà (nhanh hơn khi sủa hoặc được vuốt ve!)
+    const tailFreq = dog.happyTimer > 0 ? 22 : dog.barkTimer > 0 ? 16 : 6.5;
     const wagTime = performance.now() * 0.001 * tailFreq + (dog.isMale ? 0 : 1.3);
     dog.tailSegs.forEach((seg, idx) => {
       seg.rotation.z = Math.sin(wagTime - idx * 0.5) * (0.22 + idx * 0.1);
     });
 
-    // Hoạt ảnh há miệng & ngẩng đầu sủa + bong bóng "Gâu! Gâu!"
+    // Hoạt ảnh há miệng & ngẩng đầu sủa + bong bóng "Gâu! Gâu!" / "Cảm ơn!"
+    dog.happySprite.visible = dog.happyTimer > 0;
     if (dog.barkTimer > 0) {
       const pulse = Math.max(0, Math.sin((1.35 - dog.barkTimer) * 14));
       dog.jawPivot.rotation.x = -0.14 - pulse * 0.36;
       dog.headPivot.rotation.x = 0.16 * pulse;
-      dog.barkSprite.visible = true;
+      dog.barkSprite.visible = dog.happyTimer <= 0;
     } else {
       dog.jawPivot.rotation.x = -0.05; // hơi hé miệng thở nhẹ giống ảnh a Bính
       dog.headPivot.rotation.x = moving ? -0.06 : -0.1 + Math.sin(dog.walkPhase * 0.9) * 0.1;
@@ -569,6 +629,7 @@ export function updateYardDogs(
 export function disposeYardDogs(dogs: DogAgent[]): void {
   for (const d of dogs) {
     d.barkTex.dispose();
+    d.happyTex.dispose();
     d.nameTex.dispose();
   }
 }

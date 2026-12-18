@@ -30,6 +30,7 @@ import {
   type OpsLevel,
   type OpsSummaryDto,
   type OutboxStatDto,
+  type SecurityChecklistDto,
   type SystemStatusDto,
   type WatchedJobKind,
 } from "@/lib/types/system";
@@ -367,6 +368,8 @@ const STATUS_SQL: [string, unknown[]?][] = [
             to_char(app.local_today(), 'YYYY_MM') AS cur,
             current_setting('server_version') AS pg`,
   ],
+  // 14. vi phạm CSP 7 ngày qua
+  ["SELECT COALESCE(sum(count), 0)::int AS n FROM error_events WHERE source = 'csp' AND last_seen > now() - interval '7 days'"],
 ];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -470,7 +473,17 @@ export async function getSystemStatus(ctx: Pick<Ctx, "db" | "dbAs">): Promise<Sy
     envFlags: envFlags(),
   };
 
-  return { summary, notices: buildNotices(channels, infra), jobs: checks, errors: errs, channels, infra, generatedAt: new Date().toISOString() };
+  const cspViolations7d = Number((r[14].rows[0] as { n: number } | undefined)?.n ?? 0);
+  const backupCheck = checks.find((c) => c.kind === "backup");
+  const securityChecklist: SecurityChecklistDto = {
+    cspMode: process.env.CSP_ENFORCE === "1" ? "enforced" : "report-only",
+    cspViolations7d,
+    emailConfigured: has("RESEND_API_KEY", "EMAIL_FROM"),
+    backupHeartbeatOk: !!backupCheck?.everSeen && backupCheck.level === "ok",
+    turnstileConfigured: has("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"),
+  };
+
+  return { summary, notices: buildNotices(channels, infra), jobs: checks, errors: errs, channels, infra, securityChecklist, generatedAt: new Date().toISOString() };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "../db";
 import { forbidden } from "../errors";
-import type { TourBoardAbsence, TourBoardData, TourMemberQrItem, TourRoomInfo } from "@/components/tour3d/boardData";
+import type { TourBoardAbsence, TourBoardData, TourGalleryPhoto, TourMemberQrItem, TourRoomInfo } from "@/components/tour3d/boardData";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -49,8 +49,27 @@ export async function getTour3dBoard(tx: Tx): Promise<TourBoardData> {
       displayName: String(m.displayName ?? m.fullName ?? "").trim(),
       fullName: String(m.fullName ?? m.displayName ?? "").trim(),
       status: String(m.status ?? "active"),
+      dailyStatus:
+        m.dailyStatus && typeof m.dailyStatus === "object"
+          ? {
+              preset: String(m.dailyStatus.preset ?? "custom"),
+              emoji: String(m.dailyStatus.emoji ?? "✨"),
+              message: String(m.dailyStatus.message ?? ""),
+            }
+          : null,
     })),
   }));
+
+  const rawPhotos = Array.isArray(j.galleryPhotos) ? (j.galleryPhotos as Row[]) : [];
+  const galleryPhotos: TourGalleryPhoto[] = rawPhotos
+    .filter((p) => p.fileId)
+    .map((p) => ({
+      photoId: String(p.photoId ?? ""),
+      fileId: String(p.fileId ?? ""),
+      caption: p.caption ? String(p.caption) : null,
+      albumId: String(p.albumId ?? ""),
+      albumTitle: String(p.albumTitle ?? "Khoảnh khắc"),
+    }));
 
   return {
     isAuthenticatedData: true,
@@ -61,5 +80,6 @@ export async function getTour3dBoard(tx: Tx): Promise<TourBoardData> {
     absences,
     memberQrs,
     rooms,
+    galleryPhotos,
   };
 }

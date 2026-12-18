@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { toast } from "sonner";
 import { useSession } from "./session";
 import type { Member, Room, Floor } from "./types/members";
 import { useMembers, useHouse, houseApi, refreshPeople } from "./data/members";
@@ -82,11 +83,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const removeToast = (id: string) => setToasts((prev) => prev.filter((t) => t.id !== id));
-  // Tự tắt do ToastContainer đếm giờ (tạm dừng khi rê chuột); ở đây chỉ chống trùng tin đang hiện và giữ tối đa 4 tin cùng lúc
+  const removeToast = (id: string) => {
+    toast.dismiss(id);
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+  // Đẩy thông báo qua Sonner (xếp chồng mượt, vuốt đóng, tránh trùng tin theo id)
   const showToast = (type: ToastMessage["type"], message: string, duration?: number) => {
-    const id = Math.random().toString(36).substring(2, 9);
-    setToasts((prev) => [...prev.filter((t) => !(t.type === type && t.message === message)), { id, type, message, duration }].slice(-4));
+    const base = type === "error" ? 8000 : type === "warning" ? 6500 : type === "info" ? 5000 : 4200;
+    const ms = duration ?? Math.min(14000, base + Math.max(0, message.length - 40) * 45);
+    const id = `${type}:${message}`;
+    const opts = { id, duration: ms };
+    if (type === "success") toast.success(message, opts);
+    else if (type === "error") toast.error(message, opts);
+    else if (type === "warning") toast.warning(message, opts);
+    else toast.info(message, opts);
   };
 
   const { members, isLoading: membersLoading } = useMembers({ enabled: dataReady });

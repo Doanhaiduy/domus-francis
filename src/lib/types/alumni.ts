@@ -1,4 +1,4 @@
-// Mạng lưới cựu thành viên — DTO dùng chung client/server.
+// Mạng lưới cựu thành viên & Cố vấn nghề nghiệp — DTO dùng chung client/server.
 
 export interface AlumniDto {
   id: string;
@@ -21,6 +21,11 @@ export interface AlumniDto {
   /** Đã đồng ý chia sẻ thông tin trong cộng đoàn / còn giữ liên lạc */
   keepsContact: boolean;
   note: string | null;
+  /** Mạng lưới cố vấn */
+  willingToMentor: boolean;
+  mentorTopics: string | null;
+  cvReviewAvailable: boolean;
+  contactLink: string | null;
   /** Người xem sửa được hồ sơ cựu này (người quản lý hoặc chính chủ) */
   canEdit: boolean;
 }
@@ -37,4 +42,47 @@ export interface AlumniInput {
   city: string | null;
   keepsContact: boolean;
   note: string | null;
+  willingToMentor?: boolean;
+  mentorTopics?: string | null;
+  cvReviewAvailable?: boolean;
+  contactLink?: string | null;
+}
+
+export const OPPORTUNITY_KINDS = ["internship", "job", "scholarship", "mentorship"] as const;
+export type AlumniOpportunityKind = (typeof OPPORTUNITY_KINDS)[number];
+
+export const OPPORTUNITY_KIND_LABEL: Record<AlumniOpportunityKind, string> = {
+  internship: "Thực tập",
+  job: "Việc làm",
+  scholarship: "Học bổng",
+  mentorship: "Cố vấn / Chia sẻ",
+};
+
+export interface AlumniOpportunityDto {
+  id: string;
+  postedByMemberId: string;
+  postedByName: string;
+  kind: AlumniOpportunityKind;
+  title: string;
+  company: string | null;
+  location: string | null;
+  majorTags: string | null;
+  description: string;
+  applyUrl: string | null;
+  expiresOn: string | null;
+  isClosed: boolean;
+  canEdit: boolean;
+  createdAt: string;
+}
+
+export interface AlumniOpportunityInput {
+  kind: AlumniOpportunityKind;
+  title: string;
+  company?: string | null;
+  location?: string | null;
+  majorTags?: string | null;
+  description: string;
+  applyUrl?: string | null;
+  expiresOn?: string | null;
+  isClosed?: boolean;
 }

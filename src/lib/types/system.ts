@@ -229,6 +229,14 @@ export interface InfraDto {
   envFlags: EnvFlagDto[];
 }
 
+export interface SecurityChecklistDto {
+  cspMode: "enforced" | "report-only";
+  cspViolations7d: number;
+  emailConfigured: boolean;
+  backupHeartbeatOk: boolean;
+  turnstileConfigured: boolean;
+}
+
 export interface SystemStatusDto {
   /** Giống dải cảnh báo (đỏ: tác vụ nền / sao lưu; vàng: lỗi mới 24 giờ) */
   summary: OpsSummaryDto;
@@ -238,5 +246,6 @@ export interface SystemStatusDto {
   errors: ErrorCountsDto & { new24h: number };
   channels: ChannelsDto;
   infra: InfraDto;
+  securityChecklist: SecurityChecklistDto;
   generatedAt: string;
 }

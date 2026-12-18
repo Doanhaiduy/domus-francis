@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BookOpen, Church, ListChecks } from "lucide-react";
+import { BookOpen, Church, ListChecks, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
@@ -14,16 +14,18 @@ import ReflectionCard from "./_parts/ReflectionCard";
 import LiturgyDocuments from "./_parts/LiturgyDocuments";
 import MassCheckinToday from "./_parts/MassCheckinToday";
 import MassCheckinTab from "./_parts/MassCheckinTab";
+import SpiritualToolsTab from "./_parts/SpiritualToolsTab";
 import { usePendingCheckins } from "@/lib/data/liturgy-calendar";
 
-type Tab = "main" | "checkin" | "docs";
+type Tab = "main" | "hai-loc" | "checkin" | "docs";
 const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "main", label: "Phụng Vụ & Đời Sống Thiêng Liêng", icon: <Church className="w-3.5 h-3.5" /> },
+  { key: "hai-loc", label: "Hái Lộc & Cầu nguyện", icon: <Sparkles className="w-3.5 h-3.5" /> },
   { key: "checkin", label: "Check-in đi lễ", icon: <ListChecks className="w-3.5 h-3.5" /> },
   { key: "docs", label: "Tài liệu phụng vụ", icon: <BookOpen className="w-3.5 h-3.5" /> },
 ];
 /** ?tab= trên đường dẫn (thông báo, hộp việc, liên kết từ Lịch) */
-const TAB_PARAM: Record<string, Tab> = { checkin: "checkin", "check-in": "checkin", docs: "docs", "tai-lieu": "docs" };
+const TAB_PARAM: Record<string, Tab> = { "hai-loc": "hai-loc", checkin: "checkin", "check-in": "checkin", docs: "docs", "tai-lieu": "docs" };
 
 export default function PhungVuPage() {
   const { members, showToast, isLoadingSkeleton } = useApp();
@@ -176,6 +178,8 @@ export default function PhungVuPage() {
 
       </>
       )}
+
+      {tab === "hai-loc" && <SpiritualToolsTab />}
 
       {/* TAB CHECK-IN ĐI LỄ: hôm nay, các ngày trong tháng, hàng đợi chờ duyệt + xuất Excel (người duyệt) */}
       {tab === "checkin" && <MassCheckinTab canManage={canReviewMass} />}

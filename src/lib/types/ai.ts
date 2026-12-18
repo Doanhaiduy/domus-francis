@@ -15,6 +15,7 @@ export const AI_TASK_CODES = [
   "content.article_research",
   "content.article_image",
   "content.image_caption",
+  "community.quiz_generate",
 ] as const;
 export type AiTaskCode = (typeof AI_TASK_CODES)[number];
 
@@ -301,6 +302,21 @@ export interface ImageCaptionOutput {
   caption: string;
 }
 
+export interface QuizGenerateInput {
+  topic: string;
+  category?: "bible" | "catechism" | "dorm" | "saint" | "mixed";
+  count?: number;
+}
+export interface QuizGenerateOutput {
+  title: string;
+  questions: {
+    question: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  }[];
+}
+
 export interface AiInputMap {
   "finance.dues_message": DuesMessageInput;
   "community.policy_rag": PolicyRagInput;
@@ -314,6 +330,7 @@ export interface AiInputMap {
   "content.article_research": ArticleResearchInput;
   "content.article_image": ArticleImageInput;
   "content.image_caption": ImageCaptionInput;
+  "community.quiz_generate": QuizGenerateInput;
 }
 export interface AiOutputMap {
   "finance.dues_message": DuesMessageOutput;
@@ -328,6 +345,7 @@ export interface AiOutputMap {
   "content.article_research": ArticleResearchOutput;
   "content.article_image": ArticleImageOutput;
   "content.image_caption": ImageCaptionOutput;
+  "community.quiz_generate": QuizGenerateOutput;
 }
 
 export interface AiResultDto<C extends AiTaskCode = AiTaskCode> {

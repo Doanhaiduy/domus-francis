@@ -1,7 +1,9 @@
-/* Service worker của Lưu Xá Phanxicô: nhận thông báo đẩy + trang "mất kết nối". KHÔNG đệm dữ liệu API/trang đăng nhập
-   (tránh lộ dữ liệu người trước trên máy dùng chung) — chỉ đệm duy nhất /offline.html để hiện khi mất mạng. */
-const OFFLINE_CACHE = "luuxa-offline-v1";
+/* Service worker của Lưu Xá Phanxicô: nhận thông báo đẩy + trang "mất kết nối" + cache tài sản tĩnh công khai.
+   KHÔNG BAO GIỜ đệm dữ liệu API hoặc trang HTML riêng tư (tránh lộ dữ liệu người trước trên máy dùng chung). */
+const OFFLINE_CACHE = "luuxa-offline-v2";
+const STATIC_CACHE = "luuxa-static-v2";
 const OFFLINE_URL = "/offline.html";
+const STATIC_PREFIXES = ["/icons/", "/fonts/", "/tour3d/models/", "/tour3d/textures/"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(OFFLINE_CACHE).then((c) => c.add(new Request(OFFLINE_URL, { cache: "reload" }))).then(() => self.skipWaiting()));
@@ -11,15 +13,36 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== OFFLINE_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== OFFLINE_CACHE && k !== STATIC_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Chỉ can thiệp khi ĐIỀU HƯỚNG trang thất bại do mất mạng
+// Điều hướng trang: luôn lấy mạng, mất mạng thì trả /offline.html.
+// Tài sản tĩnh công khai (icon, font, mô hình 3D): Cache-First để mở app trên 4G nhanh hơn.
 self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE_URL)));
+  const req = event.request;
+  if (req.method !== "GET") return;
+  if (req.mode === "navigate") {
+    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
+    return;
+  }
+  try {
+    const url = new URL(req.url);
+    if (url.origin === self.location.origin && STATIC_PREFIXES.some((p) => url.pathname.startsWith(p))) {
+      event.respondWith(
+        caches.open(STATIC_CACHE).then(async (cache) => {
+          const hit = await cache.match(req);
+          if (hit) return hit;
+          const res = await fetch(req);
+          if (res.ok) cache.put(req, res.clone()).catch(() => {});
+          return res;
+        })
+      );
+    }
+  } catch {
+    /* bỏ qua URL không hợp lệ */
+  }
 });
 
 self.addEventListener("push", (event) => {

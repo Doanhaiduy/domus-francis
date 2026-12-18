@@ -35,6 +35,7 @@ import {
 import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
+import { useMemberDailyStatuses } from "@/lib/data/daily-status";
 import type { Room, Floor, RoomType, Member } from "@/lib/types/members";
 import { CustomSelect, CustomInput, CustomToggle, CustomTextarea, SelectOption } from "@/components/ui/FormControls";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -82,7 +83,8 @@ export default function SoDoNhaPage() {
   } = useApp();
 
   // Quyền đọc từ DB (role_permissions): xếp/chuyển phòng vs. sửa cấu trúc nhà (phòng, tầng, tọa độ)
-  const { can } = useSession();
+  const { can, session } = useSession();
+  const { byMemberId: statusByMember } = useMemberDailyStatuses(!!session?.member);
   const canManageHouse = can("house.assign");
   const canStructure = can("house.structure.manage");
 
@@ -923,6 +925,11 @@ export default function SoDoNhaPage() {
                                           <span className="text-[10px] text-gray-400 font-medium">
                                             {occ.role} · {occ.phone}
                                           </span>
+                                          {statusByMember.get(occ.id) && (
+                                            <span className="text-[10px] text-primary font-semibold truncate max-w-[190px]">
+                                              {statusByMember.get(occ.id)!.emoji} {statusByMember.get(occ.id)!.message}
+                                            </span>
+                                          )}
                                         </div>
                                       </div>
 

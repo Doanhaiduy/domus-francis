@@ -29,6 +29,7 @@ import { useSession } from "@/lib/session";
 import PaymentAccountCard from "@/components/finance/PaymentAccountCard";
 import type { Member } from "@/lib/types/members";
 import { useMembers, useMemberDetail, useApplications } from "@/lib/data/members";
+import { useMemberDailyStatuses } from "@/lib/data/daily-status";
 import ApplicationsPanel from "@/components/members/ApplicationsPanel";
 import MemberAdminPanel from "@/components/members/MemberAdminPanel";
 import ImportMembersModal from "@/components/members/ImportMembersModal";
@@ -49,7 +50,8 @@ import { viewerImageFromSrc } from "@/lib/image-viewer";
 export default function ThanhVienPage() {
   const { members: activeMembers, rooms, floors, showToast, openModal, isLoadingSkeleton } = useApp();
   const { canSend: canZaloSend, send: zaloSend } = useZaloSend();
-  const { can } = useSession();
+  const { can, session } = useSession();
+  const { byMemberId: statusByMember } = useMemberDailyStatuses(!!session?.member);
   const [importOpen, setImportOpen] = useState(false);
   const [residenceOpen, setResidenceOpen] = useState(false);
   const [tab, setTab] = useState<"directory" | "applications" | "former" | "data-requests">("directory");
@@ -421,6 +423,12 @@ export default function ThanhVienPage() {
                           <p className="text-[11px] text-gray-400 mt-0.5 truncate">{m.phone || (m.hidePhone ? "SĐT đã ẩn" : "—")}</p>
                         </div>
                       </div>
+                      {statusByMember.get(m.id) && (
+                        <p className="mt-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-primary text-[11px] font-semibold max-w-full truncate">
+                          <span>{statusByMember.get(m.id)!.emoji}</span>
+                          <span className="truncate">{statusByMember.get(m.id)!.message}</span>
+                        </p>
+                      )}
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-purple-50/70 flex items-center justify-between text-[11px]">

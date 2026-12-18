@@ -150,6 +150,8 @@ export function SeasonProvider({ children }: { children: React.ReactNode }) {
     }
     if (motion) delete el.dataset.seasonMotion;
     else el.dataset.seasonMotion = "off";
+    if (state?.id === "holyweek" && state?.solemn) el.dataset.seasonSolemn = "1";
+    else delete el.dataset.seasonSolemn;
   }, [tokens, state, motion]);
 
   // Hiệu ứng canvas

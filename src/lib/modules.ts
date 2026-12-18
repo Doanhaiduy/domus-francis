@@ -25,6 +25,7 @@ export const TOGGLEABLE_MODULES: ModuleInfo[] = [
   { href: "/tham-quan", label: "Tham quan 3D", description: "Mô hình 3D tương tác tham quan khuôn viên & các phòng lưu xá" },
   { href: "/ky-luat", label: "Vi phạm & kỷ luật", description: "Luật phạt, ghi nhận vi phạm, hình phạt" },
   { href: "/khoanh-khac", label: "Khoảnh Khắc", description: "Album ảnh cộng đoàn" },
+  { href: "/goc-vui", label: "Góc Sinh Hoạt", description: "Sinh nhật & Bổn mạng, Vòng quay, Thiên Thần Hộ Mệnh, Đố vui cuối tuần, Lưu Xá Wrapped" },
 ];
 
 export type DisabledModules = Record<string, { message?: string; since?: string }>;

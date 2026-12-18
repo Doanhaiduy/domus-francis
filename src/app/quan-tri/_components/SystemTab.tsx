@@ -56,6 +56,7 @@ import {
   type OpsIssue,
   type OpsLevel,
   type OutboxStatDto,
+  type SecurityChecklistDto,
 } from "@/lib/types/system";
 import { cn } from "@/lib/utils";
 import { FormCardsSkeleton } from "@/components/settings/TabSkeletons";
@@ -848,6 +849,54 @@ function InfraCard({ inf }: { inf: InfraDto }) {
   );
 }
 
+function SecurityChecklistCard({ sc }: { sc: SecurityChecklistDto }) {
+  const items: { ok: boolean; title: string; detail: string }[] = [
+    {
+      ok: sc.cspMode === "enforced",
+      title: sc.cspMode === "enforced" ? "Content-Security-Policy đang bật chặn thật" : "CSP đang ở chế độ Report-Only (chỉ ghi log)",
+      detail:
+        sc.cspMode === "enforced"
+          ? `Vi phạm CSP 7 ngày qua: ${nf(sc.cspViolations7d)}.`
+          : sc.cspViolations7d === 0
+            ? "7 ngày qua ghi nhận 0 vi phạm CSP — có thể đặt CSP_ENFORCE=1 trên Vercel để bật chặn thật."
+            : `7 ngày qua có ${nf(sc.cspViolations7d)} vi phạm CSP — kiểm tra mục Nhật ký lỗi (nguồn CSP) trước khi đặt CSP_ENFORCE=1.`,
+    },
+    {
+      ok: sc.emailConfigured,
+      title: sc.emailConfigured ? "Email gửi đi (Resend) đã cấu hình" : "Chưa cấu hình Resend (RESEND_API_KEY + EMAIL_FROM)",
+      detail: sc.emailConfigured ? "Quên mật khẩu và email thông báo hoạt động bình thường." : "Cần tên miền riêng đã xác minh trên Resend để bật Quên mật khẩu và gửi email thông báo.",
+    },
+    {
+      ok: sc.backupHeartbeatOk,
+      title: sc.backupHeartbeatOk ? "Nhịp tim sao lưu CSDL đang hoạt động" : "Nhịp tim sao lưu CSDL chưa ổn hoặc chưa bật",
+      detail: sc.backupHeartbeatOk ? "Repo sao lưu gửi heartbeat đều đặn về hệ thống." : "Kiểm tra secret OPS_HEARTBEAT_SECRET và workflow sao lưu trên GitHub.",
+    },
+    {
+      ok: sc.turnstileConfigured,
+      title: sc.turnstileConfigured ? "Cloudflare Turnstile đã bật cho biểu mẫu công khai" : "Turnstile chưa cấu hình trên môi trường này",
+      detail: sc.turnstileConfigured ? "Đang chống spam tự động ở /lien-he và /ung-ho." : "Trên Vercel cần đặt NEXT_PUBLIC_TURNSTILE_SITE_KEY và TURNSTILE_SECRET_KEY.",
+    },
+  ];
+  return (
+    <Card title="Checklist vận hành & bảo mật" icon={<KeyRound className="w-4 h-4 text-primary" />}>
+      <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        {items.map((it) => (
+          <li key={it.title} className={cn("rounded-xl border p-3 flex items-start gap-2.5 text-xs", it.ok ? "border-emerald-100 bg-emerald-50/40" : "border-amber-200 bg-amber-50/50")}>
+            {it.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />}
+            <div className="min-w-0">
+              <p className="font-bold text-gray-900">{it.title}</p>
+              <p className="text-[11px] text-gray-600 mt-0.5 leading-relaxed">{it.detail}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="rounded-xl bg-surface/60 border border-purple-50 px-3.5 py-2.5 text-[11px] text-gray-600 leading-relaxed">
+        <b>Thao tác ngoài hạ tầng (làm tay):</b> ① Đổi mật khẩu DB chủ Supabase STAGING (loại bỏ mật khẩu cũ trong lịch sử git) · ② Tạo monitor UptimeRobot / Better Stack trỏ tới <code className="font-mono">/api/health?deep=1</code> · ③ Đặt <code className="font-mono">CSP_ENFORCE=1</code> trên Vercel khi 7 ngày không còn vi phạm CSP hợp lệ.
+      </div>
+    </Card>
+  );
+}
+
 // ---------------------------------------------------------------------
 export default function SystemTab() {
   const { showToast } = useApp();
@@ -914,6 +963,8 @@ export default function SystemTab() {
       <ErrorsCard />
 
       <ChannelsCard ch={data.channels} />
+
+      <SecurityChecklistCard sc={data.securityChecklist} />
 
       <InfraCard inf={data.infra} />
 

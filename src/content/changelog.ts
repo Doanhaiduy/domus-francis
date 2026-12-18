@@ -31,6 +31,22 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.13.0",
+    date: "2026-12-18",
+    title: "Nâng cấp trải nghiệm cộng đoàn: Cẩm nang & Wi-Fi, Trạng thái, Sinh nhật, Cố vấn, Hái lộc, Góc Sinh Hoạt & 3D tương tác",
+    changes: [
+      { kind: "feat", text: "Cẩm nang Quanh Lưu Xá & QR Wi-Fi (/cam-nang): quét mã QR tự kết nối Wi-Fi các tầng và bản đồ nhà thờ, quán ăn, sửa xe, photo, nhà thuốc quanh lưu xá." },
+      { kind: "feat", text: "Trạng thái nhanh trong ngày ('Hôm nay tôi đang…') trên Tổng quan, Danh bạ, Sơ đồ nhà và phòng 3D, tự hết hạn sau vài giờ." },
+      { kind: "feat", text: "Thiệp chúc mừng Sinh nhật & Lễ Bổn mạng (gắn trên Tổng quan và Góc Sinh Hoạt), hỗ trợ gửi lời chúc, pháo giấy và tải Thiệp Kỷ Niệm PNG." },
+      { kind: "feat", text: "Mạng lưới Cố vấn Cựu thành viên (Mentor, Review CV) và bảng tin Cơ hội Thực tập & Việc làm." },
+      { kind: "feat", text: "Hái Lộc Lời Chúa (lật thẻ 3D + tải ảnh Story 9:16), Chuỗi Mân Côi tương tác, 5 phút Xét mình cuối ngày và Mục tiêu thiêng liêng cộng đoàn." },
+      { kind: "feat", text: "Góc Sinh Hoạt (/goc-vui): Vòng quay may mắn & chia đội, Bốc thăm Thiên Thần Hộ Mệnh (nhắn tin ẩn danh 2 chiều), Đố vui cuối tuần (kèm gợi ý AI) và Lưu Xá Wrapped." },
+      { kind: "improve", text: "Tham quan 3D thành sân chơi tương tác (vuốt ve / cho xương 2 chú chó, săn 6 vật phẩm mùa, Bảng Khoảnh Khắc Tầng 1) và thêm chế độ đồ họa Tự động / Nhẹ pin / Đẹp cho điện thoại." },
+      { kind: "improve", text: "Nâng cấp UI/UX & PWA: thông báo Sonner, ngăn kéo Vaul trên điện thoại, số nhảy mượt NumberFlow, pháo giấy canvas-confetti, App Badging, cache tài sản tĩnh trong sw.js và Checklist vận hành/bảo mật (công tắc CSP_ENFORCE) ở Quản trị → Hệ thống." },
+      { kind: "ops", text: "Migration 1063–1067: các bảng Wi-Fi, Cẩm nang, Trạng thái ngày, Thiệp chúc mừng, Cơ hội Cựu thành viên, Nhật ký thiêng liêng, Thiên Thần Hộ Mệnh, Đố vui, Sân chơi 3D & Lưu Xá Wrapped kèm RLS đầy đủ." },
+    ],
+  },
+  {
     version: "1.12.0",
     date: "2026-12-18",
     title: "Nâng cấp Tham quan 3D: mô hình Poly Pizza, dẫn đường & chỉnh sửa bố cục",

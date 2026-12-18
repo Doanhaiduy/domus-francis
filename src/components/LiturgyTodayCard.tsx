@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { BookOpen, Church, Moon, Star } from "lucide-react";
+import { BookOpen, Church, Moon, Sparkles, Star } from "lucide-react";
 import { swrFetcher } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { vnTodayIso } from "@/lib/events-format";
@@ -59,6 +59,12 @@ export default function LiturgyTodayCard() {
             {d.myCheckin ? CHECKIN_STATUS_LABEL[d.myCheckin.status] : `Check-in đi lễ (${d.requirement.label})`}
           </Link>
         )}
+        <Link
+          href="/phung-vu?tab=hai-loc"
+          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-purple-200 bg-purple-50 text-primary hover:bg-purple-100 transition"
+        >
+          <Sparkles className="w-3.5 h-3.5" /> Hái Lộc Lời Chúa
+        </Link>
         {upcoming.length > 0 && (
           <div className="shrink-0 flex flex-col gap-0.5 text-[11px] text-gray-600 md:border-l md:border-gray-100 md:pl-5">
             {upcoming.map((u) => (

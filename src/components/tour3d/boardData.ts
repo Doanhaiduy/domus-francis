@@ -24,6 +24,11 @@ export interface TourRoomMember {
   displayName: string;
   fullName: string;
   status: string;
+  dailyStatus?: {
+    preset: string;
+    emoji: string;
+    message: string;
+  } | null;
 }
 
 export interface TourRoomInfo {
@@ -31,6 +36,14 @@ export interface TourRoomInfo {
   roomName: string;
   capacity: number;
   members: TourRoomMember[];
+}
+
+export interface TourGalleryPhoto {
+  photoId: string;
+  fileId: string;
+  caption: string | null;
+  albumId: string;
+  albumTitle: string;
 }
 
 export interface TourBoardData {
@@ -42,6 +55,7 @@ export interface TourBoardData {
   absences: TourBoardAbsence[];
   memberQrs: TourMemberQrItem[];
   rooms?: TourRoomInfo[];
+  galleryPhotos?: TourGalleryPhoto[];
 }
 
 export const DEFAULT_PUBLIC_BOARD_DATA: TourBoardData = {
@@ -53,4 +67,5 @@ export const DEFAULT_PUBLIC_BOARD_DATA: TourBoardData = {
   absences: [],
   memberQrs: [],
   rooms: [],
+  galleryPhotos: [],
 };

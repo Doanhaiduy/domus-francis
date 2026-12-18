@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ArrowUp,
   BedDouble,
+  Bone,
   Check,
   ChevronDown,
   ChevronRight,
@@ -21,7 +22,10 @@ import {
   Compass,
   Eye,
   FileText,
+  Gauge,
+  Heart,
   HelpCircle,
+  Image as ImageIcon,
   Layers,
   MapPin,
   Maximize2,
@@ -49,6 +53,10 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import Link from "next/link";
+import { api } from "@/lib/api";
+import { fireCelebration } from "@/lib/confetti";
+import { useSeason } from "@/components/season/SeasonProvider";
 import { cn } from "@/lib/utils";
 import { buildArchitecture } from "./buildArchitecture";
 import { buildExterior } from "./buildExterior";
@@ -58,6 +66,7 @@ import {
   DEFAULT_DOG_NAMES,
   createYardDogs,
   disposeYardDogs,
+  interactWithDog,
   normalizeDogNames,
   triggerDogBark,
   updateYardDogNames,
@@ -65,6 +74,15 @@ import {
   type DogAgent,
   type DogNames,
 } from "./dogs";
+import { createGalleryWall, type GalleryWallRig } from "./galleryWall";
+import {
+  HUNT_SPOTS,
+  createSeasonalHunt,
+  disposeSeasonalHunt,
+  syncSeasonalHuntFound,
+  updateSeasonalHunt,
+  type SeasonalHuntRig,
+} from "./seasonalHunt";
 import {
   DEFAULT_FURNITURE,
   FURNITURE_CATALOG,
@@ -313,6 +331,18 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const [showGrotto, setShowGrotto] = useState<boolean>(initialShowGrotto);
   const [savingGrotto, setSavingGrotto] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [graphicsQuality, setGraphicsQuality] = useState<"auto" | "low" | "high">("auto");
+  const [galleryModalOpen, setGalleryModalOpen] = useState(false);
+  const [huntFoundCodes, setHuntFoundCodes] = useState<string[]>([]);
+  const [huntToast, setHuntToast] = useState<string | null>(null);
+  const [dogStats, setDogStats] = useState<Record<"binh" | "long", { petCount: number; treatCount: number }>>({
+    binh: { petCount: 0, treatCount: 0 },
+    long: { petCount: 0, treatCount: 0 },
+  });
+
+  const { state: seasonState } = useSeason();
+  const seasonId = seasonState?.id ?? "ordinary";
+  const seasonKey = `${seasonId}-${new Date().getFullYear()}`;
 
   const [guidedActive, setGuidedActive] = useState(false);
   const [guidedPaused, setGuidedPaused] = useState(false);
@@ -345,7 +375,16 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const showGrottoRef = useRef(showGrotto);
   const syncGrottoRef = useRef<((visible: boolean) => void) | null>(null);
   const barkDogRef = useRef<((id: "binh" | "long") => void) | null>(null);
+  const interactDogRef = useRef<((id: "binh" | "long", kind: "pet" | "treat") => void) | null>(null);
   const rebuildFurnitureRef = useRef<((items: FurnitureItem[]) => void) | null>(null);
+  const galleryWallRef = useRef<GalleryWallRig | null>(null);
+  const seasonalHuntRef = useRef<SeasonalHuntRig | null>(null);
+  const applyQualityRef = useRef<((q: "auto" | "low" | "high") => void) | null>(null);
+  const huntFoundRef = useRef<string[]>(huntFoundCodes);
+  const claimHuntRef = useRef<((code: string) => void) | null>(null);
+  const seasonIdRef = useRef<string>(seasonId);
+  const seasonKeyRef = useRef<string>(seasonKey);
+  const graphicsQualityRef = useRef<"auto" | "low" | "high">(graphicsQuality);
 
   const guidedStops = useMemo(() => getGuidedTourStops(houseName, showGrotto), [houseName, showGrotto]);
   const guidedStopsRef = useRef<GuidedTourStop[]>(guidedStops);
@@ -469,7 +508,102 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       updateWhiteboardTexture(texturesRef.current.whiteboard, boardData);
       updateQrBoardTexture(texturesRef.current.qrBoard, boardData);
     }
+    galleryWallRef.current?.updatePhotos(boardData?.galleryPhotos);
   }, [boardData]);
+
+  useEffect(() => {
+    seasonIdRef.current = seasonId;
+    seasonKeyRef.current = seasonKey;
+  }, [seasonId, seasonKey]);
+
+  useEffect(() => {
+    huntFoundRef.current = huntFoundCodes;
+    if (seasonalHuntRef.current) syncSeasonalHuntFound(seasonalHuntRef.current, huntFoundCodes);
+  }, [huntFoundCodes]);
+
+  useEffect(() => {
+    graphicsQualityRef.current = graphicsQuality;
+    applyQualityRef.current?.(graphicsQuality);
+  }, [graphicsQuality]);
+
+  useEffect(() => {
+    if (isPublicMode || !boardData?.isAuthenticatedData) return;
+    let alive = true;
+    void api
+      .get<{ dogs: Record<"binh" | "long", { petCount: number; treatCount: number }>; hunt: { foundCodes: string[] } }>(
+        `/api/v1/tour3d/playground?seasonKey=${encodeURIComponent(seasonKey)}`
+      )
+      .then((res) => {
+        if (!alive) return;
+        if (res.dogs) setDogStats(res.dogs);
+        if (res.hunt?.foundCodes) setHuntFoundCodes(res.hunt.foundCodes);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isPublicMode, boardData?.isAuthenticatedData, seasonKey]);
+
+  const handleInteractDog = useCallback(
+    (id: "binh" | "long", kind: "pet" | "treat") => {
+      interactDogRef.current?.(id, kind);
+      if (isPublicMode || !boardDataRef.current?.isAuthenticatedData) {
+        setDogStats((prev) => ({
+          ...prev,
+          [id]: {
+            petCount: prev[id].petCount + (kind === "pet" ? 1 : 0),
+            treatCount: prev[id].treatCount + (kind === "treat" ? 1 : 0),
+          },
+        }));
+        return;
+      }
+      void api
+        .post<{ ok: boolean; dog: { dogId: "binh" | "long"; petCount: number; treatCount: number } }>("/api/v1/tour3d/playground", {
+          action: "dog",
+          dogId: id,
+          kind,
+        })
+        .then((res) => {
+          if (res.dog) {
+            setDogStats((prev) => ({ ...prev, [res.dog.dogId]: { petCount: res.dog.petCount, treatCount: res.dog.treatCount } }));
+          }
+        })
+        .catch(() => {});
+    },
+    [isPublicMode]
+  );
+
+  const handleClaimHunt = useCallback(
+    (code: string) => {
+      if (huntFoundRef.current.includes(code)) return;
+      const next = [...huntFoundRef.current, code];
+      setHuntFoundCodes(next);
+      const spot = HUNT_SPOTS.find((h) => h.code === code);
+      if (next.length >= HUNT_SPOTS.length) {
+        void fireCelebration();
+        setHuntToast(`🎉 Xuất sắc! Bạn đã tìm đủ ${HUNT_SPOTS.length}/${HUNT_SPOTS.length} vật phẩm mùa!`);
+      } else {
+        setHuntToast(`✨ Tìm thấy tại ${spot?.label ?? "khuôn viên"} (${next.length}/${HUNT_SPOTS.length})`);
+      }
+      setTimeout(() => setHuntToast(null), 3200);
+      if (isPublicMode || !boardDataRef.current?.isAuthenticatedData) return;
+      void api
+        .post<{ ok: boolean; foundCodes: string[] }>("/api/v1/tour3d/playground", {
+          action: "hunt",
+          seasonKey: seasonKeyRef.current,
+          itemCode: code,
+        })
+        .then((res) => {
+          if (res.foundCodes) setHuntFoundCodes(res.foundCodes);
+        })
+        .catch(() => {});
+    },
+    [isPublicMode]
+  );
+
+  useEffect(() => {
+    claimHuntRef.current = handleClaimHunt;
+  }, [handleClaimHunt]);
 
   useEffect(() => {
     furnitureRef.current = furnitureItems;
@@ -764,10 +898,13 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       return;
     }
 
-    const isMobile = window.innerWidth < 768;
+    const isCoarseOrNarrow = window.innerWidth < 900 || (window.matchMedia?.("(pointer: coarse)").matches ?? false);
+    const isMobile = isCoarseOrNarrow;
     const initW = container.clientWidth || 800;
     const initH = container.clientHeight || 500;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    const resolvePixelRatio = (q: "auto" | "low" | "high") =>
+      q === "low" ? 1 : q === "high" ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, isCoarseOrNarrow ? 1.5 : 2);
+    renderer.setPixelRatio(resolvePixelRatio(graphicsQualityRef.current));
     renderer.setSize(initW, initH);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -841,6 +978,10 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     const ext = buildExterior(scene, arch.colliders, textures);
     ext.grottoGroup.visible = showGrottoRef.current;
     const inter = buildInterior(arch.floor1Group, arch.floor2Group, arch.colliders, textures);
+    const galleryWall = createGalleryWall(arch.floor1Group, boardDataRef.current?.galleryPhotos);
+    galleryWallRef.current = galleryWall;
+    const seasonalHunt = createSeasonalHunt(scene, seasonIdRef.current, seasonKeyRef.current, huntFoundRef.current);
+    seasonalHuntRef.current = seasonalHunt;
     const yardDogs = createYardDogs(scene, textures.contactShadow, dogNamesRef.current);
     yardDogsRef.current = yardDogs;
     const character = createCharacter();
@@ -897,6 +1038,13 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         triggerDogBark(found, soundEnabledRef.current, [s.px, s.pz]);
       }
     };
+    interactDogRef.current = (id: "binh" | "long", kind: "pet" | "treat") => {
+      const found = yardDogs.find((d) => d.id === id);
+      if (found) {
+        const s = stateRef.current;
+        interactWithDog(found, kind, soundEnabledRef.current, [s.px, s.pz]);
+      }
+    };
     rebuildFurniture(furnitureRef.current);
 
     const allLights = [...arch.nightLights, ...ext.nightLights, ...inter.nightLights];
@@ -907,17 +1055,33 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     composer.addPass(renderPass);
 
     let ssaoPass: SSAOPass | null = null;
-    if (!isMobile) {
+    if (!isCoarseOrNarrow || graphicsQualityRef.current === "high") {
       ssaoPass = new SSAOPass(scene, camera, initW, initH);
       ssaoPass.kernelRadius = 0.45;
       ssaoPass.minDistance = 0.002;
       ssaoPass.maxDistance = 0.12;
+      ssaoPass.enabled = graphicsQualityRef.current === "high" || (!isCoarseOrNarrow && graphicsQualityRef.current === "auto");
       composer.addPass(ssaoPass);
     }
 
     const bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.16, 0.42, 0.88);
+    bloomPass.enabled = graphicsQualityRef.current !== "low";
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
+
+    applyQualityRef.current = (q: "auto" | "low" | "high") => {
+      renderer.setPixelRatio(resolvePixelRatio(q));
+      if (q === "high" && !ssaoPass) {
+        ssaoPass = new SSAOPass(scene, camera, container.clientWidth || 800, container.clientHeight || 500);
+        ssaoPass.kernelRadius = 0.45;
+        ssaoPass.minDistance = 0.002;
+        ssaoPass.maxDistance = 0.12;
+        composer.insertPass(ssaoPass, 1);
+      }
+      if (ssaoPass) ssaoPass.enabled = q === "high" || (!isCoarseOrNarrow && q === "auto");
+      bloomPass.enabled = q !== "low";
+      syncSize();
+    };
 
     const syncSize = () => {
       const w = container.clientWidth;
@@ -1164,24 +1328,37 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNdc, camera);
 
-          // Bấm vào Bảng mã QR anh em ở Sảnh chung T1 để mở giao diện xem QR từng người
-          const boardHits = raycaster.intersectObject(inter.qrBoardGroup, true);
-          if (boardHits[0]?.object?.userData?.interactiveBoard === "qr") {
+          // Bấm vào Bảng mã QR hoặc Bảng Khoảnh Khắc ở Sảnh chung T1
+          const boardHits = raycaster.intersectObjects([inter.qrBoardGroup, galleryWall.group], true);
+          const boardKind = boardHits[0]?.object?.userData?.interactiveBoard;
+          if (boardKind === "qr") {
             setShowQrModal(true);
             return;
           }
+          if (boardKind === "gallery") {
+            setGalleryModalOpen(true);
+            return;
+          }
 
-          // Bấm vào chú chó a Long / a Bính trên sân để nghe chó sủa chào
+          // Bấm vào vật phẩm săn theo mùa
+          const huntHits = raycaster.intersectObject(seasonalHunt.root, true);
+          const huntCode = huntHits[0]?.object?.userData?.huntCode as string | undefined;
+          if (huntCode) {
+            claimHuntRef.current?.(huntCode);
+            return;
+          }
+
+          // Bấm vào chú chó a Long / a Bính trên sân để vuốt ve & sủa chào
           const dogHits = raycaster.intersectObjects(
             yardDogs.map((d) => d.root),
             true
           );
-          const dogId = dogHits[0]?.object?.userData?.dogId;
+          const dogId = dogHits[0]?.object?.userData?.dogId as "binh" | "long" | undefined;
           if (dogId) {
             const found = yardDogs.find((d) => d.id === dogId);
             if (found) {
               const s = stateRef.current;
-              triggerDogBark(found, soundEnabledRef.current, [s.px, s.pz]);
+              interactWithDog(found, "pet", soundEnabledRef.current, [s.px, s.pz]);
               return;
             }
           }
@@ -1360,6 +1537,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
 
       for (const blade of dynamicFanBlades) blade.rotation.z += dt * 11;
       updateYardDogs(yardDogs, dt, actorX, actorZ, resolveHeightAt, soundEnabledRef.current);
+      updateSeasonalHunt(seasonalHunt, now * 0.001);
       for (const cl of clouds) {
         cl.position.x += dt * 0.25;
         if (cl.position.x > 42) cl.position.x = -42;
@@ -1510,6 +1688,12 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       texturesRef.current = null;
       yardDogsRef.current = [];
       disposeYardDogs(yardDogs);
+      disposeSeasonalHunt(seasonalHunt);
+      seasonalHuntRef.current = null;
+      galleryWall.dispose();
+      galleryWallRef.current = null;
+      applyQualityRef.current = null;
+      interactDogRef.current = null;
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.geometry.dispose();
@@ -1778,6 +1962,23 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
               >
                 {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
               </button>
+
+              <button
+                type="button"
+                onClick={() => setGraphicsQuality((q) => (q === "auto" ? "low" : q === "low" ? "high" : "auto"))}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-white/10 text-[#e2e8f0] hover:bg-white/20 text-[10px] font-bold transition"
+                title="Đổi mức đồ họa (Tự động / Nhẹ pin / Đẹp)"
+              >
+                <Gauge className="w-3.5 h-3.5 text-[#38bdf8]" />
+                <span className="hidden lg:inline">{graphicsQuality === "auto" ? "Đồ họa: Tự động" : graphicsQuality === "low" ? "Nhẹ pin" : "Đẹp nhất"}</span>
+              </button>
+
+              <span
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[#fbbf24]/20 border border-[#fbbf24]/40 text-[#fde68a] text-[10px] font-extrabold"
+                title="Đi tìm 6 vật phẩm mùa ẩn quanh khuôn viên Lưu Xá và bấm vào để thu thập!"
+              >
+                <span>⭐ {huntFoundCodes.length}/{HUNT_SPOTS.length}</span>
+              </span>
 
               <button
                 type="button"
@@ -2426,14 +2627,32 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
             </button>
           )}
           {nearbyDogId && (
-            <button
-              type="button"
-              onClick={() => barkDogRef.current?.(nearbyDogId)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#d97706] hover:bg-[#b45309] text-[#ffffff] text-xs font-bold transition shadow-sm"
-            >
-              <Volume2 className="w-3.5 h-3.5" />
-              <span>Gọi {nearbyDogId === "binh" ? dogNames.binh : dogNames.long} sủa</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => barkDogRef.current?.(nearbyDogId)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#d97706] hover:bg-[#b45309] text-[#ffffff] text-xs font-bold transition shadow-sm"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>Gọi {nearbyDogId === "binh" ? dogNames.binh : dogNames.long}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleInteractDog(nearbyDogId, "pet")}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#db2777] hover:bg-[#be185d] text-[#ffffff] text-xs font-bold transition shadow-sm"
+              >
+                <Heart className="w-3.5 h-3.5" />
+                <span>Vuốt ve ({dogStats[nearbyDogId].petCount})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleInteractDog(nearbyDogId, "treat")}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-[#ffffff] text-xs font-bold transition shadow-sm"
+              >
+                <Bone className="w-3.5 h-3.5" />
+                <span>Cho xương ({dogStats[nearbyDogId].treatCount})</span>
+              </button>
+            </>
           )}
         </div>
       )}
@@ -2555,10 +2774,17 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
                   {selectedRoomInfo.members.length > 0 ? (
                     <ul className="space-y-1.5">
                       {selectedRoomInfo.members.map((m) => (
-                        <li key={m.memberId} className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0f172a]/80 border border-white/10 text-xs">
-                          <span className="font-bold text-[#ffffff]">{m.fullName}</span>
-                          {m.status === "on_leave" && (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold">Đang nghỉ phép</span>
+                        <li key={m.memberId} className="flex flex-col gap-1 px-3 py-2 rounded-xl bg-[#0f172a]/80 border border-white/10 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#ffffff]">{m.fullName}</span>
+                            {m.status === "on_leave" && (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-bold">Đang nghỉ phép</span>
+                            )}
+                          </div>
+                          {m.dailyStatus && (
+                            <span className="text-[11px] text-[#c4b5fd]">
+                              {m.dailyStatus.emoji} {m.dailyStatus.message}
+                            </span>
                           )}
                         </li>
                       ))}
@@ -2626,6 +2852,50 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       )}
 
       <TourQrBoardModal open={showQrModal} onClose={() => setShowQrModal(false)} boardData={boardData} />
+
+      {huntToast && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-2xl bg-[#0f172a]/95 border border-[#fbbf24]/50 text-[#fde68a] text-xs font-extrabold shadow-2xl pointer-events-none">
+          {huntToast}
+        </div>
+      )}
+
+      {galleryModalOpen && (
+        <div className="absolute inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setGalleryModalOpen(false)}>
+          <div className="w-full max-w-lg rounded-2xl bg-[#1e293b] border border-white/20 shadow-2xl p-5 space-y-3 text-[#f8fafc]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-white/15 pb-2">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-[#fbbf24]" />
+                <h3 className="text-sm font-extrabold uppercase">Khoảnh khắc Lưu Xá</h3>
+              </div>
+              <button type="button" onClick={() => setGalleryModalOpen(false)} className="p-1 rounded-lg text-[#cbd5e1] hover:bg-white/10">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {(boardData?.galleryPhotos?.length ?? 0) > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {boardData!.galleryPhotos!.map((p) => (
+                  <div key={p.photoId} className="rounded-xl overflow-hidden bg-[#0f172a] border border-white/10">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/api/v1/files/${p.fileId}?variant=thumb`} alt={p.caption ?? p.albumTitle} className="w-full h-28 object-cover" />
+                    <p className="px-2 py-1 text-[10px] text-[#cbd5e1] truncate">{p.caption || p.albumTitle}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[#cbd5e1]">
+                {boardData?.isAuthenticatedData ? "Chưa có ảnh công bố nào trong Khoảnh Khắc." : "Đăng nhập thành viên để xem ảnh nổi bật từ album Khoảnh Khắc."}
+              </p>
+            )}
+            {!isPublicMode && (
+              <div className="flex justify-end pt-1">
+                <Link href="/khoanh-khac" className="px-3.5 py-2 rounded-xl bg-[#7c3aed] hover:bg-[#6d28d9] text-[#ffffff] text-xs font-bold transition">
+                  Mở trang Khoảnh Khắc →
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {cameraMode !== "overview" && !guidedActive && (
         <div

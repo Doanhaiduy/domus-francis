@@ -19,6 +19,7 @@ const nextConfig = {
   experimental: {
     // Module native / chỉ chạy trên Node — không bundle vào server chunk
     serverComponentsExternalPackages: ["pg", "sharp", "@node-rs/argon2", "exif-reader"],
+    optimizePackageImports: ["lucide-react", "@headlessui/react"],
     instrumentationHook: true,
   },
 };
