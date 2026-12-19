@@ -436,7 +436,7 @@ BEGIN
            COALESCE((SELECT bool_or(b2.status <> 'verified') FROM base b2 WHERE b2.starts_on <= s.starts_on), false) AS c_unverified
       FROM sems s
       LEFT JOIN cum_dedup cd ON cd.as_of_semester_id = s.semester_id
-     GROUP BY s.semester_id, s.scale_id
+     GROUP BY s.semester_id, s.scale_id, s.starts_on
   ),
   flat AS (
     SELECT semester_id, scale_id, 'semester'::text AS scope, cr_att AS att, cr_pass AS pas, failed AS fl,

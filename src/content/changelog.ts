@@ -31,6 +31,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.16.1",
+    date: "2026-12-19",
+    title: "Sửa lỗi tính GPA tích lũy khi nhập bảng điểm",
+    changes: [
+      { kind: "fix", text: "Sửa lỗi thiếu cột s.starts_on trong GROUP BY của hàm app.fn_recompute_gpa() gây lỗi hệ thống (42803) khi thêm môn hoặc nhập bảng điểm hàng loạt." },
+      { kind: "improve", text: "Bổ sung ghi log máy chủ cho từng học kỳ bị lỗi trong API nhập bảng điểm hàng loạt." },
+    ],
+  },
+  {
     version: "1.16.0",
     date: "2026-12-19",
     title: "Lưu Xá Wrapped v3 (Toàn màn hình & Ảnh kỷ niệm) + Học tập v3 & Nhập bảng điểm NTU",

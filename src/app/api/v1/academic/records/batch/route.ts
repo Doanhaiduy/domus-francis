@@ -28,6 +28,7 @@ export const POST = api({}, async (ctx) => {
       else if (r.status === "updated") updated += 1;
       else skipped += 1;
     } catch (e) {
+      console.error("[academic/batch]", semItem.semesterId, e);
       errors += 1;
       results.push({
         semesterId: semItem.semesterId,
