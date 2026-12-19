@@ -19,7 +19,7 @@ import {
   CheckCircle2,
   ShieldCheck,
   Lock,
-  ClipboardCheck, Settings2 } from "lucide-react";
+  ClipboardCheck, Settings2, Upload } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
 import Link from "next/link";
@@ -36,6 +36,7 @@ import HocTapLoading from "./loading";
 import RecordFormModal from "./_components/RecordFormModal";
 import RecordDetailModal from "./_components/RecordDetailModal";
 import ReasonDialog from "./_components/ReasonDialog";
+import TranscriptImportModal from "./_components/TranscriptImportModal";
 
 const official = (r: AcademicRecordDto) => r.status === "submitted" || r.status === "verified";
 const initialOf = (r: AcademicRecordDto) => (r.displayName.split(/\s+/).pop() || r.memberName).charAt(0).toUpperCase();
@@ -61,6 +62,7 @@ export default function HocTapPage() {
   // Modal
   const [detailId, setDetailId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<AcademicRecordDto | null>(null);
   const [busy, setBusy] = useState<AcademicAction | "delete" | null>(null);
   const [reasonFor, setReasonFor] = useState<{ record: AcademicRecordDto; action: "reject" | "reopen" } | null>(null);
@@ -216,13 +218,22 @@ export default function HocTapPage() {
             </Link>
           )}
           {canWrite && (
-            <button
-              onClick={openCreate}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-[#4d2dbf] text-white font-bold text-xs shadow-md shadow-purple-200 active:scale-95 transition"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Điền / Cập Nhật Điểm Số</span>
-            </button>
+            <>
+              <button
+                onClick={() => setImportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-primary text-xs font-bold border border-purple-200 transition active:scale-95"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Nhập từ cổng trường (NTU / HTML)</span>
+              </button>
+              <button
+                onClick={openCreate}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-[#4d2dbf] text-white font-bold text-xs shadow-md shadow-purple-200 active:scale-95 transition"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Điền / Cập Nhật Điểm Số</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -748,6 +759,15 @@ export default function HocTapPage() {
           setEditing(null);
         }}
         onSaved={() => {
+          void refreshAcademic();
+        }}
+      />
+
+      <TranscriptImportModal
+        open={importOpen}
+        meta={meta}
+        onClose={() => setImportOpen(false)}
+        onImported={() => {
           void refreshAcademic();
         }}
       />

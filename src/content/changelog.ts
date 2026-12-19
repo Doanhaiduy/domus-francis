@@ -31,6 +31,18 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.16.0",
+    date: "2026-12-19",
+    title: "Lưu Xá Wrapped v3 (Toàn màn hình & Ảnh kỷ niệm) + Học tập v3 & Nhập bảng điểm NTU",
+    changes: [
+      { kind: "feat", text: "Lưu Xá Wrapped v3: mở rộng dữ liệu hành trình gắn bó, chuỗi ngày đi lễ, vai trò phụng vụ, chiến hữu trực nhật, người giữ cửa, Thiên Thần Hộ Mệnh, săn báu vật 3D, bảo trì, video/ảnh kỷ niệm, địa điểm yêu thích và biểu đồ hoạt động 12 tháng." },
+      { kind: "feat", text: "Trình chiếu Wrapped toàn màn hình tự chạy (Cinema Mode) với thanh tiến trình mượt, chạm/vuốt chuyển trang, giữ để tạm dừng, tốc độ 1x/1.5x, tự bỏ qua trang trống, pháo giấy chúc mừng và xuất ảnh Story 9:16." },
+      { kind: "feat", text: "Học tập v3: bổ sung năm học lịch sử 2020–2027, trường ĐH Nha Trang (NTU) cùng thang điểm 11 bậc A/A-/B+/..., hỗ trợ môn Miễn/Đạt/Không đạt, môn điều kiện (GDTC/GDQP), điểm thi lần 2 và khử trùng môn học lại khi tính GPA tích lũy." },
+      { kind: "feat", text: "Nhập nhanh bảng điểm hàng loạt từ file HTML cổng sinh viên NTU hoặc dán bảng Excel ngay trên trình duyệt, kèm chế độ nhập nhanh cuối kỳ và gợi ý môn học theo mã/tên." },
+      { kind: "improve", text: "Ẩn danh hóa nghiêm ngặt dữ liệu gửi AI trong Wrapped (loại bỏ tên đồng đội, người để cửa và nội dung trạng thái cá nhân)." },
+    ],
+  },
+  {
     version: "1.15.0",
     date: "2026-12-19",
     title: "Tích hợp Cloudflare AI Gateway, R2, Turnstile mở rộng và Worker giám sát",

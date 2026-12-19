@@ -2,6 +2,7 @@
 
 export type AcademicStatus = "draft" | "submitted" | "verified" | "rejected";
 export type GoalsVisibility = "private" | "leadership" | "community";
+export type GradeResultType = "graded" | "exempt" | "pass" | "fail";
 
 export interface SemesterDto {
   id: string;
@@ -35,23 +36,38 @@ export interface AcademicMetaDto {
   universities: UniversityDto[];
   /** Thang mặc định toàn hệ thống — để hiển thị gợi ý cách tính (thang thực tế của từng bảng điểm nằm trong record.scale) */
   defaultScale: GradeScaleDto | null;
+  /** Thang điểm riêng đang hiệu lực theo từng trường (universityId -> GradeScaleDto) */
+  scalesByUniversity?: Record<string, GradeScaleDto>;
   /** Hồ sơ sinh viên hiện hành của người đang đăng nhập (điền sẵn biểu mẫu) */
   profile: { universityId: string | null; major: string | null; studentCode: string | null } | null;
   me: { memberId: string; fullName: string } | null;
 }
 
+export interface CourseSuggestionDto {
+  id: string;
+  code: string | null;
+  name: string;
+  defaultCredits: number | null;
+  excludedFromGpa: boolean;
+}
+
 export interface SubjectDto {
   id: string;
   courseId: string;
+  code: string | null;
   name: string;
   credits: number;
   processScore: number | null;
   midtermScore: number | null;
   finalScore: number | null;
+  secondFinalScore: number | null;
   officialTotalScore: number | null;
   processWeightPct: number | null;
   midtermWeightPct: number | null;
   finalWeightPct: number | null;
+  resultType: GradeResultType;
+  excludeFromGpa: boolean;
+  isRetake: boolean;
   /** Các cột dưới do trigger DB tính theo thang điểm của bảng điểm */
   totalScore: number | null;
   letterGrade: string | null;
@@ -88,7 +104,14 @@ export interface AcademicRecordDto {
   creditsAttempted: number;
   creditsPassed: number;
   failedCourses: number;
-  cumulative: { gpa10: number | null; gpa4: number | null; rank: string | null } | null;
+  cumulative: {
+    gpa10: number | null;
+    gpa4: number | null;
+    rank: string | null;
+    creditsAttempted?: number;
+    creditsPassed?: number;
+    failedCourses?: number;
+  } | null;
   subjects: SubjectDto[];
   /** Số môn chưa có điểm tổng kết (mới có điểm quá trình/giữa kỳ) */
   incompleteCount: number;
@@ -111,15 +134,51 @@ export interface AcademicRecordDto {
 }
 
 export interface SubjectInput {
+  code?: string | null;
   name: string;
   credits: number;
   processScore?: number | null;
   midtermScore?: number | null;
   finalScore?: number | null;
+  secondFinalScore?: number | null;
   officialTotalScore?: number | null;
   processWeightPct?: number | null;
   midtermWeightPct?: number | null;
   finalWeightPct?: number | null;
+  resultType?: GradeResultType;
+  excludeFromGpa?: boolean;
+  isRetake?: boolean;
+}
+
+export interface BatchSemesterInput {
+  semesterId: string;
+  subjects: SubjectInput[];
+}
+
+export interface BatchImportInput {
+  universityId: string;
+  major?: string | null;
+  studentCode?: string | null;
+  noEvidence?: boolean;
+  submit?: boolean;
+  skipExisting?: boolean;
+  semesters: BatchSemesterInput[];
+}
+
+export interface BatchImportSemesterResult {
+  semesterId: string;
+  label: string;
+  status: "created" | "updated" | "skipped" | "error";
+  recordId?: string;
+  message?: string;
+}
+
+export interface BatchImportResult {
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: number;
+  results: BatchImportSemesterResult[];
 }
 
 export interface AcademicRecordInput {

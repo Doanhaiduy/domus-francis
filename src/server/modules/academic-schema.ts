@@ -29,6 +29,7 @@ const optText = (max: number, label: string) =>
 
 export const SubjectSchema = z
   .object({
+    code: optText(40, "Mã học phần"),
     name: z.string().trim().min(2, "Tên môn học tối thiểu 2 ký tự.").max(200, "Tên môn học tối đa 200 ký tự."),
     credits: z
       .number({ error: "Số tín chỉ phải là số." })
@@ -38,19 +39,51 @@ export const SubjectSchema = z
     processScore: score,
     midtermScore: score,
     finalScore: score,
+    secondFinalScore: score,
     officialTotalScore: score,
     processWeightPct: weightPct,
     midtermWeightPct: weightPct,
     finalWeightPct: weightPct,
+    resultType: z.enum(["graded", "exempt", "pass", "fail"]).optional().default("graded"),
+    excludeFromGpa: z.boolean().optional().default(false),
+    isRetake: z.boolean().optional().default(false),
   })
-  .refine((s) => s.processScore != null || s.midtermScore != null || s.finalScore != null || s.officialTotalScore != null, {
-    message: "Mỗi môn cần ít nhất một loại điểm (quá trình, giữa kỳ, cuối kỳ hoặc tổng kết chính thức).",
-    path: ["finalScore"],
-  })
+  .refine(
+    (s) =>
+      s.resultType !== "graded" ||
+      s.processScore != null ||
+      s.midtermScore != null ||
+      s.finalScore != null ||
+      s.secondFinalScore != null ||
+      s.officialTotalScore != null,
+    {
+      message: "Mỗi môn chấm điểm cần ít nhất một loại điểm (quá trình, giữa kỳ, cuối kỳ, thi lần 2 hoặc tổng kết chính thức).",
+      path: ["finalScore"],
+    }
+  )
   .refine((s) => (s.processWeightPct ?? 0) + (s.midtermWeightPct ?? 0) + (s.finalWeightPct ?? 0) <= 100, {
     message: "Tổng tỷ lệ % của QT, GK và Cuối kỳ không được vượt quá 100%.",
     path: ["finalWeightPct"],
   });
+
+export const BatchImportSchema = z.object({
+  universityId: zUuid,
+  major: optText(200, "Chuyên ngành"),
+  studentCode: optText(40, "Mã số sinh viên"),
+  noEvidence: z.boolean().optional().default(true),
+  submit: z.boolean().optional().default(false),
+  skipExisting: z.boolean().optional().default(false),
+  semesters: z
+    .array(
+      z.object({
+        semesterId: zUuid,
+        subjects: z.array(SubjectSchema).min(1, "Học kỳ phải có ít nhất 1 môn.").max(40, "Tối đa 40 môn mỗi học kỳ."),
+      })
+    )
+    .min(1, "Chọn ít nhất 1 học kỳ để nhập.")
+    .max(20, "Tối đa 20 học kỳ trong một lần nhập."),
+});
+export type BatchImportInput = z.infer<typeof BatchImportSchema>;
 
 export const RecordInputSchema = z.object({
   semesterId: zUuid,

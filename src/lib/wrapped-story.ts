@@ -1,4 +1,4 @@
-import type { WrappedDto } from "./types/community-fun";
+import type { WrappedBadgeDto, WrappedDto } from "./types/community-fun";
 
 export interface WrappedPersona {
   emoji: string;
@@ -29,6 +29,242 @@ export interface CommunityStoryResult {
 }
 
 export const fmtVnd = (n: number) => `${Math.round(n || 0).toLocaleString("vi-VN")}đ`;
+
+export function buildPersonalBadges(d: WrappedDto): WrappedBadgeDto[] {
+  const { me, comparison: c } = d;
+  const sp = me.spiritCommunity;
+  const badges: WrappedBadgeDto[] = [];
+
+  if (me.journey?.daysInHouse && me.journey.daysInHouse >= 365) {
+    badges.push({
+      id: "veteran",
+      emoji: "🏠",
+      title: "Cựu binh Lưu Xá",
+      desc: `${me.journey.daysInHouse} ngày gắn bó cùng mái nhà`,
+      color: "#5f3add",
+    });
+  }
+  if ((me.mass.longestStreak ?? 0) >= 3) {
+    badges.push({
+      id: "mass_streak",
+      emoji: "🔥",
+      title: "Chuỗi đi lễ bền bỉ",
+      desc: `${me.mass.longestStreak} ngày liên tiếp`,
+      color: "#2563eb",
+    });
+  } else if (me.mass.checkedIn >= 15 || (c.massPercentile !== null && c.massPercentile >= 75 && me.mass.checkedIn > 0)) {
+    badges.push({
+      id: "mass_regular",
+      emoji: "⛪",
+      title: "Chuyên cần Thánh lễ",
+      desc: `${me.mass.checkedIn} lần check-in`,
+      color: "#2563eb",
+    });
+  }
+  if ((me.mass.liturgyRoles ?? 0) >= 2) {
+    badges.push({
+      id: "liturgy_servant",
+      emoji: "🕯️",
+      title: "Tông đồ phụng vụ",
+      desc: `${me.mass.liturgyRoles} lượt phục vụ phụng vụ`,
+      color: "#7c3aed",
+    });
+  }
+  if (me.duty.avgScore !== null && me.duty.avgScore >= 8.5 && me.duty.weeks >= 2) {
+    badges.push({
+      id: "clean_hero",
+      emoji: "✨",
+      title: "Chiến thần trực nhật",
+      desc: `Điểm TB ${me.duty.avgScore}/10`,
+      color: "#059669",
+    });
+  }
+  if (me.finance.duesCount > 0 && me.finance.paidLateCount === 0 && me.finance.duesOwedVnd === 0) {
+    badges.push({
+      id: "ontime_dues",
+      emoji: "💚",
+      title: "Đúng hẹn tuyệt đối",
+      desc: "100% kỳ quỹ đúng hạn",
+      color: "#16a34a",
+    });
+  }
+  if (me.finance.donationsTotalVnd > 0) {
+    badges.push({
+      id: "generous",
+      emoji: "💛",
+      title: "Tấm lòng sẻ chia",
+      desc: `Ủng hộ ${fmtVnd(me.finance.donationsTotalVnd)}`,
+      color: "#ca8a04",
+    });
+  }
+  if (me.academic.hasScholarship) {
+    badges.push({
+      id: "scholarship",
+      emoji: "🎓",
+      title: "Chủ nhân học bổng",
+      desc: "Tỏa sáng trên giảng đường",
+      color: "#d97706",
+    });
+  } else if (me.academic.gpa4 !== null && me.academic.gpa4 >= 3.2) {
+    badges.push({
+      id: "gpa_star",
+      emoji: "📚",
+      title: "Phong độ học tập tốt",
+      desc: `GPA ${me.academic.gpa4.toFixed(2)}/4`,
+      color: "#4f46e5",
+    });
+  }
+  if ((me.conduct.doorHelpedCount ?? 0) >= 1) {
+    badges.push({
+      id: "door_keeper",
+      emoji: "🔑",
+      title: "Người giữ cửa tận tâm",
+      desc: `${me.conduct.doorHelpedCount} lần để cửa giúp anh em`,
+      color: "#0d9488",
+    });
+  }
+  if ((sp.photosUploaded ?? 0) + (sp.videosUploaded ?? 0) >= 3) {
+    badges.push({
+      id: "memory_keeper",
+      emoji: "📸",
+      title: "Phó nháy Lưu Xá",
+      desc: `${sp.photosUploaded} ảnh · ${sp.videosUploaded ?? 0} video`,
+      color: "#db2777",
+    });
+  }
+  if ((sp.secretSantaRounds ?? 0) > 0 || (sp.secretSantaMessages ?? 0) > 0) {
+    badges.push({
+      id: "secret_angel",
+      emoji: "👼",
+      title: "Thiên thần bí ẩn",
+      desc: `${sp.secretSantaRounds ?? 0} mùa · ${sp.secretSantaMessages ?? 0} tin nhắn`,
+      color: "#ec4899",
+    });
+  }
+  if ((sp.huntClaims ?? 0) > 0) {
+    badges.push({
+      id: "explorer_3d",
+      emoji: "🧭",
+      title: "Nhà thám hiểm 3D",
+      desc: `Tìm thấy ${sp.huntClaims} báu vật`,
+      color: "#ea580c",
+    });
+  }
+  if ((sp.maintenanceCount ?? 0) > 0) {
+    badges.push({
+      id: "handyman",
+      emoji: "🛠️",
+      title: "Cứu tinh cơ sở vật chất",
+      desc: `${sp.maintenanceCount} phiếu báo/xử lý sự cố`,
+      color: "#475569",
+    });
+  }
+  if ((sp.rosaryDecades ?? 0) >= 10 || (sp.prayersAmened ?? 0) >= 5) {
+    badges.push({
+      id: "prayer_warrior",
+      emoji: "🙏",
+      title: "Người hiệp thông bền bỉ",
+      desc: `${sp.rosaryDecades} chục kinh · ${sp.prayersAmened ?? 0} lượt hiệp ý`,
+      color: "#6366f1",
+    });
+  }
+  if ((sp.wishesSent ?? 0) >= 3) {
+    badges.push({
+      id: "cheerleader",
+      emoji: "🎉",
+      title: "Người lan tỏa niềm vui",
+      desc: `Gửi ${sp.wishesSent} lời chúc`,
+      color: "#f43f5e",
+    });
+  }
+  if (!badges.length) {
+    badges.push({
+      id: "pax_et_bonum",
+      emoji: "🕊️",
+      title: "Bạn đồng hành Phanxicô",
+      desc: `Cùng Lưu Xá bước qua năm ${d.year}`,
+      color: "#5f3add",
+    });
+  }
+  return badges.slice(0, 8);
+}
+
+export function buildCommunityBadges(d: WrappedDto): WrappedBadgeDto[] {
+  const cm = d.community;
+  const badges: WrappedBadgeDto[] = [
+    {
+      id: "comm_members",
+      emoji: "🏠",
+      title: `${cm.activeMembers} anh em`,
+      desc: cm.newMembers > 0 ? `${cm.newMembers} tân thành viên gia nhập` : "Gắn bó dưới mái nhà chung",
+      color: "#2563eb",
+    },
+  ];
+  if (cm.massCheckins > 0) {
+    badges.push({
+      id: "comm_mass",
+      emoji: "⛪",
+      title: `${cm.massCheckins.toLocaleString("vi-VN")} Thánh lễ`,
+      desc: (cm.liturgyAssignments ?? 0) > 0 ? `${cm.liturgyAssignments} lượt phục vụ phụng vụ` : "Hiệp thông suốt năm",
+      color: "#4f46e5",
+    });
+  }
+  if (cm.photosCount > 0 || (cm.videosCount ?? 0) > 0) {
+    badges.push({
+      id: "comm_media",
+      emoji: "📸",
+      title: `${cm.photosCount.toLocaleString("vi-VN")} ảnh kỷ niệm`,
+      desc: (cm.videosCount ?? 0) > 0 ? `và ${cm.videosCount} thước phim` : `trong ${cm.albumsCount} album`,
+      color: "#db2777",
+    });
+  }
+  if ((cm.eventTripsCount ?? 0) > 0) {
+    badges.push({
+      id: "comm_trips",
+      emoji: "🧭",
+      title: `${cm.eventTripsCount} chuyến đi / sự kiện`,
+      desc: "Cùng nhau tạo kỷ niệm mới",
+      color: "#059669",
+    });
+  }
+  if ((cm.secretSantaRounds ?? 0) > 0) {
+    badges.push({
+      id: "comm_santa",
+      emoji: "👼",
+      title: `${cm.secretSantaRounds} mùa Thiên Thần`,
+      desc: `${cm.secretSantaMessages ?? 0} lời nhắn bí mật`,
+      color: "#ec4899",
+    });
+  }
+  if ((cm.maintenanceResolved ?? 0) > 0) {
+    badges.push({
+      id: "comm_maint",
+      emoji: "🛠️",
+      title: `${cm.maintenanceResolved} sự cố đã xử lý`,
+      desc: "Giữ mái nhà luôn tiện nghi",
+      color: "#475569",
+    });
+  }
+  if ((cm.doorHelpedTotal ?? 0) > 0) {
+    badges.push({
+      id: "comm_door",
+      emoji: "🔑",
+      title: `${cm.doorHelpedTotal} lượt để cửa giúp nhau`,
+      desc: "Tình huynh đệ từ điều nhỏ nhất",
+      color: "#0d9488",
+    });
+  }
+  if (cm.dogsInteractions > 0) {
+    badges.push({
+      id: "comm_dogs",
+      emoji: "🐶",
+      title: `${cm.dogsInteractions.toLocaleString("vi-VN")} lượt cưng`,
+      desc: "Dành cho a Bính & a Long",
+      color: "#ea580c",
+    });
+  }
+  return badges.slice(0, 8);
+}
 
 export function buildPersonalStory(d: WrappedDto): WrappedStoryResult {
   const { me, comparison: c } = d;
@@ -92,6 +328,8 @@ export function buildPersonalStory(d: WrappedDto): WrappedStoryResult {
   } else {
     massParts.push(`Bạn đã check-in ${me.mass.checkedIn} Thánh lễ trong năm ${d.year}.`);
     if (me.mass.topChurch) massParts.push(`Ngôi nhà thờ gắn bó nhất: ${me.mass.topChurch} (${me.mass.topChurchCount} lần).`);
+    if ((me.mass.longestStreak ?? 0) >= 2) massParts.push(`Chuỗi dài nhất: ${me.mass.longestStreak} ngày liên tiếp.`);
+    if ((me.mass.liturgyRoles ?? 0) > 0) massParts.push(`Phục vụ phụng vụ ${me.mass.liturgyRoles} lượt.`);
     if (c.massAvg !== null) {
       const diff = Math.round((me.mass.checkedIn - c.massAvg) * 10) / 10;
       massParts.push(
@@ -124,6 +362,7 @@ export function buildPersonalStory(d: WrappedDto): WrappedStoryResult {
     } else {
       dutyCopy += ".";
     }
+    if (me.duty.bestPartner) dutyCopy += ` Chiến hữu trực chung nhiều nhất: ${me.duty.bestPartner.name} (${me.duty.bestPartner.weeks} tuần).`;
     if (me.duty.redoCount === 0 && me.duty.reviewed > 0) dutyCopy += " Không phải trực lại lần nào — quá gọn!";
     else if (me.duty.redoCount > 0) dutyCopy += ` Có ${me.duty.redoCount} lần được nhắc trực lại để giữ nhà sạch hơn.`;
   }
@@ -167,9 +406,14 @@ export function buildPersonalStory(d: WrappedDto): WrappedStoryResult {
   const spiritBits: string[] = [];
   if (sp.spiritualLogs > 0) spiritBits.push(`${sp.spiritualLogs} ngày ghi nhật ký Hái Lộc / Mân Côi / Xét mình`);
   if (sp.rosaryDecades > 0) spiritBits.push(`${sp.rosaryDecades} chục kinh Mân Côi`);
+  if ((sp.prayersAmened ?? 0) > 0) spiritBits.push(`${sp.prayersAmened} lượt hiệp ý cầu nguyện`);
   if (sp.photosUploaded > 0) spiritBits.push(`${sp.photosUploaded} tấm ảnh khoảnh khắc`);
-  if (sp.forumPosts > 0) spiritBits.push(`${sp.forumPosts} bài diễn đàn`);
+  if ((sp.videosUploaded ?? 0) > 0) spiritBits.push(`${sp.videosUploaded} video`);
+  if (sp.forumPosts > 0 || (sp.forumComments ?? 0) > 0) spiritBits.push(`${sp.forumPosts} bài / ${sp.forumComments ?? 0} bình luận diễn đàn`);
   if (sp.wishesSent > 0 || sp.wishesReceived > 0) spiritBits.push(`gửi ${sp.wishesSent} / nhận ${sp.wishesReceived} lời chúc`);
+  if ((sp.secretSantaRounds ?? 0) > 0) spiritBits.push(`${sp.secretSantaRounds} mùa Thiên Thần Hộ Mệnh`);
+  if ((sp.huntClaims ?? 0) > 0) spiritBits.push(`tìm thấy ${sp.huntClaims} báu vật 3D`);
+  if ((sp.eventTripsCount ?? 0) > 0) spiritBits.push(`tham gia ${sp.eventTripsCount} chuyến đi / quỹ sự kiện`);
   if (sp.quizAttempts > 0) spiritBits.push(`${sp.quizAttempts} lượt đố vui${sp.quizBestPct !== null ? ` (cao nhất ${sp.quizBestPct}%)` : ""}`);
   const spiritCopy = spiritBits.length
     ? `Bạn đã đóng góp: ${spiritBits.join(" · ")}.${sp.mostActiveMonth ? ` Tháng năng nổ nhất của bạn là tháng ${sp.mostActiveMonth}.` : ""}`
@@ -179,11 +423,13 @@ export function buildPersonalStory(d: WrappedDto): WrappedStoryResult {
   const nudges: string[] = [];
 
   if (me.mass.checkedIn >= (c.massAvg ?? 1) && me.mass.checkedIn > 0) highlights.push(`Đi lễ đều đặn (${me.mass.checkedIn} lần).`);
+  if ((me.mass.longestStreak ?? 0) >= 3) highlights.push(`Chuỗi đi lễ liên tiếp ${me.mass.longestStreak} ngày.`);
   if (me.attendance.ratePct !== null && me.attendance.ratePct >= 85) highlights.push(`Chuyên cần sự kiện ${me.attendance.ratePct}%.`);
   if (me.duty.avgScore !== null && me.duty.avgScore >= 8) highlights.push(`Điểm trực nhật ấn tượng (${me.duty.avgScore}/10).`);
   if (me.finance.duesCount > 0 && me.finance.paidLateCount === 0 && me.finance.duesOwedVnd === 0) highlights.push("Đóng quỹ đúng hạn 100%.");
   if (me.finance.donationsTotalVnd > 0) highlights.push(`Ủng hộ cộng đoàn ${fmtVnd(me.finance.donationsTotalVnd)}.`);
   if (me.academic.hasScholarship) highlights.push("Đạt học bổng trong năm.");
+  if ((me.conduct.doorHelpedCount ?? 0) > 0) highlights.push(`Để cửa giúp anh em ${me.conduct.doorHelpedCount} lần.`);
   if (me.conduct.meritPoints > 0) highlights.push(`Tích lũy +${me.conduct.meritPoints} điểm thi đua.`);
   if (me.conduct.disciplineCount === 0 && me.attendance.total > 0) highlights.push("Giữ kỷ luật rất tốt, không có vi phạm.");
   if (!highlights.length) highlights.push("Đã đồng hành cùng mái nhà Lưu Xá Phanxicô suốt một năm!");
@@ -212,20 +458,30 @@ export function buildCommunityStory(d: WrappedDto): CommunityStoryResult {
   const { community: cm } = d;
   const f = cm.finance;
   const netLabel = f.netVnd >= 0 ? `thặng dư ${fmtVnd(f.netVnd)}` : `thâm hụt ${fmtVnd(Math.abs(f.netVnd))}`;
+  const highlights = [
+    `${cm.photosCount.toLocaleString("vi-VN")} ảnh${(cm.videosCount ?? 0) > 0 ? ` & ${cm.videosCount} video` : ""} trong ${cm.albumsCount} album cộng đoàn.`,
+    `${cm.articlesPublished} bài viết, ${cm.forumPosts} chủ đề${(cm.forumComments ?? 0) > 0 ? ` & ${cm.forumComments} bình luận` : ""} diễn đàn.`,
+    `${cm.celebrationWishes} lời chúc sinh nhật / Bổn mạng${(cm.pollVotes ?? 0) > 0 ? ` · ${cm.pollVotes} lượt bình chọn` : ""}.`,
+  ];
+  if ((cm.secretSantaRounds ?? 0) > 0 || (cm.eventTripsCount ?? 0) > 0) {
+    highlights.push(`${cm.secretSantaRounds ?? 0} mùa Thiên Thần Hộ Mệnh · ${cm.eventTripsCount ?? 0} quỹ chuyến đi / sự kiện.`);
+  }
+  if ((cm.maintenanceResolved ?? 0) > 0 || (cm.doorHelpedTotal ?? 0) > 0) {
+    highlights.push(`${cm.maintenanceResolved ?? 0} sự cố đã xử lý · ${cm.doorHelpedTotal ?? 0} lượt để cửa giúp nhau.`);
+  }
+  highlights.push(`${cm.quizAttempts} lượt đố vui${(cm.huntClaims ?? 0) > 0 ? ` · ${cm.huntClaims} báu vật 3D` : ""} & ${cm.dogsInteractions.toLocaleString("vi-VN")} lượt cưng a Bính / a Long.`);
+  if (cm.topLocalPlace) {
+    highlights.push(`Địa điểm được yêu thích nhất quanh nhà: “${cm.topLocalPlace.name}” (${cm.topLocalPlace.helpfulCount} lượt hữu ích).`);
+  }
   return {
     headline: `Một năm ${d.year} rộn ràng với ${cm.activeMembers} anh em dưới mái nhà chung${cm.newMembers > 0 ? ` và ${cm.newMembers} tân thành viên` : ""}.`,
     financeCopy: `Quỹ nhà thu ${fmtVnd(f.totalInVnd)} (trong đó thu quỹ ${fmtVnd(f.duesCollectedVnd)}, ủng hộ ${fmtVnd(f.donationsVnd)}) và chi ${fmtVnd(f.totalOutVnd)} — ${netLabel}. Toàn bộ tính trên quỹ chung, không gộp quỹ sự kiện riêng.`,
-    faithCopy: `Cả nhà đã có ${cm.massCheckins.toLocaleString("vi-VN")} lượt check-in Thánh lễ, dâng ${cm.prayerIntentions} ý cầu nguyện với ${cm.prayerAmens.toLocaleString("vi-VN")} lượt hiệp thông và ${cm.rosaryDecades.toLocaleString("vi-VN")} chục kinh Mân Côi.`,
+    faithCopy: `Cả nhà đã có ${cm.massCheckins.toLocaleString("vi-VN")} lượt check-in Thánh lễ${(cm.liturgyAssignments ?? 0) > 0 ? ` (${cm.liturgyAssignments} lượt phục vụ phụng vụ)` : ""}, dâng ${cm.prayerIntentions} ý cầu nguyện với ${cm.prayerAmens.toLocaleString("vi-VN")} lượt hiệp thông và ${cm.rosaryDecades.toLocaleString("vi-VN")} chục kinh Mân Côi.`,
     communityCopy: `${cm.eventsCompleted} sự kiện hoàn tất (${cm.eventAttendances.toLocaleString("vi-VN")} lượt tham gia${cm.avgAttendanceRatePct !== null ? `, chuyên cần TB ${cm.avgAttendanceRatePct}%` : ""}), ${cm.dutyWeeks} tuần trực vệ sinh${cm.dutyAvgScore !== null ? ` (TB ${cm.dutyAvgScore}/10)` : ""}${cm.busiestMonth ? `. Tháng sôi nổi nhất: tháng ${cm.busiestMonth}` : ""}.`,
     academicCopy:
       cm.academicRecordsCount > 0
         ? `${cm.academicRecordsCount} bảng điểm được ghi nhận${cm.avgGpa4 !== null ? `, GPA trung bình toàn nhà ${cm.avgGpa4.toFixed(2)}/4` : ""}${cm.scholarshipCount > 0 ? ` và ${cm.scholarshipCount} lượt đạt học bổng` : ""}.`
         : "Chưa có nhiều bảng điểm được nộp trong năm — khuyến khích anh em cập nhật định kỳ!",
-    highlights: [
-      `${cm.photosCount.toLocaleString("vi-VN")} ảnh trong ${cm.albumsCount} album cộng đoàn.`,
-      `${cm.articlesPublished} bài viết & ${cm.forumPosts} chủ đề diễn đàn.`,
-      `${cm.celebrationWishes} lời chúc sinh nhật / Bổn mạng.`,
-      `${cm.quizAttempts} lượt đố vui & ${cm.dogsInteractions.toLocaleString("vi-VN")} lượt cưng a Bính / a Long.`,
-    ],
+    highlights: highlights.slice(0, 7),
   };
 }

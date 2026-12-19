@@ -1322,17 +1322,47 @@ const wrappedInsightTask: TaskDef<"community.wrapped_insight"> = {
     const r = await tx.query<{ data: Record<string, any> | null }>("SELECT app.fn_luuxa_wrapped($1) AS data", [input.year ?? null]);
     const w = r.rows[0]?.data;
     if (!w) throw forbidden("Bạn cần đăng nhập để phân tích Lưu Xá Wrapped.");
-    // Tuyệt đối KHÔNG gửi tên thật / thông tin cá nhân — chỉ gửi số liệu tổng hợp ẩn danh.
+    // Tuyệt đối KHÔNG gửi tên thật / thông tin cá nhân — loại bỏ tên đồng đội, người để cửa và nội dung status tự do.
+    const cleanMe = w.me
+      ? {
+          ...w.me,
+          duty: w.me.duty
+            ? {
+                ...w.me.duty,
+                bestPartner: w.me.duty.bestPartner ? { weeks: w.me.duty.bestPartner.weeks } : null,
+              }
+            : undefined,
+          conduct: w.me.conduct
+            ? {
+                ...w.me.conduct,
+                doorBuddy: w.me.conduct.doorBuddy ? { count: w.me.conduct.doorBuddy.count } : null,
+              }
+            : undefined,
+          spiritCommunity: w.me.spiritCommunity
+            ? {
+                ...w.me.spiritCommunity,
+                currentStatus: undefined,
+                topPhotos: undefined,
+              }
+            : undefined,
+        }
+      : undefined;
+    const cleanCommunity = w.community
+      ? {
+          ...w.community,
+          topPhotos: undefined,
+        }
+      : undefined;
     const safePayload =
       input.scope === "community"
-        ? { year: w.year, scope: "community", community: w.community }
-        : { year: w.year, scope: "personal", me: w.me, comparison: w.comparison };
+        ? { year: w.year, scope: "community", community: cleanCommunity }
+        : { year: w.year, scope: "personal", me: cleanMe, comparison: w.comparison };
     const payloadStr = JSON.stringify(safePayload);
     const user = [
       input.scope === "community"
         ? "Bạn là người viết Recap cuối năm ấm áp, sắc sảo và minh bạch cho cộng đoàn sinh viên Công giáo Lưu Xá Phanxicô."
         : "Bạn là người đồng hành tâm lý, hài hước nhẹ nhàng và khích lệ khi viết Spotify-Wrapped cuối năm cho một thành viên Lưu Xá Phanxicô.",
-      "Nhiệm vụ: dựa ĐÚNG trên số liệu thật trong <du_lieu> (không bịa số mới, KHÔNG nhắc tới suất cơm), hãy:",
+      "Nhiệm vụ: dựa ĐÚNG trên số liệu thật trong <du_lieu> (không bịa số mới, KHÔNG nhắc tới suất cơm, có thể khai thác chuỗi ngày đi lễ, vai trò phụng vụ, số tuần trực cùng bạn, số lần để cửa giúp nhau, Thiên Thần Hộ Mệnh, săn báu vật 3D, bảo trì, chuyến đi, ảnh/video nếu > 0), hãy:",
       "- Đặt một danh hiệu năm thú vị (`personaTitle`).",
       "- Viết 1 câu tiêu đề cuốn hút (`headline`).",
       "- Viết 1 đoạn phân tích mạch lạc 3–4 câu (`storySummary`), so sánh rõ với mặt bằng chung nếu có trong `comparison`.",

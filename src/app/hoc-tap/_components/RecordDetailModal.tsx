@@ -154,7 +154,15 @@ export default function RecordDetailModal({
                 <div className="p-3 rounded-2xl bg-white border border-gray-100">
                   <span className="text-[10px] font-bold text-gray-400 uppercase">GPA tích lũy</span>
                   <div className="font-mono text-lg font-black text-gray-900">{r.cumulative ? fmtGpa(r.cumulative.gpa4) : "—"}</div>
-                  <span className="text-[10px] text-gray-500">{r.cumulative?.rank ?? "Sau khi nộp"}</span>
+                  <span className="text-[10px] text-gray-500 block">{r.cumulative?.rank ?? "Sau khi nộp"}</span>
+                  {r.cumulative?.creditsPassed !== undefined && (
+                    <span className="text-[10px] font-semibold text-gray-600 block mt-0.5">
+                      TL: {fmtScore(r.cumulative.creditsPassed, 1)} TC
+                      {(r.cumulative.failedCourses ?? 0) > 0 && (
+                        <span className="text-rose-600 font-bold"> • {r.cumulative.failedCourses} nợ</span>
+                      )}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -179,8 +187,29 @@ export default function RecordDetailModal({
                       {r.subjects.map((sub) => (
                         <tr key={sub.id} className="hover:bg-purple-50/20">
                           <td className="py-2 px-3 font-bold text-gray-900">
-                            {sub.name}
-                            {!sub.countsInGpa && sub.totalScore !== null && <span className="ml-1 text-[9px] font-semibold text-gray-400">(không tính GPA)</span>}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {sub.code && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-gray-100 text-gray-600 font-mono text-[9px] font-bold">
+                                  {sub.code}
+                                </span>
+                              )}
+                              <span>{sub.name}</span>
+                              {sub.isRetake && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-purple-100 text-purple-700 text-[9px] font-bold">
+                                  Học lại
+                                </span>
+                              )}
+                              {sub.resultType !== "graded" && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-sky-100 text-sky-700 text-[9px] font-bold">
+                                  {sub.resultType === "exempt" ? "Miễn" : sub.resultType === "pass" ? "Đạt" : "Không đạt"}
+                                </span>
+                              )}
+                              {(sub.excludeFromGpa || (!sub.countsInGpa && sub.totalScore !== null)) && sub.resultType === "graded" && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[9px] font-semibold">
+                                  Không tính GPA
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-2 px-2 text-center font-mono">{fmtScore(sub.credits, 1)}</td>
                           <td className="py-2 px-2 text-center font-mono text-purple-700 font-bold">
@@ -193,11 +222,22 @@ export default function RecordDetailModal({
                           </td>
                           <td className="py-2 px-2 text-center font-mono text-indigo-700 font-bold">
                             {fmtScore(sub.finalScore)}
+                            {sub.secondFinalScore !== null && (
+                              <span className="block text-[9px] font-semibold text-amber-600">L2: {fmtScore(sub.secondFinalScore)}</span>
+                            )}
                             {sub.finalWeightPct !== null && <span className="block text-[9px] font-normal text-gray-400">{sub.finalWeightPct}%</span>}
                           </td>
                           <td className="py-2 px-2 text-center font-mono font-black text-gray-900">
-                            {sub.totalScore === null ? <span className="text-[10px] font-semibold text-amber-600">Chưa đủ điểm</span> : fmtScore(sub.totalScore)}
-                            {sub.officialTotalScore !== null && <span className="block text-[9px] font-semibold text-gray-400">điểm trường</span>}
+                            {sub.resultType !== "graded" ? (
+                              <span className="text-[11px] font-bold text-sky-700">{sub.letterGrade ?? "—"}</span>
+                            ) : sub.totalScore === null ? (
+                              <span className="text-[10px] font-semibold text-amber-600">Chưa đủ điểm</span>
+                            ) : (
+                              fmtScore(sub.totalScore)
+                            )}
+                            {sub.resultType === "graded" && sub.officialTotalScore !== null && (
+                              <span className="block text-[9px] font-semibold text-gray-400">điểm trường</span>
+                            )}
                           </td>
                           <td className={cn("py-2 px-2 text-center font-mono font-bold", sub.isPass === false ? "text-rose-600" : "text-emerald-700")}>
                             {sub.letterGrade ?? "—"}

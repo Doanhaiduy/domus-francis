@@ -8,6 +8,9 @@ import type {
   AcademicRecordDto,
   AcademicRecordInput,
   AcademicSummaryDto,
+  BatchImportInput,
+  BatchImportResult,
+  CourseSuggestionDto,
   SaveRecordResult,
 } from "../types/academic";
 
@@ -43,4 +46,7 @@ export const academicApi = {
   remove: (id: string) => api.del<{ ok: true }>(`${RECORDS_KEY}/${id}`),
   act: (id: string, action: AcademicAction, reason?: string | null) =>
     api.post<{ record: AcademicRecordDto | null }>(`${RECORDS_KEY}/${id}/${action}`, { reason: reason ?? null }),
+  searchCourses: (universityId: string, q: string) =>
+    api.get<CourseSuggestionDto[]>(`${ACADEMIC_KEY}/courses?universityId=${encodeURIComponent(universityId)}&q=${encodeURIComponent(q)}`),
+  batchImport: (body: BatchImportInput) => api.post<BatchImportResult>(`${RECORDS_KEY}/batch`, body),
 };

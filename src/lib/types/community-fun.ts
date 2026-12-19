@@ -105,14 +105,36 @@ export interface WrappedConfigDto {
   canManage: boolean;
 }
 
+export interface WrappedPhotoDto {
+  fileId: string;
+  caption: string | null;
+  albumTitle: string;
+  likesCount: number;
+}
+
+export interface WrappedBadgeDto {
+  id: string;
+  emoji: string;
+  title: string;
+  desc: string;
+  color: string;
+}
+
 export interface WrappedDto {
   year: number;
   memberName: string;
   me: {
+    journey?: {
+      joinedOn: string | null;
+      daysInHouse: number | null;
+      currentRoom: string | null;
+    };
     mass: {
       checkedIn: number;
       approved: number;
       withPhoto: number;
+      longestStreak?: number;
+      liturgyRoles?: number;
       topChurch: string | null;
       topChurchCount: number;
     };
@@ -131,6 +153,7 @@ export interface WrappedDto {
       avgScore: number | null;
       bestScore: number | null;
       redoCount: number;
+      bestPartner?: { name: string; weeks: number } | null;
     };
     finance: {
       duesCount: number;
@@ -156,6 +179,9 @@ export interface WrappedDto {
       leaveTotal: number;
       lateReturnCount: number;
       overnightCount: number;
+      doorBuddy?: { name: string; count: number } | null;
+      doorHelpedCount?: number;
+      extensionsCount?: number;
       disciplineCount: number;
       meritPoints: number;
     };
@@ -163,14 +189,27 @@ export interface WrappedDto {
       spiritualLogs: number;
       rosaryDecades: number;
       prayersCreated: number;
+      prayersAmened?: number;
       photosUploaded: number;
+      videosUploaded?: number;
       forumPosts: number;
+      forumComments?: number;
+      forumReactionsReceived?: number;
+      pollVotes?: number;
       wishesSent: number;
       wishesReceived: number;
       quizAttempts: number;
       quizBestPct: number | null;
+      secretSantaRounds?: number;
+      secretSantaMessages?: number;
+      huntClaims?: number;
+      maintenanceCount?: number;
+      eventTripsCount?: number;
+      currentStatus?: { emoji: string; message: string; preset: string } | null;
+      topPhotos?: WrappedPhotoDto[];
       mostActiveMonth: number | null;
     };
+    monthlyActivity?: { month: number; count: number }[];
   };
   comparison: {
     activeMembersCount: number;
@@ -201,6 +240,7 @@ export interface WrappedDto {
       monthlyFlow: { month: number; inVnd: number; outVnd: number }[];
     };
     massCheckins: number;
+    liturgyAssignments?: number;
     prayerIntentions: number;
     prayerAmens: number;
     spiritualLogs: number;
@@ -216,11 +256,22 @@ export interface WrappedDto {
     scholarshipCount: number;
     albumsCount: number;
     photosCount: number;
+    videosCount?: number;
+    topPhotos?: WrappedPhotoDto[];
     topAlbum: { id: string; title: string; likesCount: number; photosCount: number } | null;
     articlesPublished: number;
     forumPosts: number;
+    forumComments?: number;
+    pollVotes?: number;
     celebrationWishes: number;
     quizAttempts: number;
+    secretSantaRounds?: number;
+    secretSantaMessages?: number;
+    eventTripsCount?: number;
+    maintenanceResolved?: number;
+    huntClaims?: number;
+    doorHelpedTotal?: number;
     dogsInteractions: number;
+    topLocalPlace?: { name: string; category: string; helpfulCount: number } | null;
   };
 }

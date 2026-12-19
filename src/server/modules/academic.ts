@@ -7,11 +7,14 @@ import type {
   AcademicRecordDto,
   AcademicStatus,
   AcademicSummaryDto,
+  CourseSuggestionDto,
   GoalsVisibility,
+  GradeResultType,
+  GradeScaleDto,
   SemesterDto,
   SubjectDto,
 } from "@/lib/types/academic";
-import type { RecordInput } from "./academic-schema";
+import type { BatchImportInput, RecordInput } from "./academic-schema";
 
 // =====================================================================
 // Học tập — mọi quyền đọc/ghi do RLS + trigger của DB quyết định:
@@ -58,8 +61,8 @@ const SEMESTER_COLS = `s.id AS sem_id, s.code AS sem_code, s.name AS sem_name, s
        y.code AS year_code, (app.local_today() BETWEEN s.starts_on AND s.ends_on) AS sem_is_current`;
 
 export async function getMeta(tx: Tx): Promise<AcademicMetaDto> {
-  // Gộp các truy vấn độc lập (học kỳ, trường, thang điểm mặc định, hồ sơ của tôi): 1 vòng mạng thay vì 4
-  const [semR, uniR, scaleR, meR] = await batch(tx, [
+  // Gộp các truy vấn độc lập (học kỳ, trường, mọi thang điểm đang hiệu lực, hồ sơ của tôi): 1 vòng mạng
+  const [semR, uniR, scalesR, meR] = await batch(tx, [
     // Học kỳ đã bắt đầu (không nhập điểm cho học kỳ tương lai) — mới nhất trước
     [
       `SELECT ${SEMESTER_COLS}
@@ -69,20 +72,28 @@ export async function getMeta(tx: Tx): Promise<AcademicMetaDto> {
     ],
     ["SELECT id, code, name, short_name FROM universities WHERE deleted_at IS NULL AND is_active ORDER BY name"], // trường "Tạm ẩn" không hiện trong danh sách chọn
     [
-      `SELECT id, name, max_score, process_weight_pct, final_weight_pct FROM grade_scales
-        WHERE id = app.fn_scale_for(NULL, app.local_today())`,
+      `SELECT id, university_id, name, max_score, process_weight_pct, final_weight_pct
+         FROM grade_scales
+        WHERE is_active
+          AND effective_from <= app.local_today()
+          AND (effective_to IS NULL OR effective_to > app.local_today())
+        ORDER BY (university_id IS NOT NULL) DESC, effective_from DESC`,
     ],
     ["SELECT m.id, m.full_name FROM members m WHERE m.id = app.current_member_id()"],
   ]);
   const semesters = semR.rows.map(toSemester);
   const universities = uniR.rows.map((u) => ({ id: u.id, code: u.code, name: u.name, shortName: u.short_name }));
-  const scaleRow = scaleR.rows[0];
+  const scaleRows = scalesR.rows;
+  const scaleIds = scaleRows.map((s) => s.id as string);
   const me = meR.rows[0];
 
-  // Gộp các truy vấn cần id thang điểm / id thành viên (bậc điểm, xếp loại, hồ sơ sinh viên): 1 vòng mạng thay vì 3
   const [bands, ranks, profileRows] = await batchRows(tx, [
-    scaleRow ? ["SELECT letter, min_score, gpa_points, is_pass FROM grade_scale_bands WHERE scale_id = $1 ORDER BY min_score DESC", [scaleRow.id]] : null,
-    scaleRow ? ["SELECT label_vi, min_gpa4 FROM grade_rank_bands WHERE scale_id = $1 ORDER BY min_gpa4 DESC", [scaleRow.id]] : null,
+    scaleIds.length
+      ? ["SELECT scale_id, letter, min_score, gpa_points, is_pass FROM grade_scale_bands WHERE scale_id = ANY($1::uuid[]) ORDER BY min_score DESC", [scaleIds]]
+      : null,
+    scaleIds.length
+      ? ["SELECT scale_id, label_vi, min_gpa4 FROM grade_rank_bands WHERE scale_id = ANY($1::uuid[]) ORDER BY min_gpa4 DESC", [scaleIds]]
+      : null,
     me
       ? [
           `SELECT university_id, major, student_code FROM student_profiles
@@ -91,17 +102,28 @@ export async function getMeta(tx: Tx): Promise<AcademicMetaDto> {
         ]
       : null,
   ]);
-  let defaultScale: AcademicMetaDto["defaultScale"] = null;
-  if (scaleRow) {
-    defaultScale = {
-      id: scaleRow.id,
-      name: scaleRow.name,
-      maxScore: Number(scaleRow.max_score),
-      processWeightPct: scaleRow.process_weight_pct,
-      finalWeightPct: scaleRow.final_weight_pct,
-      bands: bands.map((b) => ({ letter: b.letter, minScore: Number(b.min_score), gpaPoints: Number(b.gpa_points), isPass: b.is_pass })),
-      ranks: ranks.map((r) => ({ label: r.label_vi, minGpa4: Number(r.min_gpa4) })),
-    };
+
+  const toScaleDto = (s: Record<string, any>): GradeScaleDto => ({
+    id: s.id,
+    name: s.name,
+    maxScore: Number(s.max_score),
+    processWeightPct: s.process_weight_pct,
+    finalWeightPct: s.final_weight_pct,
+    bands: bands
+      .filter((b) => b.scale_id === s.id)
+      .map((b) => ({ letter: b.letter, minScore: Number(b.min_score), gpaPoints: Number(b.gpa_points), isPass: b.is_pass })),
+    ranks: ranks
+      .filter((r) => r.scale_id === s.id)
+      .map((r) => ({ label: r.label_vi, minGpa4: Number(r.min_gpa4) })),
+  });
+
+  const defaultRow = scaleRows.find((s) => s.university_id === null) ?? scaleRows[0] ?? null;
+  const defaultScale: AcademicMetaDto["defaultScale"] = defaultRow ? toScaleDto(defaultRow) : null;
+  const scalesByUniversity: Record<string, GradeScaleDto> = {};
+  for (const s of scaleRows) {
+    if (s.university_id && !scalesByUniversity[s.university_id]) {
+      scalesByUniversity[s.university_id] = toScaleDto(s);
+    }
   }
 
   const profile = me ? profileRows[0] : null;
@@ -110,6 +132,7 @@ export async function getMeta(tx: Tx): Promise<AcademicMetaDto> {
     semesters,
     universities,
     defaultScale,
+    scalesByUniversity,
     profile: profile ? { universityId: profile.university_id, major: profile.major, studentCode: profile.student_code } : null,
     me: me ? { memberId: me.id, fullName: me.full_name } : null,
   };
@@ -129,6 +152,7 @@ const RECORD_SELECT = `
          ar.has_scholarship, ar.scholarship_note, ar.no_evidence, ar.updated_at,
          snap.gpa10, snap.gpa4, snap.rank_label, snap.credits_attempted, snap.credits_passed, snap.failed_courses,
          cum.gpa10 AS cum_gpa10, cum.gpa4 AS cum_gpa4, cum.rank_label AS cum_rank,
+         cum.credits_attempted AS cum_cr_att, cum.credits_passed AS cum_cr_pass, cum.failed_courses AS cum_failed,
          pv.g10 AS pv_gpa10, pv.g4 AS pv_gpa4, pv.att AS pv_att, pv.pas AS pv_pas, pv.failed AS pv_failed, pv.incomplete AS pv_incomplete,
          (SELECT rb.label_vi FROM grade_rank_bands rb
            WHERE rb.scale_id = ar.scale_id AND pv.g4_raw IS NOT NULL AND rb.min_gpa4 <= pv.g4_raw
@@ -157,7 +181,7 @@ const RECORD_SELECT = `
         FROM (SELECT COALESCE(SUM(g.credits) FILTER (WHERE g.counts_in_gpa), 0) AS att,
                      COALESCE(SUM(g.credits) FILTER (WHERE g.counts_in_gpa AND g.is_pass), 0) AS pas,
                      COUNT(*) FILTER (WHERE g.is_pass = false) AS failed,
-                     COUNT(*) FILTER (WHERE g.total_score IS NULL) AS incomplete,
+                     COUNT(*) FILTER (WHERE g.result_type = 'graded' AND g.total_score IS NULL) AS incomplete,
                      COALESCE(SUM(g.total_score * g.credits) FILTER (WHERE g.counts_in_gpa), 0) AS w10,
                      COALESCE(SUM((CASE WHEN gs.gpa4_mode = 'linear' THEN g.total_score / gs.max_score * 4 ELSE g.gpa_points END) * g.credits)
                               FILTER (WHERE g.counts_in_gpa), 0) AS w4
@@ -172,9 +196,11 @@ const RECORD_SELECT = `
     LEFT JOIN study_goals sg ON sg.member_id = ar.member_id AND sg.semester_id = ar.semester_id
     LEFT JOIN LATERAL (
       SELECT json_agg(json_build_object(
-               'id', g.id, 'courseId', g.course_id, 'name', c.name, 'credits', g.credits,
-               'processScore', g.process_score, 'midtermScore', g.midterm_score, 'finalScore', g.final_score, 'officialTotalScore', g.official_total_score,
+               'id', g.id, 'courseId', g.course_id, 'code', c.code, 'name', c.name, 'credits', g.credits,
+               'processScore', g.process_score, 'midtermScore', g.midterm_score, 'finalScore', g.final_score,
+               'secondFinalScore', g.second_final_score, 'officialTotalScore', g.official_total_score,
                'processWeightPct', g.process_weight_pct, 'midtermWeightPct', g.midterm_weight_pct, 'finalWeightPct', g.final_weight_pct,
+               'resultType', g.result_type, 'excludeFromGpa', g.exclude_from_gpa, 'isRetake', g.is_retake,
                'totalScore', g.total_score, 'letterGrade', g.letter_grade, 'gpaPoints', g.gpa_points,
                'isPass', g.is_pass, 'countsInGpa', g.counts_in_gpa) ORDER BY g.created_at, g.id) AS items
         FROM grade_records g JOIN courses c ON c.id = g.course_id
@@ -189,15 +215,20 @@ function toRecord(r: Record<string, any>, canVerify: boolean): AcademicRecordDto
     (s): SubjectDto => ({
       id: s.id,
       courseId: s.courseId,
+      code: s.code ?? null,
       name: s.name,
       credits: Number(s.credits),
       processScore: num(s.processScore),
       midtermScore: num(s.midtermScore),
       finalScore: num(s.finalScore),
+      secondFinalScore: num(s.secondFinalScore),
       officialTotalScore: num(s.officialTotalScore),
       processWeightPct: num(s.processWeightPct),
       midtermWeightPct: num(s.midtermWeightPct),
       finalWeightPct: num(s.finalWeightPct),
+      resultType: (s.resultType ?? "graded") as GradeResultType,
+      excludeFromGpa: !!s.excludeFromGpa,
+      isRetake: !!s.isRetake,
       totalScore: num(s.totalScore),
       letterGrade: s.letterGrade ?? null,
       gpaPoints: num(s.gpaPoints),
@@ -237,7 +268,17 @@ function toRecord(r: Record<string, any>, canVerify: boolean): AcademicRecordDto
     creditsAttempted: Number(snap ? r.credits_attempted : r.pv_att) || 0,
     creditsPassed: Number(snap ? r.credits_passed : r.pv_pas) || 0,
     failedCourses: Number(snap ? r.failed_courses : r.pv_failed) || 0,
-    cumulative: r.cum_gpa4 !== null && r.cum_gpa4 !== undefined ? { gpa10: num(r.cum_gpa10), gpa4: num(r.cum_gpa4), rank: r.cum_rank ?? null } : null,
+    cumulative:
+      r.cum_gpa4 !== null && r.cum_gpa4 !== undefined
+        ? {
+            gpa10: num(r.cum_gpa10),
+            gpa4: num(r.cum_gpa4),
+            rank: r.cum_rank ?? null,
+            creditsAttempted: num(r.cum_cr_att) ?? 0,
+            creditsPassed: num(r.cum_cr_pass) ?? 0,
+            failedCourses: num(r.cum_failed) ?? 0,
+          }
+        : null,
     subjects,
     incompleteCount: Number(r.pv_incomplete) || 0,
     evidence: r.evidence_file_id ? { fileId: r.evidence_file_id, mime: r.evidence_mime ?? null } : null,
@@ -335,13 +376,31 @@ async function ensureNoDuplicate(tx: Tx, memberId: string, semesterId: string, e
   }
 }
 
-/** Tìm môn theo tên đã chuẩn hóa (bỏ dấu) trong trường; chưa có thì tạo (courses__insert cho mọi thành viên). */
-async function resolveCourse(tx: Tx, universityId: string, name: string, credits: number): Promise<string> {
+/** Tìm môn theo mã học phần (nếu có) hoặc tên đã chuẩn hóa (bỏ dấu) trong trường; chưa có thì tạo.
+ *  Không bao giờ UPDATE courses dưới luuxa_app để tôn trọng trg_courses__guard (BR-ACAD-18). */
+async function resolveCourse(tx: Tx, universityId: string, name: string, credits: number, code?: string | null): Promise<string> {
+  const cleanCode = code ? code.trim().toUpperCase() : null;
+  if (cleanCode) {
+    const byCode = (
+      await tx.query<{ id: string }>(
+        "SELECT id FROM courses WHERE university_id = $1 AND upper(code) = $2 LIMIT 1",
+        [universityId, cleanCode]
+      )
+    ).rows[0];
+    if (byCode) return byCode.id;
+  }
+  const byName = (
+    await tx.query<{ id: string }>(
+      "SELECT id FROM courses WHERE university_id = $1 AND name_norm = app.norm_text($2) LIMIT 1",
+      [universityId, name]
+    )
+  ).rows[0];
+  if (byName) return byName.id;
   const ins = (
     await tx.query<{ id: string }>(
-      `INSERT INTO courses (university_id, name, default_credits) VALUES ($1, $2, $3)
+      `INSERT INTO courses (university_id, code, name, default_credits) VALUES ($1, $2, $3, $4)
        ON CONFLICT ON CONSTRAINT ux_courses__university_name DO NOTHING RETURNING id`,
-      [universityId, name, credits >= 0.5 ? credits : null]
+      [universityId, cleanCode, name, credits >= 0.5 ? credits : null]
     )
   ).rows[0];
   if (ins) return ins.id;
@@ -352,34 +411,79 @@ async function resolveCourse(tx: Tx, universityId: string, name: string, credits
   return found.id;
 }
 
+/** Gợi ý môn học theo trường cho autocomplete. */
+export async function searchCourses(tx: Tx, universityId: string, q: string): Promise<CourseSuggestionDto[]> {
+  const term = q.trim();
+  const rows = (
+    await tx.query<{
+      id: string;
+      code: string | null;
+      name: string;
+      default_credits: string | null;
+      excluded_from_gpa: boolean;
+    }>(
+      `SELECT id, code, name, default_credits, excluded_from_gpa
+         FROM courses
+        WHERE university_id = $1
+          AND ($2 = '' OR name_norm LIKE '%' || app.norm_text($2) || '%' OR upper(COALESCE(code, '')) LIKE '%' || upper($2) || '%')
+        ORDER BY name ASC
+        LIMIT 20`,
+      [universityId, term]
+    )
+  ).rows;
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    defaultCredits: r.default_credits !== null ? Number(r.default_credits) : null,
+    excludedFromGpa: !!r.excluded_from_gpa,
+  }));
+}
+
 async function syncSubjects(tx: Tx, recordId: string, universityId: string, subjects: RecordInput["subjects"], force: boolean) {
   const seen = new Map<string, string>();
   const keep: string[] = [];
   for (const s of subjects) {
-    const courseId = await resolveCourse(tx, universityId, s.name, s.credits);
+    const courseId = await resolveCourse(tx, universityId, s.name, s.credits, s.code);
     if (seen.has(courseId)) {
       throw new ApiError(400, "DUPLICATE_SUBJECT", `Môn "${s.name}" bị nhập trùng với "${seen.get(courseId)}".`);
     }
     seen.set(courseId, s.name);
     keep.push(courseId);
+    const resultType = s.resultType ?? "graded";
+    const excludeFromGpa = !!s.excludeFromGpa;
+    const isRetake = !!s.isRetake;
     // Chỉ ghi điểm thành phần; total/letter/gpa_points/is_pass/counts_in_gpa do trigger DB tính.
     await tx.query(
-      `INSERT INTO grade_records (record_id, course_id, credits, process_score, midterm_score, final_score, official_total_score, process_weight_pct, midterm_weight_pct, final_weight_pct)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `INSERT INTO grade_records (
+         record_id, course_id, credits,
+         process_score, midterm_score, final_score, second_final_score, official_total_score,
+         process_weight_pct, midterm_weight_pct, final_weight_pct,
+         result_type, exclude_from_gpa, is_retake
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        ON CONFLICT (record_id, course_id) DO UPDATE
           SET credits = EXCLUDED.credits,
               process_score = EXCLUDED.process_score,
               midterm_score = EXCLUDED.midterm_score,
               final_score = EXCLUDED.final_score,
+              second_final_score = EXCLUDED.second_final_score,
               official_total_score = EXCLUDED.official_total_score,
               process_weight_pct = EXCLUDED.process_weight_pct,
               midterm_weight_pct = EXCLUDED.midterm_weight_pct,
-              final_weight_pct = EXCLUDED.final_weight_pct
-        WHERE $11::boolean
-           OR (grade_records.credits, grade_records.process_score, grade_records.midterm_score, grade_records.final_score, grade_records.official_total_score,
-               grade_records.process_weight_pct, grade_records.midterm_weight_pct, grade_records.final_weight_pct)
-              IS DISTINCT FROM (EXCLUDED.credits, EXCLUDED.process_score, EXCLUDED.midterm_score, EXCLUDED.final_score, EXCLUDED.official_total_score,
-                                EXCLUDED.process_weight_pct, EXCLUDED.midterm_weight_pct, EXCLUDED.final_weight_pct)`,
+              final_weight_pct = EXCLUDED.final_weight_pct,
+              result_type = EXCLUDED.result_type,
+              exclude_from_gpa = EXCLUDED.exclude_from_gpa,
+              is_retake = EXCLUDED.is_retake
+        WHERE $15::boolean
+           OR (grade_records.credits, grade_records.process_score, grade_records.midterm_score, grade_records.final_score,
+               grade_records.second_final_score, grade_records.official_total_score,
+               grade_records.process_weight_pct, grade_records.midterm_weight_pct, grade_records.final_weight_pct,
+               grade_records.result_type, grade_records.exclude_from_gpa, grade_records.is_retake)
+              IS DISTINCT FROM (EXCLUDED.credits, EXCLUDED.process_score, EXCLUDED.midterm_score, EXCLUDED.final_score,
+                                EXCLUDED.second_final_score, EXCLUDED.official_total_score,
+                                EXCLUDED.process_weight_pct, EXCLUDED.midterm_weight_pct, EXCLUDED.final_weight_pct,
+                                EXCLUDED.result_type, EXCLUDED.exclude_from_gpa, EXCLUDED.is_retake)`,
       [
         recordId,
         courseId,
@@ -387,15 +491,81 @@ async function syncSubjects(tx: Tx, recordId: string, universityId: string, subj
         s.processScore ?? null,
         s.midtermScore ?? null,
         s.finalScore ?? null,
+        s.secondFinalScore ?? null,
         s.officialTotalScore ?? null,
         s.processWeightPct ?? null,
         s.midtermWeightPct ?? null,
         s.finalWeightPct ?? null,
+        resultType,
+        excludeFromGpa,
+        isRetake,
         force,
       ]
     );
   }
   await tx.query("DELETE FROM grade_records WHERE record_id = $1 AND NOT (course_id = ANY($2::uuid[]))", [recordId, keep]);
+}
+
+/** Nhập / cập nhật một học kỳ trong luồng nhập hàng loạt (gọi mỗi học kỳ một transaction riêng). */
+export async function importOneSemester(
+  tx: Tx,
+  meta: Pick<BatchImportInput, "universityId" | "major" | "studentCode" | "noEvidence" | "submit" | "skipExisting">,
+  semItem: BatchImportInput["semesters"][number]
+): Promise<{ status: "created" | "updated" | "skipped"; recordId?: string; label: string; message?: string }> {
+  const memberId = await currentMemberId(tx);
+  const sem = await semesterLabel(tx, semItem.semesterId);
+  const existing = (
+    await tx.query<{ id: string; status: AcademicStatus; university_id: string }>(
+      "SELECT id, status::text AS status, university_id FROM academic_records WHERE member_id = $1 AND semester_id = $2 FOR UPDATE",
+      [memberId, semItem.semesterId]
+    )
+  ).rows[0];
+
+  if (existing) {
+    if (existing.status === "submitted" || existing.status === "verified") {
+      return {
+        status: "skipped",
+        recordId: existing.id,
+        label: sem.label,
+        message: existing.status === "verified" ? "Bảng điểm đã xác minh — bỏ qua." : "Bảng điểm đang chờ xác minh — bỏ qua.",
+      };
+    }
+    if (meta.skipExisting) {
+      return { status: "skipped", recordId: existing.id, label: sem.label, message: "Đã có bản nháp — giữ nguyên." };
+    }
+    if (existing.status === "rejected") {
+      await tx.query("UPDATE academic_records SET status = 'draft' WHERE id = $1", [existing.id]);
+    }
+    const scaleChanged = meta.universityId !== existing.university_id;
+    await tx.query(
+      `UPDATE academic_records
+          SET university_id = $2,
+              scale_id = CASE WHEN $6::boolean THEN COALESCE(app.fn_scale_for($2, $7::date), scale_id) ELSE scale_id END,
+              major_snapshot = COALESCE($3, major_snapshot),
+              student_code_snapshot = COALESCE($4, student_code_snapshot),
+              no_evidence = $5
+        WHERE id = $1`,
+      [existing.id, meta.universityId, meta.major ?? null, meta.studentCode ?? null, !!meta.noEvidence, scaleChanged, sem.startsOn]
+    );
+    await syncSubjects(tx, existing.id, meta.universityId, semItem.subjects, scaleChanged);
+    if (meta.submit) {
+      await tx.query("UPDATE academic_records SET status = 'submitted' WHERE id = $1", [existing.id]);
+    }
+    return { status: "updated", recordId: existing.id, label: sem.label };
+  }
+
+  const created = (
+    await tx.query<{ id: string }>(
+      `INSERT INTO academic_records (member_id, semester_id, university_id, major_snapshot, student_code_snapshot, no_evidence)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [memberId, semItem.semesterId, meta.universityId, meta.major ?? null, meta.studentCode ?? null, !!meta.noEvidence]
+    )
+  ).rows[0];
+  await syncSubjects(tx, created.id, meta.universityId, semItem.subjects, false);
+  if (meta.submit) {
+    await tx.query("UPDATE academic_records SET status = 'submitted' WHERE id = $1", [created.id]);
+  }
+  return { status: "created", recordId: created.id, label: sem.label };
 }
 
 /** Minh chứng bảng điểm = media_attachments(academic_record, transcript); trigger kiểm bucket + người tải lên. */
