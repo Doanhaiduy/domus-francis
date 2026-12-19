@@ -244,7 +244,7 @@ export function CheckinBox({ d, onOpen, showAttendance = true }: { d: CalendarDa
             <Church className="w-4 h-4" /> Check-in đi lễ · {req.label}
           </span>
           <p className="text-[11px] text-amber-800/90 mt-0.5">
-            {req.evidenceRequired ? "Cần kèm ảnh minh chứng" : d.autoApprove ? "Không cần ảnh · xác nhận ngay khi gửi" : "Không cần ảnh minh chứng"} · hạn hết ngày{" "}
+            {d.autoApprove ? "Không bắt buộc ảnh · xác nhận ngay khi gửi" : "Không bắt buộc ảnh minh chứng"} · hạn hết ngày{" "}
             {dm(req.deadline)}
           </p>
         </div>
@@ -304,10 +304,23 @@ function AttendanceReview({ d }: { d: CalendarDayDetailDto }) {
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const missing = a.rows.filter((r) => !r.checkin);
+  const missing = a.rows.filter((r) => !r.checkin || r.checkin.status === "rejected");
   // "Duyệt tất cả": bản chờ duyệt không có cảnh báo, không phải của mình
   const quick = a.rows.filter((r) => r.checkin?.status === "submitted" && !r.flagged && !r.isMe);
   const flaggedPending = a.rows.filter((r) => r.checkin?.status === "submitted" && r.flagged).length;
+
+  const makeupMembers = async (memberIds: string[], label: string) => {
+    setBusy(memberIds.length === 1 ? `mk:${memberIds[0]}` : "mk:all");
+    try {
+      const r = await liturgyCalendarApi.makeup({ date: d.date, memberIds, note: "Check-in bù bởi người quản lý" });
+      await refreshLiturgy();
+      showToast("success", `Đã check-in bù cho ${r.count} thành viên (${label}).`);
+    } catch (e) {
+      showToast("error", errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const review = async (row: MassCheckinRowDto, status: "approved" | "rejected" | "submitted") => {
     if (!row.checkin) return;
@@ -363,6 +376,15 @@ function AttendanceReview({ d }: { d: CalendarDayDetailDto }) {
             <CheckCheck className="w-3.5 h-3.5" /> {busy === "all" ? "Đang duyệt…" : `Duyệt tất cả (${quick.length})`}
           </button>
         )}
+        {d.canMakeup && missing.length > 0 && (
+          <button
+            onClick={() => makeupMembers(missing.map((m) => m.memberId), dm(d.date))}
+            disabled={busy === "mk:all"}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-[#4d2dbf] text-white text-[11px] font-bold shadow-xs active:scale-95 transition disabled:opacity-60"
+          >
+            <Check className="w-3.5 h-3.5" /> {busy === "mk:all" ? "Đang check-in bù…" : `Check-in bù tất cả (${missing.length})`}
+          </button>
+        )}
       </div>
       {flaggedPending > 0 && <p className="text-[10px] text-orange-700">{flaggedPending} bản có cảnh báo không được duyệt nhanh — mở danh sách để xem từng bản.</p>}
       {open && (
@@ -399,6 +421,15 @@ function AttendanceReview({ d }: { d: CalendarDayDetailDto }) {
                   <span className={cn("shrink-0 px-1.5 py-0.5 rounded-md border text-[9px] font-bold", CHECKIN_STATUS_CLASS[r.checkin.status])}>
                     {r.checkin.status === "submitted" ? "Chờ duyệt" : r.checkin.autoApproved && r.checkin.status === "approved" ? "Tự xác nhận" : CHECKIN_STATUS_LABEL[r.checkin.status]}
                   </span>
+                )}
+                {d.canMakeup && (!r.checkin || r.checkin.status === "rejected") && (
+                  <button
+                    onClick={() => makeupMembers([r.memberId], r.name)}
+                    disabled={busy === `mk:${r.memberId}`}
+                    className="shrink-0 px-2 py-1 rounded-lg bg-purple-50 text-primary border border-purple-200 text-[10px] font-bold hover:bg-purple-100 disabled:opacity-60"
+                  >
+                    {busy === `mk:${r.memberId}` ? "Đang lưu…" : "Check-in bù"}
+                  </button>
                 )}
               </div>
               {r.checkin && (r.duplicateOf || r.warning) && (

@@ -97,5 +97,10 @@ export const liturgyCalendarApi = {
     api.post<MassBulkReviewResultDto>(`${BASE}/checkins/review-bulk`, { ids, status, note: note ?? null }),
   /** Báo cáo đi lễ (thành viên × ngày lễ) — dùng để xuất Excel */
   report: (from: string, to: string) => api.get<MassReportDto>(`${BASE}/report?from=${from}&to=${to}`),
+  /** Admin / Trưởng nhà check-in bù các tuần trước cho một hoặc nhiều thành viên */
+  makeup: (body: { date: string; memberIds: string[]; church?: string | null; note?: string | null }) =>
+    api.post<{ count: number; date: string }>(`${BASE}/checkins/makeup`, body),
+  /** Gửi nhắc check-in đi lễ hôm nay (in-app + Web Push + Zalo) */
+  remindToday: () => api.post<{ sent: number; isMassDay: boolean; zaloSent: boolean; zaloReason?: string | null }>(`${BASE}/checkins/remind`, {}),
   importLectionary: () => api.post<{ ok: true; entries: number; withText: number }>(`${BASE}/lectionary`),
 };

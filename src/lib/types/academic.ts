@@ -46,8 +46,12 @@ export interface SubjectDto {
   name: string;
   credits: number;
   processScore: number | null;
+  midtermScore: number | null;
   finalScore: number | null;
   officialTotalScore: number | null;
+  processWeightPct: number | null;
+  midtermWeightPct: number | null;
+  finalWeightPct: number | null;
   /** Các cột dưới do trigger DB tính theo thang điểm của bảng điểm */
   totalScore: number | null;
   letterGrade: string | null;
@@ -89,6 +93,8 @@ export interface AcademicRecordDto {
   /** Số môn chưa có điểm tổng kết (mới có điểm quá trình/giữa kỳ) */
   incompleteCount: number;
   evidence: { fileId: string; mime: string | null } | null;
+  /** true = sinh viên xác nhận không có hình ảnh bảng điểm minh chứng */
+  noEvidence: boolean;
   goals: { goals: string | null; difficulties: string | null; visibility: GoalsVisibility } | null;
   /** Yêu cầu phụ đạo đang mở (gắn vào bảng điểm học kỳ mới nhất của thành viên) */
   support: { id: string; subject: string; status: string } | null;
@@ -108,8 +114,12 @@ export interface SubjectInput {
   name: string;
   credits: number;
   processScore?: number | null;
+  midtermScore?: number | null;
   finalScore?: number | null;
   officialTotalScore?: number | null;
+  processWeightPct?: number | null;
+  midtermWeightPct?: number | null;
+  finalWeightPct?: number | null;
 }
 
 export interface AcademicRecordInput {
@@ -121,6 +131,7 @@ export interface AcademicRecordInput {
   scholarshipNote?: string | null;
   subjects: SubjectInput[];
   evidenceFileId?: string | null;
+  noEvidence?: boolean;
   goals?: string | null;
   difficulties?: string | null;
   goalsVisibility?: GoalsVisibility;

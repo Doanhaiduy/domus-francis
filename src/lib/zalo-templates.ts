@@ -26,6 +26,7 @@ export const ZALO_DEFAULT_LINK: Partial<Record<ZaloEventKey, string>> = {
   dues_reminder: "/thu-chi",
   facility_new: "/hau-can?tab=bao-hong",
   liturgy: "/lich-su-kien",
+  mass_checkin_reminder: "/phung-vu?tab=checkin",
   announcement: "/thong-bao",
   event_new: "/lich-su-kien",
   event_reminder: "/lich-su-kien",
@@ -102,6 +103,22 @@ export const ZALO_TEMPLATES: Record<ZaloEventKey, TemplateDef> = {
       LINK("lịch (ngày lễ, check-in đi lễ)", "/lich-su-kien"),
     ],
     default: ["⛪ {title}", "{body}", "👉 Xem: {link}"].join("\n"),
+  },
+  mass_checkin_reminder: {
+    placeholders: [
+      { name: "title", desc: "Tên lễ hôm nay", sample: "Chúa Nhật IV Mùa Vọng" },
+      { name: "occasion", desc: "Loại dịp", sample: "Chúa Nhật" },
+      { name: "date", desc: "Ngày lễ", sample: "20/12" },
+      { name: "deadline", desc: "Hạn check-in", sample: "22/12" },
+      LINK("trang Check-in đi lễ", "/phung-vu?tab=checkin"),
+    ],
+    default: [
+      "⛪ NHẮC CHECK-IN ĐI LỄ — {occasion} ({date})",
+      "{title}",
+      "Anh em dự Thánh lễ xong nhớ vào ứng dụng bấm check-in nhé (không bắt buộc chụp ảnh).",
+      "⏳ Hạn check-in: hết ngày {deadline}",
+      "👉 Check-in ngay: {link}",
+    ].join("\n"),
   },
   announcement: {
     placeholders: [

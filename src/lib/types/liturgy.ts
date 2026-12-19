@@ -167,6 +167,8 @@ export interface CalendarDayDetailDto extends CalendarDayDto {
   /** Lý do chưa/không check-in được (quá hạn, chưa tới ngày…) */
   checkinBlockedReason: string | null;
   canManage: boolean;
+  /** Admin / Trưởng nhà được phép check-in bù các tuần trước cho thành viên */
+  canMakeup: boolean;
   /** Thống kê check-in (người quản lý): danh sách thành viên + trạng thái */
   attendance: { expected: number; checkedIn: number; rejected: number; pending: number; rows: MassCheckinRowDto[] } | null;
   specialDetails: SpecialDayDto[];

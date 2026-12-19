@@ -65,7 +65,7 @@ export default function MassAttendanceSection({ month, canManage, onPickDay }: P
           <div className="min-w-0">
             <h3 className="text-base font-black text-gray-900">Check-in đi lễ trong tháng</h3>
             <p className="text-[11px] text-gray-500">
-              Chúa Nhật check-in không cần ảnh; lễ trọng, lễ Bổn mạng và ngày đặc biệt của nhà cần ảnh minh chứng · Bạn: {done}/{past.length} ngày đã qua
+              Không bắt buộc ảnh minh chứng · Hệ thống nhắc ~9h sáng Chúa Nhật / lễ trọng · Bạn: {done}/{past.length} ngày đã qua
             </p>
           </div>
         </div>
@@ -149,11 +149,13 @@ export default function MassAttendanceSection({ month, canManage, onPickDay }: P
                     <tr className="text-gray-500">
                       <th className="text-left font-bold p-2 sticky left-0 bg-white">Thành viên</th>
                       {report.days.map((d) => (
-                        <th key={d.date} className="font-bold p-2 text-center whitespace-nowrap" title={d.title}>
-                          {dm(d.date)}
-                          <span className="block text-[9px] font-medium text-gray-400">
-                            {d.checkedIn}/{d.expected}
-                          </span>
+                        <th key={d.date} className="font-bold p-2 text-center whitespace-nowrap" title={`${d.title} — bấm để xem / check-in bù`}>
+                          <button type="button" onClick={() => onPickDay(d.date)} className="hover:text-primary transition">
+                            {dm(d.date)}
+                            <span className="block text-[9px] font-medium text-gray-400">
+                              {d.checkedIn}/{d.expected}
+                            </span>
+                          </button>
                         </th>
                       ))}
                       <th className="font-bold p-2 text-center">Đã đi</th>
@@ -169,7 +171,17 @@ export default function MassAttendanceSection({ month, canManage, onPickDay }: P
                         {report.days.map((d, i) => {
                           const c = CELL_MARK[m.cells[i] ?? "na"];
                           return (
-                            <td key={d.date} className={cn("p-2 text-center font-black", c.cls, m.cells[i] === "na" && "bg-gray-50")} title={c.title}>
+                            <td
+                              key={d.date}
+                              onClick={() => (m.cells[i] === "none" || m.cells[i] === "rejected" || m.cells[i] === "open") && onPickDay(d.date)}
+                              className={cn(
+                                "p-2 text-center font-black",
+                                c.cls,
+                                m.cells[i] === "na" && "bg-gray-50",
+                                (m.cells[i] === "none" || m.cells[i] === "rejected" || m.cells[i] === "open") && "cursor-pointer hover:bg-purple-50"
+                              )}
+                              title={m.cells[i] === "none" || m.cells[i] === "rejected" ? `${c.title} — bấm để mở check-in bù` : c.title}
+                            >
                               {c.text}
                             </td>
                           );

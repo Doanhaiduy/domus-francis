@@ -10,6 +10,14 @@ const score = z
   .nullable()
   .optional();
 
+const weightPct = z
+  .number({ error: "Tỷ lệ % phải là số." })
+  .min(0, "Tỷ lệ % không được âm.")
+  .max(100, "Tỷ lệ % tối đa 100%.")
+  .transform((v) => Math.round(v * 100) / 100)
+  .nullable()
+  .optional();
+
 const optText = (max: number, label: string) =>
   z
     .string()
@@ -28,12 +36,20 @@ export const SubjectSchema = z
       .max(15, "Số tín chỉ tối đa 15.")
       .transform((v) => Math.round(v * 10) / 10),
     processScore: score,
+    midtermScore: score,
     finalScore: score,
     officialTotalScore: score,
+    processWeightPct: weightPct,
+    midtermWeightPct: weightPct,
+    finalWeightPct: weightPct,
   })
-  .refine((s) => s.processScore != null || s.finalScore != null || s.officialTotalScore != null, {
-    message: "Mỗi môn cần ít nhất một loại điểm (quá trình/giữa kỳ, cuối kỳ hoặc tổng kết chính thức).",
+  .refine((s) => s.processScore != null || s.midtermScore != null || s.finalScore != null || s.officialTotalScore != null, {
+    message: "Mỗi môn cần ít nhất một loại điểm (quá trình, giữa kỳ, cuối kỳ hoặc tổng kết chính thức).",
     path: ["finalScore"],
+  })
+  .refine((s) => (s.processWeightPct ?? 0) + (s.midtermWeightPct ?? 0) + (s.finalWeightPct ?? 0) <= 100, {
+    message: "Tổng tỷ lệ % của QT, GK và Cuối kỳ không được vượt quá 100%.",
+    path: ["finalWeightPct"],
   });
 
 export const RecordInputSchema = z.object({
@@ -45,6 +61,7 @@ export const RecordInputSchema = z.object({
   scholarshipNote: optText(500, "Ghi chú học bổng"),
   subjects: z.array(SubjectSchema).min(1, "Nhập ít nhất một môn học.").max(40, "Tối đa 40 môn trong một học kỳ."),
   evidenceFileId: zUuid.nullable().optional(),
+  noEvidence: z.boolean().optional().default(false),
   goals: optText(2000, "Nguyện vọng / mục tiêu"),
   difficulties: optText(2000, "Khó khăn"),
   goalsVisibility: z.enum(["private", "leadership", "community"]).optional().default("leadership"),

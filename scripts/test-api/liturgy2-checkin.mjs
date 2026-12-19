@@ -106,8 +106,8 @@ export async function run({ as, test, eq, ok, section, pgConfig }) {
       eq(dx.requirement.evidenceRequired, false);
       eq(dx.autoApprove, true, "ngày không cần ảnh + cấu hình bật ⇒ tự xác nhận");
       const dy = (await A.get(`/api/v1/liturgy/calendar/${Y}`)).json;
-      eq(dy.requirement.evidenceRequired, true);
-      eq(dy.autoApprove, false);
+      eq(dy.requirement.evidenceRequired, false, "v1.14.0: bỏ bắt buộc ảnh minh chứng");
+      eq(dy.autoApprove, true);
     });
 
     // Tổng kết tháng TRƯỚC khi check-in (để so phần tăng — các bộ kiểm thử khác có thể đã có dữ liệu trong tháng)
@@ -167,8 +167,8 @@ export async function run({ as, test, eq, ok, section, pgConfig }) {
       ids.tX = t1.json.id;
     });
 
-    await test("Ngày CẦN ảnh: luôn chờ duyệt (kể cả cấu hình bật); thiếu ảnh ⇒ 422", async () => {
-      eq(code(await checkin(C, Y)), "EVIDENCE_REQUIRED");
+    await test("Ngày lễ khác Chúa Nhật (v1.14.0 không bắt buộc ảnh): tắt tự xác nhận vẫn gửi được không cần ảnh", async () => {
+      eq((await setting(R, false)).status, 200);
       const c2 = await checkin(C, Y, { evidenceFileId: await upload(C, await blockImage(3303)) });
       eq(c2.json.status, "submitted");
       ids.cY = c2.json.id;
@@ -178,6 +178,7 @@ export async function run({ as, test, eq, ok, section, pgConfig }) {
       const r2 = await checkin(R, Y, { evidenceFileId: await upload(R, await blockImage(5505)) });
       eq(r2.json.status, "submitted");
       ids.rY = r2.json.id;
+      eq((await setting(R, true)).status, 200);
     });
 
     await test("Hàng đợi chờ duyệt nhiều ngày: chỉ người duyệt; có cờ ảnh trùng / sai ngày, đánh dấu bản của chính mình", async () => {
@@ -193,7 +194,7 @@ export async function run({ as, test, eq, ok, section, pgConfig }) {
       ok(by[ids.hX].duplicateOf, "ảnh của Trưởng nhà giống ảnh của C ⇒ phải có tên người có ảnh giống");
       ok(/Ảnh chụp ngày 5\/1\/2020/.test(by[ids.tX].warning ?? ""), by[ids.tX].warning);
       eq(by[ids.rY].isMe, true);
-      eq(by[ids.cY].evidenceRequired, true);
+      eq(by[ids.cY].evidenceRequired, false);
       eq(by[ids.cY].label, `${TITLE} cần ảnh`);
       eq(q.json.approvable, q.json.items.filter((i) => !i.flagged && !i.isMe).length);
       ok(q.json.total >= 6);
@@ -281,7 +282,7 @@ export async function run({ as, test, eq, ok, section, pgConfig }) {
       eq(r.status, 200, JSON.stringify(r.json).slice(0, 300));
       const di = (d) => r.json.days.findIndex((x) => x.date === d);
       ok(di(X) >= 0 && di(Y) >= 0, JSON.stringify(r.json.days.map((d) => d.date)));
-      eq(r.json.days[di(Y)].evidenceRequired, true);
+      eq(r.json.days[di(Y)].evidenceRequired, false);
       ok(r.json.members.every((m) => m.cells.length === r.json.days.length), "mỗi dòng đủ ô theo ngày");
       const cell = (m, d) => r.json.members.find((x) => x.memberId === m.id)?.cells[di(d)];
       eq(cell(mA, X), "approved");

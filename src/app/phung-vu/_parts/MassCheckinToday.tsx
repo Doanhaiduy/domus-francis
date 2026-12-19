@@ -57,7 +57,7 @@ export default function MassCheckinToday({ compact = false }: Props) {
           <p className="text-sm font-black text-gray-900">Hôm nay không có lễ bắt buộc check-in</p>
           <p className="text-[11px] text-gray-500">
             {n
-              ? `Lễ bắt buộc kế tiếp: ${WEEKDAY[n.weekday]} ${dmy(n.date)} · ${n.requirement!.label}${n.requirement!.evidenceRequired ? " (cần ảnh minh chứng)" : ""}. Check-in mở từ chiều hôm trước (lễ vọng).`
+              ? `Lễ bắt buộc kế tiếp: ${WEEKDAY[n.weekday]} ${dmy(n.date)} · ${n.requirement!.label} (không bắt buộc ảnh). Check-in mở từ chiều hôm trước (lễ vọng).`
               : "Bạn đã check-in đủ các ngày lễ còn hạn."}
           </p>
         </div>

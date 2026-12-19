@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { runDailyJobs, type DailySlot } from "@/server/cron/daily";
 import { dispatchOutbox } from "@/server/outbox";
 import { runStorageMonitor } from "@/server/cron/storage-monitor";
+import { runMassMorningReminder } from "@/server/liturgy/notices";
+import { postToZaloGroup, renderZaloEvent } from "@/server/integrations/zalo";
+import { withTx, type DbRole, type Tx } from "@/server/db";
 import { finishJobRun, recordErrorEvent, startJobRun } from "@/server/ops";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +35,18 @@ export async function GET(req: NextRequest) {
         await finishJobRun(runId, { ok: false, steps: [{ name: "storage-monitor", ok: false, ms: Date.now() - t0, error: (e as Error).message }] });
         throw e;
       }
+    }
+    if (req.nextUrl.searchParams.get("only") === "mass-morning") {
+      const r = await runMassMorningReminder();
+      const ctxW = { dbAs: <T,>(role: DbRole, fn: (tx: Tx) => Promise<T>) => withTx({ requestId: crypto.randomUUID() }, role, fn) };
+      const zalo: { sent: boolean; reason?: string }[] = [];
+      for (const p of r.posts) {
+        const text = await renderZaloEvent(ctxW, p.event, p.vars);
+        const zr = await postToZaloGroup(ctxW, p.event, text);
+        zalo.push({ sent: zr.sent, reason: zr.reason });
+      }
+      const outbox = await dispatchOutbox(15_000);
+      return NextResponse.json({ ok: true, only: "mass-morning", isMassDay: r.isMassDay, sent: r.sent, zalo, outbox });
     }
     const r = await runDailyJobs(slot);
     // Thông báo phát sinh trong lượt chạy (và thông báo đang chờ hết giờ yên tĩnh) được gửi đẩy/email luôn — xả hết hàng đợi trong ~15 giây

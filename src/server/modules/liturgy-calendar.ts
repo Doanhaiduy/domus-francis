@@ -45,6 +45,7 @@ interface Conf {
   /** liturgy.auto_approve_no_photo — check-in ngày không cần ảnh được tự xác nhận (trigger app.tg_mass_checkins_rules) */
   autoApproveNoPhoto: boolean;
   canManage: boolean;
+  canMakeup: boolean;
   me: string | null;
   specials: SpecialDayDto[];
 }
@@ -77,6 +78,7 @@ async function loadConf(tx: Tx): Promise<Conf> {
               app.setting_json('liturgy.checkin_grace_days') AS grace,
               (SELECT s.value FROM settings s WHERE s.key = 'liturgy.auto_approve_no_photo') AS auto_ok,
               app.has_permission('liturgy.calendar.manage') AS manage,
+              (app.has_role('admin') OR app.has_role('house_head')) AS can_makeup,
               app.current_member_id() AS me`
     ),
     tx.query(
@@ -96,6 +98,7 @@ async function loadConf(tx: Tx): Promise<Conf> {
     // Khóa chưa có (CSDL chưa áp 1048) ⇒ coi như tắt, giống trigger
     autoApproveNoPhoto: b.auto_ok === true,
     canManage: !!b.manage,
+    canMakeup: !!b.can_makeup,
     me: b.me ?? null,
     specials: specials.rows.map(toSpecial),
   };
@@ -106,16 +109,15 @@ const specialsOn = (c: Conf, date: string) =>
 
 const isPatron = (c: Conf, date: string) => !!c.patron && date.slice(5) === c.patron;
 
-/** Ngày này anh em có phải check-in đi lễ không, loại gì, có cần ảnh không. */
+/** Ngày này anh em có phải check-in đi lễ không, loại gì (từ v1.14.0 không bắt buộc ảnh minh chứng). */
 export function requirementFor(c: Conf, d: LitDay): MassRequirementDto | null {
   const deadline = addDaysIso(d.date, c.graceDays);
-  const evidence = (want: boolean) => want && !d.isSunday;
   const special = specialsOn(c, d.date).find((s) => s.requiresCheckin);
-  if (special) return { occasion: `special:${special.id}`, label: special.title, evidenceRequired: evidence(special.evidenceRequired), deadline };
-  if (isPatron(c, d.date) && c.checkinSolemnity) return { occasion: "patron", label: "Lễ Bổn mạng của nhà", evidenceRequired: evidence(true), deadline };
+  if (special) return { occasion: `special:${special.id}`, label: special.title, evidenceRequired: false, deadline };
+  if (isPatron(c, d.date) && c.checkinSolemnity) return { occasion: "patron", label: "Lễ Bổn mạng của nhà", evidenceRequired: false, deadline };
   // Thứ Bảy Tuần Thánh không có Thánh lễ ban ngày (Đêm Canh Thức tính cho Chúa Nhật Phục Sinh)
   if (d.isSolemnity && c.checkinSolemnity && !d.title.startsWith("Thứ Bảy Tuần Thánh"))
-    return { occasion: "solemnity", label: d.rank === "triduum" ? "Tam Nhật Vượt Qua" : "Lễ trọng", evidenceRequired: evidence(true), deadline };
+    return { occasion: "solemnity", label: d.rank === "triduum" ? "Tam Nhật Vượt Qua" : "Lễ trọng", evidenceRequired: false, deadline };
   if (d.isSunday && c.checkinSunday) return { occasion: "sunday", label: "Chúa Nhật", evidenceRequired: false, deadline };
   return null;
 }
@@ -348,6 +350,7 @@ export async function getDay(tx: Tx, date: string): Promise<CalendarDayDetailDto
     autoApprove: !!req && c.autoApproveNoPhoto && !req.evidenceRequired,
     checkinBlockedReason: m?.status === "approved" ? null : blocked,
     canManage: c.canManage,
+    canMakeup: c.canMakeup,
     attendance: c.canManage && req ? await attendanceFor(tx, c, date, req) : null,
     specialDetails: specialsOn(c, date),
   };
@@ -470,8 +473,6 @@ export async function submitCheckin(tx: Tx, b: z.infer<typeof CheckinSchema>): P
   if (church && church.length < 2) throw badRequest("Tên nhà thờ tối thiểu 2 ký tự.");
   const existing = (await tx.query("SELECT id, status, evidence_file_id, church, note FROM mass_checkins WHERE member_id = $1 AND day_date = $2", [c.me, b.date])).rows[0];
   const evidence = b.evidenceFileId === undefined ? existing?.evidence_file_id ?? null : b.evidenceFileId;
-  if (req!.evidenceRequired && !evidence)
-    throw new ApiError(422, "EVIDENCE_REQUIRED", `${req!.label} (không phải Chúa Nhật): cần kèm ảnh minh chứng đã đi lễ (ảnh nhà thờ / thánh lễ bạn tham dự).`);
   if (existing?.status === "approved") throw conflict("Check-in ngày này đã được duyệt, không cần gửi lại.");
   if (existing?.status === "rejected" && existing.evidence_file_id === evidence && (existing.church ?? null) === church && (existing.note ?? null) === (b.note?.trim() || null))
     throw new ApiError(422, "NOTHING_CHANGED", "Check-in này chưa hợp lệ — hãy chọn ảnh minh chứng khác hoặc bổ sung ghi chú rồi gửi lại.");
@@ -830,6 +831,29 @@ export async function massReport(tx: Tx, q: { from: string | null; to: string | 
       cells: t.cells,
     })),
   };
+}
+
+export const MakeupCheckinSchema = z.object({
+  date: zDate,
+  memberIds: z.array(z.string().uuid("Mã thành viên không hợp lệ.")).min(1, "Chọn ít nhất 1 thành viên.").max(100, "Tối đa 100 thành viên mỗi lượt."),
+  church: z.string().trim().max(160, "Tên nhà thờ tối đa 160 ký tự.").nullable().optional(),
+  note: z.string().trim().max(500, "Ghi chú tối đa 500 ký tự.").nullable().optional(),
+});
+
+/** Admin / Trưởng nhà check-in bù các tuần trước cho danh sách thành viên chưa check-in. */
+export async function makeupCheckins(tx: Tx, b: z.infer<typeof MakeupCheckinSchema>): Promise<{ count: number; date: string }> {
+  const c = await loadConf(tx);
+  if (!c.canMakeup) throw forbidden("Chỉ Admin hoặc Trưởng nhà mới được check-in bù cho thành viên.");
+  if (b.date > c.today) throw badRequest("Chỉ check-in bù cho các ngày lễ đã qua hoặc hôm nay.");
+  const req = requirementFor(c, liturgicalDay(b.date));
+  if (!req) throw badRequest("Ngày đã chọn không phải là ngày lễ bắt buộc check-in.");
+  const church = b.church?.trim() || null;
+  const note = b.note?.trim() || null;
+  const uniqueIds = [...new Set(b.memberIds)];
+  for (const memberId of uniqueIds) {
+    await tx.query("SELECT app.fn_mass_checkin_makeup($1::date, $2::uuid, $3, $4, $5)", [b.date, memberId, req.occasion, church, note]);
+  }
+  return { count: uniqueIds.length, date: b.date };
 }
 
 export { loadConf as loadLiturgyConf };

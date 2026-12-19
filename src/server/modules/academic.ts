@@ -126,7 +126,7 @@ const RECORD_SELECT = `
          ar.major_snapshot, ar.student_code_snapshot,
          gs.id AS scale_id, gs.name AS scale_name, gs.max_score, gs.process_weight_pct, gs.final_weight_pct,
          ar.status::text AS status, ar.submitted_at, ar.verified_at, vm.full_name AS verified_by_name, ar.reject_reason,
-         ar.has_scholarship, ar.scholarship_note, ar.updated_at,
+         ar.has_scholarship, ar.scholarship_note, ar.no_evidence, ar.updated_at,
          snap.gpa10, snap.gpa4, snap.rank_label, snap.credits_attempted, snap.credits_passed, snap.failed_courses,
          cum.gpa10 AS cum_gpa10, cum.gpa4 AS cum_gpa4, cum.rank_label AS cum_rank,
          pv.g10 AS pv_gpa10, pv.g4 AS pv_gpa4, pv.att AS pv_att, pv.pas AS pv_pas, pv.failed AS pv_failed, pv.incomplete AS pv_incomplete,
@@ -173,7 +173,8 @@ const RECORD_SELECT = `
     LEFT JOIN LATERAL (
       SELECT json_agg(json_build_object(
                'id', g.id, 'courseId', g.course_id, 'name', c.name, 'credits', g.credits,
-               'processScore', g.process_score, 'finalScore', g.final_score, 'officialTotalScore', g.official_total_score,
+               'processScore', g.process_score, 'midtermScore', g.midterm_score, 'finalScore', g.final_score, 'officialTotalScore', g.official_total_score,
+               'processWeightPct', g.process_weight_pct, 'midtermWeightPct', g.midterm_weight_pct, 'finalWeightPct', g.final_weight_pct,
                'totalScore', g.total_score, 'letterGrade', g.letter_grade, 'gpaPoints', g.gpa_points,
                'isPass', g.is_pass, 'countsInGpa', g.counts_in_gpa) ORDER BY g.created_at, g.id) AS items
         FROM grade_records g JOIN courses c ON c.id = g.course_id
@@ -191,8 +192,12 @@ function toRecord(r: Record<string, any>, canVerify: boolean): AcademicRecordDto
       name: s.name,
       credits: Number(s.credits),
       processScore: num(s.processScore),
+      midtermScore: num(s.midtermScore),
       finalScore: num(s.finalScore),
       officialTotalScore: num(s.officialTotalScore),
+      processWeightPct: num(s.processWeightPct),
+      midtermWeightPct: num(s.midtermWeightPct),
+      finalWeightPct: num(s.finalWeightPct),
       totalScore: num(s.totalScore),
       letterGrade: s.letterGrade ?? null,
       gpaPoints: num(s.gpaPoints),
@@ -236,6 +241,7 @@ function toRecord(r: Record<string, any>, canVerify: boolean): AcademicRecordDto
     subjects,
     incompleteCount: Number(r.pv_incomplete) || 0,
     evidence: r.evidence_file_id ? { fileId: r.evidence_file_id, mime: r.evidence_mime ?? null } : null,
+    noEvidence: !!r.no_evidence,
     goals: r.has_goals ? { goals: r.goals ?? null, difficulties: r.difficulties ?? null, visibility: r.goals_visibility as GoalsVisibility } : null,
     support: null,
     updatedAt: iso(r.updated_at) ?? new Date().toISOString(),
@@ -358,15 +364,35 @@ async function syncSubjects(tx: Tx, recordId: string, universityId: string, subj
     keep.push(courseId);
     // Chỉ ghi điểm thành phần; total/letter/gpa_points/is_pass/counts_in_gpa do trigger DB tính.
     await tx.query(
-      `INSERT INTO grade_records (record_id, course_id, credits, process_score, final_score, official_total_score)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO grade_records (record_id, course_id, credits, process_score, midterm_score, final_score, official_total_score, process_weight_pct, midterm_weight_pct, final_weight_pct)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (record_id, course_id) DO UPDATE
-          SET credits = EXCLUDED.credits, process_score = EXCLUDED.process_score,
-              final_score = EXCLUDED.final_score, official_total_score = EXCLUDED.official_total_score
-        WHERE $7::boolean
-           OR (grade_records.credits, grade_records.process_score, grade_records.final_score, grade_records.official_total_score)
-              IS DISTINCT FROM (EXCLUDED.credits, EXCLUDED.process_score, EXCLUDED.final_score, EXCLUDED.official_total_score)`,
-      [recordId, courseId, s.credits, s.processScore ?? null, s.finalScore ?? null, s.officialTotalScore ?? null, force]
+          SET credits = EXCLUDED.credits,
+              process_score = EXCLUDED.process_score,
+              midterm_score = EXCLUDED.midterm_score,
+              final_score = EXCLUDED.final_score,
+              official_total_score = EXCLUDED.official_total_score,
+              process_weight_pct = EXCLUDED.process_weight_pct,
+              midterm_weight_pct = EXCLUDED.midterm_weight_pct,
+              final_weight_pct = EXCLUDED.final_weight_pct
+        WHERE $11::boolean
+           OR (grade_records.credits, grade_records.process_score, grade_records.midterm_score, grade_records.final_score, grade_records.official_total_score,
+               grade_records.process_weight_pct, grade_records.midterm_weight_pct, grade_records.final_weight_pct)
+              IS DISTINCT FROM (EXCLUDED.credits, EXCLUDED.process_score, EXCLUDED.midterm_score, EXCLUDED.final_score, EXCLUDED.official_total_score,
+                                EXCLUDED.process_weight_pct, EXCLUDED.midterm_weight_pct, EXCLUDED.final_weight_pct)`,
+      [
+        recordId,
+        courseId,
+        s.credits,
+        s.processScore ?? null,
+        s.midtermScore ?? null,
+        s.finalScore ?? null,
+        s.officialTotalScore ?? null,
+        s.processWeightPct ?? null,
+        s.midtermWeightPct ?? null,
+        s.finalWeightPct ?? null,
+        force,
+      ]
     );
   }
   await tx.query("DELETE FROM grade_records WHERE record_id = $1 AND NOT (course_id = ANY($2::uuid[]))", [recordId, keep]);
@@ -450,13 +476,13 @@ export async function createRecord(tx: Tx, i: RecordInput): Promise<string> {
   // scale_id, ngành/MSSV (nếu bỏ trống) do trigger trg_academic_records__defaults điền
   const rec = (
     await tx.query<{ id: string }>(
-      `INSERT INTO academic_records (member_id, semester_id, university_id, major_snapshot, student_code_snapshot, has_scholarship, scholarship_note)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [memberId, i.semesterId, i.universityId, i.major, i.studentCode, i.hasScholarship, i.hasScholarship ? i.scholarshipNote : null]
+      `INSERT INTO academic_records (member_id, semester_id, university_id, major_snapshot, student_code_snapshot, has_scholarship, scholarship_note, no_evidence)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [memberId, i.semesterId, i.universityId, i.major, i.studentCode, i.hasScholarship, i.hasScholarship ? i.scholarshipNote : null, !!i.noEvidence]
     )
   ).rows[0];
   await syncSubjects(tx, rec.id, i.universityId, i.subjects, false);
-  await syncEvidence(tx, rec.id, i.evidenceFileId);
+  await syncEvidence(tx, rec.id, i.noEvidence ? null : i.evidenceFileId);
   await syncGoals(tx, memberId, i.semesterId, i);
   await syncSupport(tx, memberId, i.universityId, i);
   return rec.id;
@@ -496,13 +522,13 @@ export async function updateRecord(tx: Tx, id: string, i: RecordInput) {
   await tx.query(
     `UPDATE academic_records
         SET semester_id = $2, university_id = $3,
-            scale_id = CASE WHEN $8::boolean THEN COALESCE(app.fn_scale_for($3, $9::date), scale_id) ELSE scale_id END,
-            major_snapshot = $4, student_code_snapshot = $5, has_scholarship = $6, scholarship_note = $7
+            scale_id = CASE WHEN $9::boolean THEN COALESCE(app.fn_scale_for($3, $10::date), scale_id) ELSE scale_id END,
+            major_snapshot = $4, student_code_snapshot = $5, has_scholarship = $6, scholarship_note = $7, no_evidence = $8
       WHERE id = $1`,
-    [id, i.semesterId, i.universityId, i.major, i.studentCode, i.hasScholarship, i.hasScholarship ? i.scholarshipNote : null, scaleChanged, sem.startsOn]
+    [id, i.semesterId, i.universityId, i.major, i.studentCode, i.hasScholarship, i.hasScholarship ? i.scholarshipNote : null, !!i.noEvidence, scaleChanged, sem.startsOn]
   );
   await syncSubjects(tx, id, i.universityId, i.subjects, scaleChanged);
-  await syncEvidence(tx, id, i.evidenceFileId);
+  await syncEvidence(tx, id, i.noEvidence ? null : i.evidenceFileId);
   await syncGoals(tx, cur.member_id, i.semesterId, i);
   await syncSupport(tx, cur.member_id, i.universityId, i);
 }

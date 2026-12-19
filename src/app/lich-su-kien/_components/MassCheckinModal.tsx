@@ -42,10 +42,6 @@ export default function MassCheckinModal({ day, onClose }: Props) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (req.evidenceRequired && !evidence) {
-      showToast("error", "Ngày lễ này cần ảnh minh chứng (ảnh nhà thờ / Thánh lễ bạn tham dự).");
-      return;
-    }
     setBusy(true);
     try {
       const c = await liturgyCalendarApi.checkin({ date: day.date, church: church.trim() || null, note: note.trim() || null, evidenceFileId: evidence || null });
@@ -107,13 +103,12 @@ export default function MassCheckinModal({ day, onClose }: Props) {
             )}
 
             <ImageUploadDropzone
-              label={req.evidenceRequired ? "Ảnh minh chứng đã đi lễ" : "Ảnh minh chứng (không bắt buộc)"}
-              required={req.evidenceRequired}
+              label="Ảnh minh chứng (không bắt buộc — có thể bỏ qua)"
               value={evidence}
               onChange={setEvidence}
               bucket="attachments"
-              placeholder="Chụp hoặc chọn ảnh nhà thờ / Thánh lễ bạn tham dự"
-              helperText="Ảnh chụp tại nhà thờ trong ngày lễ (hoặc lễ vọng chiều hôm trước). Thông tin vị trí trong ảnh được xóa trước khi lưu."
+              placeholder="Chụp hoặc chọn ảnh nhà thờ / Thánh lễ (nếu muốn)"
+              helperText="Không bắt buộc. Nếu gửi kèm, thông tin vị trí trong ảnh được xóa trước khi lưu."
             />
             <div>
               <ChurchPicker label="Nhà thờ / giáo xứ đã dự lễ" value={church} onChange={setChurch} />
@@ -127,11 +122,9 @@ export default function MassCheckinModal({ day, onClose }: Props) {
 
             <p className="text-[11px] text-gray-500">
               Hạn check-in: hết ngày {dmy(req.deadline)}.{" "}
-              {req.evidenceRequired
-                ? "Ban Phụng vụ sẽ xem ảnh và xác nhận."
-                : day.autoApprove
-                  ? "Ảnh kèm theo (nếu có) giống ảnh của người khác hoặc chụp không đúng ngày thì chờ Ban Phụng vụ xem."
-                  : "Chúa Nhật không cần ảnh minh chứng."}
+              {day.autoApprove
+                ? "Không bắt buộc ảnh — check-in được tự xác nhận ngay khi gửi (ảnh kèm theo nếu trùng hoặc sai ngày sẽ chờ duyệt)."
+                : "Không bắt buộc ảnh minh chứng."}
             </p>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100">

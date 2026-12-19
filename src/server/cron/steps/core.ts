@@ -23,9 +23,9 @@ export const liturgyStep: CronStep = {
     const lit = await runLiturgyNotices({ eveningSlot: c.slot === "evening" });
     if (lit.sent) c.note(`${lit.sent} thông báo nhắc lễ`);
     for (const post of lit.posts) {
-      const text = await renderZaloEvent(c.ctxW, "liturgy", post);
-      const r = await postToZaloGroup(c.ctxW, "liturgy", text);
-      c.items.push({ key: `liturgy:${c.today}`, event: "liturgy", text, status: r.sent ? "sent" : "not_sent", inApp: true, reason: r.reason });
+      const text = await renderZaloEvent(c.ctxW, post.event, post.vars);
+      const r = await postToZaloGroup(c.ctxW, post.event, text);
+      c.items.push({ key: `${post.event}:${c.today}`, event: post.event, text, status: r.sent ? "sent" : "not_sent", inApp: true, reason: r.reason });
     }
   },
 };

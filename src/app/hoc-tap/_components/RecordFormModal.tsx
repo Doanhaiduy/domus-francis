@@ -22,12 +22,27 @@ interface Row {
   name: string;
   credits: string;
   processScore: string;
+  midtermScore: string;
   finalScore: string;
   officialTotal: string;
+  processWeightPct: string;
+  midtermWeightPct: string;
+  finalWeightPct: string;
 }
 
 const newKey = () => Math.random().toString(36).slice(2, 10);
-const emptyRow = (): Row => ({ key: newKey(), name: "", credits: "3", processScore: "", finalScore: "", officialTotal: "" });
+const emptyRow = (): Row => ({
+  key: newKey(),
+  name: "",
+  credits: "3",
+  processScore: "",
+  midtermScore: "",
+  finalScore: "",
+  officialTotal: "",
+  processWeightPct: "",
+  midtermWeightPct: "",
+  finalWeightPct: "",
+});
 const s = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 const n = (v: string): number | null => {
   const t = v.trim().replace(",", ".");
@@ -35,6 +50,41 @@ const n = (v: string): number | null => {
   const x = Number(t);
   return Number.isFinite(x) ? x : NaN;
 };
+
+const WEIGHT_PRESETS: { label: string; qt: string; gk: string; ck: string }[] = [
+  { label: "20/30/50", qt: "20", gk: "30", ck: "50" },
+  { label: "10/30/60", qt: "10", gk: "30", ck: "60" },
+  { label: "30/0/70", qt: "30", gk: "0", ck: "70" },
+  { label: "0/0/100", qt: "0", gk: "0", ck: "100" },
+];
+
+/** Tính điểm tổng kết xem trước trên form — đồng bộ công thức với app.tg_grade_record_compute(). */
+function previewTotal(r: Row, scale?: { processWeightPct: number; finalWeightPct: number } | null): { value: number | null; source: "official" | "custom" | "default" | null } {
+  const qt = n(r.processScore);
+  const gk = n(r.midtermScore);
+  const ck = n(r.finalScore);
+  const tk = n(r.officialTotal);
+  const wq = n(r.processWeightPct);
+  const wg = n(r.midtermWeightPct);
+  const wc = n(r.finalWeightPct);
+  if ([qt, gk, ck, tk, wq, wg, wc].some((x) => Number.isNaN(x as number))) return { value: null, source: null };
+  if (tk !== null) return { value: Math.round(tk * 100) / 100, source: "official" };
+  if (wq !== null || wg !== null || wc !== null) {
+    const wSum = (qt !== null ? wq ?? 0 : 0) + (gk !== null ? wg ?? 0 : 0) + (ck !== null ? wc ?? 0 : 0);
+    if (wSum > 0) {
+      const sum = (qt !== null ? qt * (wq ?? 0) : 0) + (gk !== null ? gk * (wg ?? 0) : 0) + (ck !== null ? ck * (wc ?? 0) : 0);
+      return { value: Math.round((sum / wSum) * 100) / 100, source: "custom" };
+    }
+    return ck !== null ? { value: Math.round(ck * 100) / 100, source: "custom" } : { value: null, source: null };
+  }
+  const pDef = scale?.processWeightPct ?? 40;
+  const fDef = scale?.finalWeightPct ?? 60;
+  if (qt === null && gk === null) return ck !== null ? { value: Math.round(ck * 100) / 100, source: "default" } : { value: null, source: null };
+  if (ck === null) return { value: null, source: null };
+  if (gk === null) return { value: Math.round(((qt! * pDef + ck * fDef) / 100) * 100) / 100, source: "default" };
+  if (qt === null) return { value: Math.round(((gk * pDef + ck * fDef) / 100) * 100) / 100, source: "default" };
+  return { value: Math.round(((qt * (pDef / 2) + gk * (pDef / 2) + ck * fDef) / 100) * 100) / 100, source: "default" };
+}
 
 export default function RecordFormModal({
   open,
@@ -60,6 +110,7 @@ export default function RecordFormModal({
   const [studentCode, setStudentCode] = useState("");
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [evidenceFileId, setEvidenceFileId] = useState("");
+  const [noEvidence, setNoEvidence] = useState(false);
   const [goals, setGoals] = useState("");
   const [difficulties, setDifficulties] = useState("");
   const [visibility, setVisibility] = useState<GoalsVisibility>("leadership");
@@ -90,12 +141,17 @@ export default function RecordFormModal({
             name: x.name,
             credits: s(x.credits),
             processScore: s(x.processScore),
+            midtermScore: s(x.midtermScore),
             finalScore: s(x.finalScore),
             officialTotal: s(x.officialTotalScore),
+            processWeightPct: s(x.processWeightPct),
+            midtermWeightPct: s(x.midtermWeightPct),
+            finalWeightPct: s(x.finalWeightPct),
           }))
         : [emptyRow()]
     );
     setEvidenceFileId(r.evidence?.fileId ?? "");
+    setNoEvidence(!!r.noEvidence);
     setGoals(r.goals?.goals ?? "");
     setDifficulties(r.goals?.difficulties ?? "");
     setVisibility(r.goals?.visibility ?? "leadership");
@@ -134,6 +190,7 @@ export default function RecordFormModal({
     setStudentCode(latest?.studentCode ?? meta.profile?.studentCode ?? "");
     setRows([emptyRow(), emptyRow()]);
     setEvidenceFileId("");
+    setNoEvidence(false);
     setGoals("");
     setDifficulties("");
     setVisibility("leadership");
@@ -163,7 +220,9 @@ export default function RecordFormModal({
   const buildInput = (submit: boolean): AcademicRecordInput | string => {
     if (!semesterId) return "Chọn học kỳ.";
     if (!universityId) return "Chọn trường đại học.";
-    const filled = rows.filter((r) => r.name.trim() || r.processScore.trim() || r.finalScore.trim() || r.officialTotal.trim());
+    const filled = rows.filter(
+      (r) => r.name.trim() || r.processScore.trim() || r.midtermScore.trim() || r.finalScore.trim() || r.officialTotal.trim()
+    );
     if (!filled.length) return "Vui lòng nhập ít nhất 1 môn học!";
     const subjects = [];
     for (const r of filled) {
@@ -172,11 +231,33 @@ export default function RecordFormModal({
       const credits = n(r.credits);
       if (credits === null || Number.isNaN(credits) || credits <= 0 || credits > 15) return `Số tín chỉ môn "${name}" phải trong khoảng 0,5 – 15.`;
       const processScore = n(r.processScore);
+      const midtermScore = n(r.midtermScore);
       const finalScore = n(r.finalScore);
       const officialTotalScore = n(r.officialTotal);
-      if ([processScore, finalScore, officialTotalScore].some((x) => Number.isNaN(x as number))) return `Điểm môn "${name}" không hợp lệ.`;
-      if (processScore === null && finalScore === null && officialTotalScore === null) return `Môn "${name}" chưa có điểm nào.`;
-      subjects.push({ name, credits, processScore, finalScore, officialTotalScore });
+      const processWeightPct = n(r.processWeightPct);
+      const midtermWeightPct = n(r.midtermWeightPct);
+      const finalWeightPct = n(r.finalWeightPct);
+      if ([processScore, midtermScore, finalScore, officialTotalScore].some((x) => Number.isNaN(x as number))) return `Điểm môn "${name}" không hợp lệ.`;
+      if ([processWeightPct, midtermWeightPct, finalWeightPct].some((x) => Number.isNaN(x as number) || (x !== null && (x < 0 || x > 100)))) {
+        return `Tỷ lệ % của môn "${name}" phải nằm trong 0 – 100.`;
+      }
+      if ((processWeightPct ?? 0) + (midtermWeightPct ?? 0) + (finalWeightPct ?? 0) > 100) {
+        return `Tổng tỷ lệ % của môn "${name}" không được vượt quá 100%.`;
+      }
+      if (processScore === null && midtermScore === null && finalScore === null && officialTotalScore === null) {
+        return `Môn "${name}" chưa có điểm nào.`;
+      }
+      subjects.push({
+        name,
+        credits,
+        processScore,
+        midtermScore,
+        finalScore,
+        officialTotalScore,
+        processWeightPct,
+        midtermWeightPct,
+        finalWeightPct,
+      });
     }
     if (supportNeeded && supportSubject.trim().length < 2) return "Nhập môn học cần phụ đạo.";
     return {
@@ -187,7 +268,8 @@ export default function RecordFormModal({
       hasScholarship,
       scholarshipNote: hasScholarship ? scholarshipNote.trim() || null : null,
       subjects,
-      evidenceFileId: evidenceFileId || null,
+      evidenceFileId: noEvidence ? null : evidenceFileId || null,
+      noEvidence,
       goals: goals.trim() || null,
       difficulties: difficulties.trim() || null,
       goalsVisibility: visibility,
@@ -203,8 +285,8 @@ export default function RecordFormModal({
       showToast("error", input);
       return;
     }
-    if (submit && !evidenceFileId) {
-      showToast("error", "Cần tải ảnh minh chứng bảng điểm trước khi nộp xác minh (có thể “Lưu nháp” trước).");
+    if (submit && !noEvidence && !evidenceFileId) {
+      showToast("error", "Cần tải ảnh minh chứng bảng điểm hoặc tích “Không có hình ảnh minh chứng” trước khi nộp.");
       return;
     }
     setBusy(submit ? "submit" : "draft");
@@ -244,7 +326,7 @@ export default function RecordFormModal({
         <div className="flex min-h-full items-center justify-center">
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-purple-50 flex flex-col max-h-[90vh] overflow-hidden my-auto"
+            className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-purple-50 flex flex-col max-h-[90vh] overflow-hidden my-auto"
           >
             <div className="p-5 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -252,7 +334,7 @@ export default function RecordFormModal({
                 <div>
                   <h3 className="text-base font-black text-gray-900">{recordId ? "Cập Nhật Bảng Điểm Của Tôi" : "Điền Kết Quả Điểm Số"}</h3>
                   <p className="text-[11px] text-gray-500">
-                    {meta?.me?.fullName ?? "Thành viên"} • Điểm quá trình/giữa kỳ, cuối kỳ và ảnh minh chứng bảng điểm (EVD)
+                    {meta?.me?.fullName ?? "Thành viên"} • Điểm QT, GK, Cuối kỳ linh hoạt theo % từng môn — ảnh minh chứng không bắt buộc
                   </p>
                 </div>
               </div>
@@ -301,131 +383,235 @@ export default function RecordFormModal({
 
               {/* Danh sách môn */}
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-gray-700">Danh sách môn học, điểm quá trình/giữa kỳ &amp; cuối kỳ:</label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <label className="text-xs font-bold text-gray-700">Danh sách môn học (QT, GK, Cuối kỳ &amp; % trọng số):</label>
                   <button type="button" onClick={() => setRows((p) => [...p, emptyRow()])} className="text-xs font-bold text-primary hover:underline flex items-center gap-1">
                     <Plus className="w-3.5 h-3.5" />
                     <span>Thêm môn</span>
                   </button>
                 </div>
-                <div className="space-y-2 max-h-64 overflow-y-auto custom-scroll p-2 bg-gray-50 rounded-xl">
-                  <div className="hidden sm:flex items-center gap-2 px-2 text-[10px] font-bold text-gray-400 uppercase">
-                    <span className="flex-1">Tên môn học</span>
-                    <span className="w-14 text-center">Tín chỉ</span>
-                    <span className="w-16 text-center">QT/GK</span>
-                    <span className="w-16 text-center">Cuối kỳ</span>
-                    <span className="w-16 text-center" title="Điểm tổng kết chính thức do trường công bố (nếu có)">TK trường</span>
-                    <span className="w-6" />
-                  </div>
-                  {rows.map((r, idx) => (
-                    <div key={r.key} className="grid grid-cols-4 gap-x-2 gap-y-2 sm:flex sm:items-center bg-white p-2.5 sm:p-2 rounded-lg border border-gray-200">
-                      {/* Điện thoại: tiêu đề từng môn + nút bỏ môn; nhãn nằm ngay trên từng ô để biết đang nhập cột nào */}
-                      <div className="col-span-4 flex items-center justify-between sm:hidden">
-                        <span className="text-[10px] font-extrabold uppercase tracking-wide text-gray-400">Môn {idx + 1}</span>
-                        <button
-                          type="button"
-                          onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.key !== r.key) : [emptyRow()]))}
-                          className="p-1 text-rose-500 hover:bg-rose-50 rounded"
-                          aria-label={`Bỏ môn ${idx + 1}`}
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                <div className="space-y-2.5 max-h-96 overflow-y-auto custom-scroll p-2.5 bg-gray-50 rounded-2xl">
+                  {rows.map((r, idx) => {
+                    const pv = previewTotal(r, scale);
+                    const hasCustomWeight = !!(r.processWeightPct.trim() || r.midtermWeightPct.trim() || r.finalWeightPct.trim());
+                    const weightSum = (n(r.processWeightPct) || 0) + (n(r.midtermWeightPct) || 0) + (n(r.finalWeightPct) || 0);
+                    return (
+                      <div key={r.key} className="bg-white p-3 rounded-xl border border-gray-200 space-y-2.5">
+                        {/* Hàng 1: Tên môn + tín chỉ + preset % + bỏ môn */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wide text-gray-400 w-10 shrink-0">Môn {idx + 1}</span>
+                          <input
+                            type="text"
+                            placeholder="Tên môn học..."
+                            value={r.name}
+                            maxLength={200}
+                            onChange={(e) => updateRow(r.key, { name: e.target.value })}
+                            className="flex-1 min-w-[160px] p-1.5 rounded-lg border border-gray-200 text-xs font-semibold outline-none focus:border-primary"
+                          />
+                          <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500">
+                            <span>TC</span>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min={0.5}
+                              max={15}
+                              placeholder="3"
+                              value={r.credits}
+                              onChange={(e) => updateRow(r.key, { credits: e.target.value })}
+                              className="w-14 p-1.5 rounded-lg border border-gray-200 text-xs text-center outline-none focus:border-primary"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.key !== r.key) : [emptyRow()]))}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                            title="Bỏ môn này"
+                            aria-label={`Bỏ môn ${idx + 1}`}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Preset % nhanh */}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="text-gray-400 font-semibold">Tỷ lệ % (QT/GK/CK):</span>
+                          {WEIGHT_PRESETS.map((pr) => (
+                            <button
+                              key={pr.label}
+                              type="button"
+                              onClick={() => updateRow(r.key, { processWeightPct: pr.qt, midtermWeightPct: pr.gk, finalWeightPct: pr.ck })}
+                              className="px-2 py-0.5 rounded-md border border-purple-100 bg-purple-50/50 text-purple-700 font-bold hover:bg-purple-100 transition"
+                            >
+                              {pr.label}
+                            </button>
+                          ))}
+                          {hasCustomWeight && (
+                            <span className={weightSum > 100 ? "text-rose-600 font-bold ml-auto" : "text-gray-500 font-mono ml-auto"}>
+                              Tổng: {weightSum}%
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Hàng 2: 3 cột QT, GK, Cuối kỳ (mỗi cột kèm ô %) + Tổng kết live / TK trường */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <div className="p-2 rounded-lg bg-purple-50/40 border border-purple-100/80 space-y-1">
+                            <span className="block text-[10px] font-bold uppercase text-purple-700">Quá trình (QT)</span>
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                step="0.1"
+                                min={0}
+                                max={scale?.maxScore ?? 10}
+                                placeholder="—"
+                                title="Điểm quá trình (không bắt buộc)"
+                                value={r.processScore}
+                                onChange={(e) => updateRow(r.key, { processScore: e.target.value })}
+                                className="flex-1 min-w-0 p-1.5 rounded-md border border-gray-200 bg-white text-xs text-center font-bold text-purple-700 outline-none"
+                              />
+                              <div className="flex items-center gap-0.5 w-14 shrink-0">
+                                <input
+                                  type="number"
+                                  step="1"
+                                  min={0}
+                                  max={100}
+                                  placeholder="%"
+                                  title="Tỷ lệ % điểm QT"
+                                  value={r.processWeightPct}
+                                  onChange={(e) => updateRow(r.key, { processWeightPct: e.target.value })}
+                                  className="w-full p-1 rounded-md border border-gray-200 bg-white text-[10px] text-center font-mono text-gray-600 outline-none"
+                                />
+                                <span className="text-[10px] text-gray-400">%</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-sky-50/40 border border-sky-100/80 space-y-1">
+                            <span className="block text-[10px] font-bold uppercase text-sky-700">Giữa kỳ (GK)</span>
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                step="0.1"
+                                min={0}
+                                max={scale?.maxScore ?? 10}
+                                placeholder="—"
+                                title="Điểm giữa kỳ (không bắt buộc)"
+                                value={r.midtermScore}
+                                onChange={(e) => updateRow(r.key, { midtermScore: e.target.value })}
+                                className="flex-1 min-w-0 p-1.5 rounded-md border border-gray-200 bg-white text-xs text-center font-bold text-sky-700 outline-none"
+                              />
+                              <div className="flex items-center gap-0.5 w-14 shrink-0">
+                                <input
+                                  type="number"
+                                  step="1"
+                                  min={0}
+                                  max={100}
+                                  placeholder="%"
+                                  title="Tỷ lệ % điểm GK"
+                                  value={r.midtermWeightPct}
+                                  onChange={(e) => updateRow(r.key, { midtermWeightPct: e.target.value })}
+                                  className="w-full p-1 rounded-md border border-gray-200 bg-white text-[10px] text-center font-mono text-gray-600 outline-none"
+                                />
+                                <span className="text-[10px] text-gray-400">%</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-indigo-50/40 border border-indigo-100/80 space-y-1">
+                            <span className="block text-[10px] font-bold uppercase text-indigo-700">Cuối kỳ (CK)</span>
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                step="0.1"
+                                min={0}
+                                max={scale?.maxScore ?? 10}
+                                placeholder="—"
+                                title="Điểm cuối kỳ (không bắt buộc)"
+                                value={r.finalScore}
+                                onChange={(e) => updateRow(r.key, { finalScore: e.target.value })}
+                                className="flex-1 min-w-0 p-1.5 rounded-md border border-gray-200 bg-white text-xs text-center font-bold text-indigo-700 outline-none"
+                              />
+                              <div className="flex items-center gap-0.5 w-14 shrink-0">
+                                <input
+                                  type="number"
+                                  step="1"
+                                  min={0}
+                                  max={100}
+                                  placeholder="%"
+                                  title="Tỷ lệ % điểm Cuối kỳ"
+                                  value={r.finalWeightPct}
+                                  onChange={(e) => updateRow(r.key, { finalWeightPct: e.target.value })}
+                                  className="w-full p-1 rounded-md border border-gray-200 bg-white text-[10px] text-center font-mono text-gray-600 outline-none"
+                                />
+                                <span className="text-[10px] text-gray-400">%</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-emerald-50/40 border border-emerald-100/80 space-y-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[10px] font-bold uppercase text-emerald-700">Tổng kết</span>
+                              {pv.value !== null && (
+                                <span className="text-[11px] font-black font-mono text-emerald-700" title={pv.source === "official" ? "Theo điểm trường" : "Tự tính xem trước"}>
+                                  {pv.value.toFixed(2)}
+                                </span>
+                              )}
+                            </div>
+                            <input
+                              type="number"
+                              step="0.1"
+                              min={0}
+                              max={scale?.maxScore ?? 10}
+                              placeholder="TK trường"
+                              title="Điểm tổng kết chính thức của trường (tùy chọn — ưu tiên hơn công thức)"
+                              value={r.officialTotal}
+                              onChange={(e) => updateRow(r.key, { officialTotal: e.target.value })}
+                              className="w-full p-1.5 rounded-md border border-gray-200 bg-white text-xs text-center font-bold text-gray-800 outline-none"
+                            />
+                          </div>
+                        </div>
                       </div>
-                      <label className="col-span-4 sm:flex-1 sm:min-w-0">
-                        <span className="sm:hidden block mb-0.5 text-[10px] font-bold uppercase text-gray-500">Tên môn học</span>
-                        <input
-                          type="text"
-                          placeholder="Tên môn học..."
-                          value={r.name}
-                          maxLength={200}
-                          onChange={(e) => updateRow(r.key, { name: e.target.value })}
-                          className="w-full p-1.5 rounded-md border border-gray-200 sm:border-gray-100 text-xs outline-none"
-                        />
-                      </label>
-                      <label className="sm:w-14">
-                        <span className="sm:hidden block mb-0.5 text-[10px] font-bold uppercase text-gray-500">Tín chỉ</span>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min={0.5}
-                          max={15}
-                          title="Số tín chỉ"
-                          placeholder="TC"
-                          value={r.credits}
-                          onChange={(e) => updateRow(r.key, { credits: e.target.value })}
-                          className="w-full p-1.5 rounded-md border border-gray-200 sm:border-gray-100 text-xs text-center outline-none"
-                        />
-                      </label>
-                      <label className="sm:w-16">
-                        <span className="sm:hidden block mb-0.5 text-[10px] font-bold uppercase text-gray-500">QT/GK</span>
-                        <input
-                          type="number"
-                          step="0.1"
-                          min={0}
-                          max={scale?.maxScore ?? 10}
-                          title="Điểm quá trình / giữa kỳ"
-                          placeholder="QT"
-                          value={r.processScore}
-                          onChange={(e) => updateRow(r.key, { processScore: e.target.value })}
-                          className="w-full p-1.5 rounded-md border border-gray-200 sm:border-gray-100 text-xs text-center outline-none font-bold text-purple-700"
-                        />
-                      </label>
-                      <label className="sm:w-16">
-                        <span className="sm:hidden block mb-0.5 text-[10px] font-bold uppercase text-gray-500">Cuối kỳ</span>
-                        <input
-                          type="number"
-                          step="0.1"
-                          min={0}
-                          max={scale?.maxScore ?? 10}
-                          title="Điểm cuối kỳ (để trống nếu chưa thi)"
-                          placeholder="CK"
-                          value={r.finalScore}
-                          onChange={(e) => updateRow(r.key, { finalScore: e.target.value })}
-                          className="w-full p-1.5 rounded-md border border-gray-200 sm:border-gray-100 text-xs text-center outline-none font-bold text-indigo-700"
-                        />
-                      </label>
-                      <label className="sm:w-16">
-                        <span className="sm:hidden block mb-0.5 text-[10px] font-bold uppercase text-gray-500">TK trường</span>
-                        <input
-                          type="number"
-                          step="0.1"
-                          min={0}
-                          max={scale?.maxScore ?? 10}
-                          title="Điểm tổng kết chính thức của trường (nếu có — ưu tiên hơn công thức)"
-                          placeholder="TK"
-                          value={r.officialTotal}
-                          onChange={(e) => updateRow(r.key, { officialTotal: e.target.value })}
-                          className="w-full p-1.5 rounded-md border border-gray-200 sm:border-gray-100 text-xs text-center outline-none font-bold text-gray-700"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.key !== r.key) : [emptyRow()]))}
-                        className="hidden sm:block p-1 text-rose-500 hover:bg-rose-50 rounded w-6"
-                        title="Bỏ môn này"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <p className="mt-1.5 text-[10px] text-gray-500 leading-relaxed">
-                  Tổng kết, điểm chữ và GPA do hệ thống tính theo thang điểm của trường
-                  {scale ? ` (mặc định: ${scale.processWeightPct}% quá trình + ${scale.finalWeightPct}% cuối kỳ, thang ${scale.maxScore})` : ""}. Chưa thi cuối kỳ thì để
-                  trống — lưu nháp được nhưng chỉ nộp khi đủ điểm. Môn trường chỉ công bố điểm tổng kết: nhập vào cột “TK trường”.
+                  Môn không có QT hoặc GK thì để trống. Nếu không nhập %, hệ thống dùng mặc định
+                  {scale ? ` (${scale.processWeightPct}% quá trình/giữa kỳ + ${scale.finalWeightPct}% cuối kỳ, thang ${scale.maxScore})` : ""}. Nếu có điểm tổng kết chính thức từ trường, nhập vào ô “TK trường”.
                 </p>
               </div>
 
               {/* Minh chứng */}
-              <ImageUploadDropzone
-                bucket="academic-evidence"
-                allowPdf
-                label="Ảnh Minh Chứng Bảng Điểm / Cổng Đào Tạo (EVD)"
-                placeholder="Kéo thả ảnh chụp màn hình bảng điểm hoặc nhấp để chọn tệp từ máy..."
-                helperText="Ảnh chụp cổng sinh viên hoặc giấy xác nhận điểm (JPG, PNG, WEBP, PDF) — bắt buộc khi nộp xác minh"
-                value={evidenceFileId}
-                onChange={setEvidenceFileId}
-              />
+              <div className="space-y-2.5 p-3.5 rounded-2xl bg-gray-50/80 border border-gray-200">
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={noEvidence}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setNoEvidence(next);
+                      if (next) setEvidenceFileId("");
+                    }}
+                    className="mt-0.5 w-4 h-4 rounded accent-primary"
+                  />
+                  <span className="text-xs text-gray-700 leading-snug">
+                    <b className="text-gray-900">Không có hình ảnh minh chứng</b>
+                    <span className="block text-[11px] text-gray-500">Tích vào đây nếu bạn chưa chụp hoặc không có ảnh bảng điểm — vẫn nộp xác minh được bình thường.</span>
+                  </span>
+                </label>
+                {!noEvidence && (
+                  <ImageUploadDropzone
+                    bucket="academic-evidence"
+                    allowPdf
+                    label="Ảnh Minh Chứng Bảng Điểm / Cổng Đào Tạo (không bắt buộc)"
+                    placeholder="Kéo thả ảnh chụp màn hình bảng điểm hoặc nhấp để chọn tệp từ máy..."
+                    helperText="Ảnh chụp cổng sinh viên hoặc giấy xác nhận điểm (JPG, PNG, WEBP, PDF)."
+                    value={evidenceFileId}
+                    onChange={(id) => {
+                      setEvidenceFileId(id);
+                      if (id) setNoEvidence(false);
+                    }}
+                  />
+                )}
+              </div>
 
               {/* Nguyện vọng */}
               <CustomTextarea

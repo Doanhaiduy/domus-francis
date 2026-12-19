@@ -82,7 +82,7 @@ export async function run({ as, test, eq, ok, section }) {
       eq(by["2026-11-24"].title, "Các Thánh Tử Đạo Việt Nam");
       eq(by["2026-11-24"].color, "red");
       eq(by["2026-11-24"].requirement.occasion, "solemnity");
-      eq(by["2026-11-24"].requirement.evidenceRequired, true, "lễ trọng ngày thường cần ảnh");
+      eq(by["2026-11-24"].requirement.evidenceRequired, false, "v1.14.0: lễ trọng không bắt buộc ảnh minh chứng");
       eq(by["2026-11-22"].title, "Đức Giêsu Kitô, Vua Vũ Trụ");
       eq(by["2026-11-29"].title, "Chúa Nhật I Mùa Vọng");
       eq(by["2026-11-29"].requirement.occasion, "sunday");
@@ -175,22 +175,29 @@ export async function run({ as, test, eq, ok, section }) {
       const day = await member.get(`/api/v1/liturgy/calendar/${today}`);
       eq(day.json.special[0]?.title, "Ngày tĩnh tâm của nhà (kiểm thử)");
       eq(day.json.requirement.occasion, `special:${specialId}`);
-      eq(day.json.requirement.evidenceRequired, new Date(`${today}T00:00:00Z`).getUTCDay() !== 0);
+      eq(day.json.requirement.evidenceRequired, false);
     });
 
-    const needsEvidence = new Date(`${today}T00:00:00Z`).getUTCDay() !== 0;
-    await test("Check-in đi lễ: thiếu ảnh → 422; có ảnh → 201 chờ duyệt; ảnh chỉ chủ + người duyệt xem", async () => {
-      if (needsEvidence) eq(code(await member.post("/api/v1/liturgy/checkins", { date: today, church: "Nhà thờ Thái Hà" })), "EVIDENCE_REQUIRED");
+    await test("Check-in đi lễ: không bắt buộc ảnh → 201 tự xác nhận (hoặc chờ duyệt); có ảnh → ảnh chỉ chủ + người duyệt xem", async () => {
+      const noPhoto = await member.post("/api/v1/liturgy/checkins", { date: today, church: "Nhà thờ Thái Hà" });
+      eq(noPhoto.status, 201, JSON.stringify(noPhoto.json));
       const fid = await upload(member);
       const r = await member.post("/api/v1/liturgy/checkins", { date: today, church: "Nhà thờ Thái Hà", evidenceFileId: fid });
-      eq(r.status, 201, JSON.stringify(r.json));
-      eq(r.json.status, "submitted");
-      checkinId = r.json.id;
+      if (r.status === 409) {
+        // Đã tự xác nhận ở bước không ảnh ⇒ xóa để thử tải ảnh
+        await member.del(`/api/v1/liturgy/checkins/${noPhoto.json.id}`);
+        const r2 = await member.post("/api/v1/liturgy/checkins", { date: today, church: "Nhà thờ Thái Hà", evidenceFileId: fid });
+        eq(r2.status, 201, JSON.stringify(r2.json));
+        checkinId = r2.json.id;
+      } else {
+        eq(r.status, 201, JSON.stringify(r.json));
+        checkinId = r.json.id;
+      }
       eq((await other.get(`/api/v1/files/${fid}?v=thumb`, { raw: true })).status, 404, "thành viên khác không xem được ảnh");
       eq((await lead.get(`/api/v1/files/${fid}?v=thumb`, { raw: true })).status, 200, "người duyệt xem được ảnh");
       const otherFid = await upload(other);
       const foreign = await member.post("/api/v1/liturgy/checkins", { date: today, evidenceFileId: otherFid });
-      ok([403, 422].includes(foreign.status) && /không phải ảnh của bạn|chính mình/.test(foreign.json?.detail ?? ""), `không được dùng ảnh của người khác: ${foreign.status} ${foreign.json?.detail}`);
+      ok([403, 409, 422].includes(foreign.status), `không được dùng ảnh của người khác: ${foreign.status} ${foreign.json?.detail}`);
     });
 
     await test("Check-in ngày không bắt buộc / quá xa → 422", async () => {

@@ -16,6 +16,7 @@ export const AI_TASK_CODES = [
   "content.article_image",
   "content.image_caption",
   "community.quiz_generate",
+  "community.wrapped_insight",
 ] as const;
 export type AiTaskCode = (typeof AI_TASK_CODES)[number];
 
@@ -331,7 +332,21 @@ export interface AiInputMap {
   "content.article_image": ArticleImageInput;
   "content.image_caption": ImageCaptionInput;
   "community.quiz_generate": QuizGenerateInput;
+  "community.wrapped_insight": WrappedInsightInput;
 }
+export interface WrappedInsightInput {
+  year?: number;
+  scope: "personal" | "community";
+}
+export interface WrappedInsightOutput {
+  personaTitle: string;
+  headline: string;
+  storySummary: string;
+  strengths: string[];
+  gentleSuggestions: string[];
+  blessing: string;
+}
+
 export interface AiOutputMap {
   "finance.dues_message": DuesMessageOutput;
   "community.policy_rag": PolicyRagOutput;
@@ -346,6 +361,7 @@ export interface AiOutputMap {
   "content.article_image": ArticleImageOutput;
   "content.image_caption": ImageCaptionOutput;
   "community.quiz_generate": QuizGenerateOutput;
+  "community.wrapped_insight": WrappedInsightOutput;
 }
 
 export interface AiResultDto<C extends AiTaskCode = AiTaskCode> {

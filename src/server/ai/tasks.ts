@@ -1301,6 +1301,68 @@ const quizGenerateTask: TaskDef<"community.quiz_generate"> = {
   },
 };
 
+const wrappedInsightIn = z.object({
+  year: z.number().int().min(2020).max(2100).optional(),
+  scope: z.enum(["personal", "community"]).default("personal"),
+});
+const wrappedInsightOut = z.object({
+  personaTitle: str(80, 3),
+  headline: str(180, 8),
+  storySummary: str(800, 20),
+  strengths: z.array(str(180, 4)).min(1).max(4),
+  gentleSuggestions: z.array(str(180, 4)).min(1).max(3),
+  blessing: str(240, 8),
+});
+
+const wrappedInsightTask: TaskDef<"community.wrapped_insight"> = {
+  code: "community.wrapped_insight",
+  suggestionType: "insight",
+  input: wrappedInsightIn,
+  async prepare(tx, input: z.infer<typeof wrappedInsightIn>) {
+    const r = await tx.query<{ data: Record<string, any> | null }>("SELECT app.fn_luuxa_wrapped($1) AS data", [input.year ?? null]);
+    const w = r.rows[0]?.data;
+    if (!w) throw forbidden("Bạn cần đăng nhập để phân tích Lưu Xá Wrapped.");
+    // Tuyệt đối KHÔNG gửi tên thật / thông tin cá nhân — chỉ gửi số liệu tổng hợp ẩn danh.
+    const safePayload =
+      input.scope === "community"
+        ? { year: w.year, scope: "community", community: w.community }
+        : { year: w.year, scope: "personal", me: w.me, comparison: w.comparison };
+    const payloadStr = JSON.stringify(safePayload);
+    const user = [
+      input.scope === "community"
+        ? "Bạn là người viết Recap cuối năm ấm áp, sắc sảo và minh bạch cho cộng đoàn sinh viên Công giáo Lưu Xá Phanxicô."
+        : "Bạn là người đồng hành tâm lý, hài hước nhẹ nhàng và khích lệ khi viết Spotify-Wrapped cuối năm cho một thành viên Lưu Xá Phanxicô.",
+      "Nhiệm vụ: dựa ĐÚNG trên số liệu thật trong <du_lieu> (không bịa số mới, KHÔNG nhắc tới suất cơm), hãy:",
+      "- Đặt một danh hiệu năm thú vị (`personaTitle`).",
+      "- Viết 1 câu tiêu đề cuốn hút (`headline`).",
+      "- Viết 1 đoạn phân tích mạch lạc 3–4 câu (`storySummary`), so sánh rõ với mặt bằng chung nếu có trong `comparison`.",
+      "- Liệt kê 2–4 điểm sáng (`strengths`).",
+      "- Gợi ý 1–3 điều nhẹ nhàng, tích cực cho năm tới (`gentleSuggestions`).",
+      "- Kết bằng 1 lời chúc ngắn ấm áp theo tinh thần Phanxicô (`blessing`).",
+      'Lược đồ JSON: {"personaTitle":"…","headline":"…","storySummary":"…","strengths":["…"],"gentleSuggestions":["…"],"blessing":"…"}',
+      block(payloadStr),
+    ].join("\n");
+    return {
+      system: BASE_SYSTEM,
+      user,
+      hashInput: `wrapped|${input.scope}|${payloadStr}`,
+      inputRef: { kind: "wrapped_insight", year: w.year, scope: input.scope },
+      maxOutputTokens: 1200,
+      parse(raw) {
+        const o = wrappedInsightOut.parse(raw);
+        return {
+          personaTitle: sanitizeOutput(o.personaTitle, 80),
+          headline: sanitizeOutput(o.headline, 180),
+          storySummary: sanitizeOutput(o.storySummary, 800),
+          strengths: o.strengths.map((x) => sanitizeOutput(x, 180)),
+          gentleSuggestions: o.gentleSuggestions.map((x) => sanitizeOutput(x, 180)),
+          blessing: sanitizeOutput(o.blessing, 240),
+        };
+      },
+    };
+  },
+};
+
 export const TASKS: { [C in AiTaskCode]: TaskDef<C> } = {
   "finance.dues_message": duesTask,
   "community.policy_rag": ragTask,
@@ -1315,6 +1377,7 @@ export const TASKS: { [C in AiTaskCode]: TaskDef<C> } = {
   "content.article_image": articleImageTask,
   "content.image_caption": imageCaptionTask,
   "community.quiz_generate": quizGenerateTask,
+  "community.wrapped_insight": wrappedInsightTask,
 };
 
 export function parseInput(code: AiTaskCode, raw: unknown) {

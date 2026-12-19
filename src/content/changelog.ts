@@ -31,6 +31,16 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.14.0",
+    date: "2026-12-19",
+    title: "Tối ưu nhập điểm QT/GK/CK, Lưu Xá Wrapped v2 (kèm AI & tài chính) và check-in đi lễ nhanh",
+    changes: [
+      { kind: "improve", text: "Điền Kết Quả Điểm Số linh hoạt: không bắt buộc ảnh minh chứng (thêm ô tích 'Không có hình ảnh minh chứng'), tách 3 cột QT, GK, Cuối kỳ kèm % trọng số riêng từng môn và tự tính tổng kết xem trước." },
+      { kind: "feat", text: "Lưu Xá Wrapped v2: tách 2 chế độ Hành trình của tôi (8 slide: đi lễ, chuyên cần, trực nhật, quỹ & ủng hộ, học tập, kỷ luật & gắn kết, so sánh ẩn danh mặt bằng nhà, danh hiệu năm) và Toàn cảnh Lưu Xá (7 slide kèm thu–chi 12 tháng & top khoản chi), bỏ suất cơm và bổ sung AI phân tích sâu (community.wrapped_insight, mặc định tắt)." },
+      { kind: "improve", text: "Check-in đi lễ: bỏ bắt buộc ảnh minh chứng (EVD) trên mọi ngày lễ, tự động nhắc ~9h sáng Chúa Nhật / Lễ trọng (in-app, Web Push & nhóm Zalo), thêm nút nhắc tay và quyền check-in bù các tuần trước cho Admin và Trưởng nhà." },
+    ],
+  },
+  {
     version: "1.13.0",
     date: "2026-12-18",
     title: "Nâng cấp trải nghiệm cộng đoàn: Cẩm nang & Wi-Fi, Trạng thái, Sinh nhật, Cố vấn, Hái lộc, Góc Sinh Hoạt & 3D tương tác",

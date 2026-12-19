@@ -100,26 +100,119 @@ export interface QuizDetailDto {
 export interface WrappedDto {
   year: number;
   memberName: string;
+  me: {
+    mass: {
+      checkedIn: number;
+      approved: number;
+      withPhoto: number;
+      topChurch: string | null;
+      topChurchCount: number;
+    };
+    attendance: {
+      present: number;
+      late: number;
+      excused: number;
+      absent: number;
+      total: number;
+      ratePct: number | null;
+      punctualPct: number | null;
+    };
+    duty: {
+      weeks: number;
+      reviewed: number;
+      avgScore: number | null;
+      bestScore: number | null;
+      redoCount: number;
+    };
+    finance: {
+      duesCount: number;
+      duesDueVnd: number;
+      duesPaidVnd: number;
+      duesOwedVnd: number;
+      paidOnTimeCount: number;
+      paidLateCount: number;
+      donationsCount: number;
+      donationsTotalVnd: number;
+    };
+    academic: {
+      semestersCount: number;
+      gpa4: number | null;
+      gpa10: number | null;
+      rankLabel: string | null;
+      creditsPassed: number;
+      failedCourses: number;
+      hasScholarship: boolean;
+      gpaTrend: number | null;
+    };
+    conduct: {
+      leaveTotal: number;
+      lateReturnCount: number;
+      overnightCount: number;
+      disciplineCount: number;
+      meritPoints: number;
+    };
+    spiritCommunity: {
+      spiritualLogs: number;
+      rosaryDecades: number;
+      prayersCreated: number;
+      photosUploaded: number;
+      forumPosts: number;
+      wishesSent: number;
+      wishesReceived: number;
+      quizAttempts: number;
+      quizBestPct: number | null;
+      mostActiveMonth: number | null;
+    };
+  };
+  comparison: {
+    activeMembersCount: number;
+    massAvg: number | null;
+    massPercentile: number | null;
+    attendanceAvgPct: number | null;
+    attendanceDeltaPct: number | null;
+    dutyAvgScore: number | null;
+    dutyDelta: number | null;
+    duesOnTimeAvgPct: number | null;
+    myDuesOnTimePct: number | null;
+    gpa4Avg: number | null;
+    gpa4Delta: number | null;
+    spiritualAvg: number | null;
+  };
   community: {
-    mealsServed: number;
+    activeMembers: number;
+    newMembers: number;
+    alumniCount: number;
+    finance: {
+      totalInVnd: number;
+      totalOutVnd: number;
+      netVnd: number;
+      duesCollectedVnd: number;
+      donationsVnd: number;
+      donationsCount: number;
+      topExpenseCategories: { name: string; totalVnd: number; count: number }[];
+      monthlyFlow: { month: number; inVnd: number; outVnd: number }[];
+    };
     massCheckins: number;
+    prayerIntentions: number;
+    prayerAmens: number;
+    spiritualLogs: number;
+    rosaryDecades: number;
+    eventsCompleted: number;
     eventAttendances: number;
+    avgAttendanceRatePct: number | null;
+    dutyWeeks: number;
+    dutyAvgScore: number | null;
+    busiestMonth: number | null;
+    academicRecordsCount: number;
+    avgGpa4: number | null;
+    scholarshipCount: number;
     albumsCount: number;
     photosCount: number;
     topAlbum: { id: string; title: string; likesCount: number; photosCount: number } | null;
-    prayerIntentions: number;
-    prayerAmens: number;
-    dutyWeeks: number;
+    articlesPublished: number;
+    forumPosts: number;
     celebrationWishes: number;
     quizAttempts: number;
-  };
-  me: {
-    mealsRegistered: number;
-    massCheckins: number;
-    eventAttendances: number;
-    dutyWeeks: number;
-    wishesSent: number;
-    spiritualLogs: number;
-    quizAttempts: number;
+    dogsInteractions: number;
   };
 }

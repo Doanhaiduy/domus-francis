@@ -118,6 +118,10 @@ export default function RecordDetailModal({
                     </span>
                   </div>
                 )
+              ) : r.noEvidence ? (
+                <div className="p-5 text-center bg-amber-50/60 rounded-2xl border border-dashed border-amber-200 text-amber-800 text-xs font-medium">
+                  Sinh viên đã đánh dấu không có hình ảnh minh chứng cho bảng điểm này.
+                </div>
               ) : (
                 <div className="p-8 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200 text-gray-400 text-xs">
                   Sinh viên chưa tải ảnh minh chứng bảng điểm.
@@ -158,16 +162,17 @@ export default function RecordDetailModal({
               <div>
                 <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Chi tiết điểm từng môn học ({r.subjects.length} môn):</h4>
                 <div className="border border-gray-100 rounded-xl overflow-x-auto custom-scroll">
-                  <table className="w-full text-left text-xs border-collapse min-w-[520px]">
+                  <table className="w-full text-left text-xs border-collapse min-w-[580px]">
                     <thead className="bg-gray-50 text-[10px] text-gray-500 uppercase font-bold">
                       <tr>
                         <th className="py-2 px-3">Tên môn học</th>
-                        <th className="py-2 px-3 text-center">Tín chỉ</th>
-                        <th className="py-2 px-3 text-center">QT/GK</th>
-                        <th className="py-2 px-3 text-center">Cuối kỳ</th>
-                        <th className="py-2 px-3 text-center">Tổng kết</th>
-                        <th className="py-2 px-3 text-center">Điểm chữ</th>
-                        <th className="py-2 px-3 text-center">Hệ 4</th>
+                        <th className="py-2 px-2 text-center">TC</th>
+                        <th className="py-2 px-2 text-center">QT</th>
+                        <th className="py-2 px-2 text-center">GK</th>
+                        <th className="py-2 px-2 text-center">Cuối kỳ</th>
+                        <th className="py-2 px-2 text-center">Tổng kết</th>
+                        <th className="py-2 px-2 text-center">Điểm chữ</th>
+                        <th className="py-2 px-2 text-center">Hệ 4</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50">
@@ -177,17 +182,27 @@ export default function RecordDetailModal({
                             {sub.name}
                             {!sub.countsInGpa && sub.totalScore !== null && <span className="ml-1 text-[9px] font-semibold text-gray-400">(không tính GPA)</span>}
                           </td>
-                          <td className="py-2 px-3 text-center font-mono">{fmtScore(sub.credits, 1)}</td>
-                          <td className="py-2 px-3 text-center font-mono text-purple-700 font-bold">{fmtScore(sub.processScore)}</td>
-                          <td className="py-2 px-3 text-center font-mono text-indigo-700 font-bold">{fmtScore(sub.finalScore)}</td>
-                          <td className="py-2 px-3 text-center font-mono font-black text-gray-900">
+                          <td className="py-2 px-2 text-center font-mono">{fmtScore(sub.credits, 1)}</td>
+                          <td className="py-2 px-2 text-center font-mono text-purple-700 font-bold">
+                            {fmtScore(sub.processScore)}
+                            {sub.processWeightPct !== null && <span className="block text-[9px] font-normal text-gray-400">{sub.processWeightPct}%</span>}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono text-sky-700 font-bold">
+                            {fmtScore(sub.midtermScore)}
+                            {sub.midtermWeightPct !== null && <span className="block text-[9px] font-normal text-gray-400">{sub.midtermWeightPct}%</span>}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono text-indigo-700 font-bold">
+                            {fmtScore(sub.finalScore)}
+                            {sub.finalWeightPct !== null && <span className="block text-[9px] font-normal text-gray-400">{sub.finalWeightPct}%</span>}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono font-black text-gray-900">
                             {sub.totalScore === null ? <span className="text-[10px] font-semibold text-amber-600">Chưa đủ điểm</span> : fmtScore(sub.totalScore)}
                             {sub.officialTotalScore !== null && <span className="block text-[9px] font-semibold text-gray-400">điểm trường</span>}
                           </td>
-                          <td className={cn("py-2 px-3 text-center font-mono font-bold", sub.isPass === false ? "text-rose-600" : "text-emerald-700")}>
+                          <td className={cn("py-2 px-2 text-center font-mono font-bold", sub.isPass === false ? "text-rose-600" : "text-emerald-700")}>
                             {sub.letterGrade ?? "—"}
                           </td>
-                          <td className="py-2 px-3 text-center font-mono">{fmtScore(sub.gpaPoints)}</td>
+                          <td className="py-2 px-2 text-center font-mono">{fmtScore(sub.gpaPoints)}</td>
                         </tr>
                       ))}
                     </tbody>

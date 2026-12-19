@@ -146,7 +146,8 @@ export async function run({ as, test, eq, ok, section }) {
   await test("Wrapped & Tour 3D Playground: tải thống kê năm + vuốt ve chó + săn vật phẩm", async () => {
     const wr = await member.get("/api/v1/wrapped");
     eq(wr.status, 200);
-    ok(typeof wr.json.community.mealsServed === "number" && typeof wr.json.me.massCheckins === "number");
+    ok(typeof wr.json.me?.mass?.checkedIn === "number" && typeof wr.json.community?.finance?.totalInVnd === "number");
+    ok(!("mealsServed" in wr.json.community) && !("mealsRegistered" in wr.json.me), "đã bỏ suất cơm khỏi Wrapped");
 
     const dog = await member.post("/api/v1/tour3d/playground", { action: "dog", dogId: "binh", kind: "pet" });
     eq(dog.status, 200);

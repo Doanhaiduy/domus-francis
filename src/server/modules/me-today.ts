@@ -352,6 +352,7 @@ export async function getMyToday(tx: Tx): Promise<MyTodayDto> {
     graceDays: typeof b.grace === "number" ? b.grace : 2,
     autoApproveNoPhoto: b.auto_ok === true,
     canManage: !!b.lit_manage,
+    canMakeup: false,
     me: b.me,
     specials: (specialsR.rows as Row[]).map(toSpecial),
   };

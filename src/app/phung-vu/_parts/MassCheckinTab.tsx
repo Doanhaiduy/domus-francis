@@ -2,10 +2,12 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { BellRing, ChevronLeft, ChevronRight, UserCheck, X } from "lucide-react";
 import { Portal } from "@/components/ui/Portal";
+import { useApp } from "@/lib/store";
+import { errorMessage } from "@/lib/api";
 import { vnToday } from "@/lib/vn-time";
-import { useLiturgyDay, useLiturgyMonth } from "@/lib/data/liturgy-calendar";
+import { liturgyCalendarApi, useLiturgyDay, useLiturgyMonth } from "@/lib/data/liturgy-calendar";
 import type { CalendarDayDetailDto } from "@/lib/types/liturgy";
 import MassAttendanceSection from "@/app/lich-su-kien/_components/MassAttendanceSection";
 import MassCheckinModal from "@/app/lich-su-kien/_components/MassCheckinModal";
@@ -22,11 +24,26 @@ const MONTH = (m: number, y: number) => `Tháng ${m + 1}/${y}`;
  * và — cho người duyệt (liturgy.calendar.manage) — hàng đợi chờ duyệt nhiều ngày + xuất Excel báo cáo đi lễ.
  */
 export default function MassCheckinTab({ canManage }: { canManage: boolean }) {
+  const { showToast } = useApp();
   const today = useMemo(() => vnToday(), []);
   const [ym, setYm] = useState({ y: +today.slice(0, 4), m: +today.slice(5, 7) - 1 });
   const { month } = useLiturgyMonth(ym.y, ym.m);
   const [pick, setPick] = useState<string | null>(null);
   const [checkinDay, setCheckinDay] = useState<CalendarDayDetailDto | null>(null);
+  const [reminding, setReminding] = useState(false);
+
+  const remindNow = async () => {
+    setReminding(true);
+    try {
+      const r = await liturgyCalendarApi.remindToday();
+      if (!r.isMassDay) showToast("info", "Hôm nay không phải ngày lễ bắt buộc check-in.");
+      else showToast("success", `Đã gửi nhắc tới ${r.sent} thành viên chưa check-in${r.zaloSent ? " + nhóm Zalo" : ""}.`);
+    } catch (e) {
+      showToast("error", errorMessage(e));
+    } finally {
+      setReminding(false);
+    }
+  };
   const go = (delta: number) => {
     const d = new Date(Date.UTC(ym.y, ym.m + delta, 1));
     setYm({ y: d.getUTCFullYear(), m: d.getUTCMonth() });
@@ -55,6 +72,28 @@ export default function MassCheckinTab({ canManage }: { canManage: boolean }) {
         </div>
         {canManage && (
           <div className="xl:col-span-5 flex flex-col gap-5">
+            <div className="bg-white rounded-3xl p-4 sm:p-5 border border-purple-50 shadow-xs space-y-3">
+              <div className="flex items-start gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-purple-100 text-primary flex items-center justify-center shrink-0">
+                  <BellRing className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-sm font-black text-gray-900">Nhắc check-in &amp; Check-in bù</h4>
+                  <p className="text-[11px] text-gray-500">
+                    Hệ thống tự nhắc ~9h sáng Chúa Nhật / lễ trọng (in-app, Web Push &amp; Zalo). Bấm vào bất kỳ ngày lễ nào đã qua ở cột bên trái để Admin / Trưởng nhà check-in bù cho thành viên còn thiếu.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={remindNow}
+                disabled={reminding}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-[#4d2dbf] text-white text-xs font-bold transition disabled:opacity-60"
+              >
+                <UserCheck className="w-4 h-4" />
+                {reminding ? "Đang gửi nhắc…" : "Gửi nhắc check-in hôm nay (App + Zalo)"}
+              </button>
+            </div>
             <MassPendingQueue />
             <MassReportExport />
           </div>
