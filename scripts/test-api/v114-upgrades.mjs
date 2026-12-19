@@ -84,7 +84,29 @@ export async function run({ as, test, eq, ok, section, pgConfig }) {
     await member.del(`/api/v1/academic/records/${recId}`);
   });
 
-  await test("Wrapped v2: trả đủ me (mass, attendance, duty, finance, academic, conduct, spiritCommunity), comparison, community.finance và bỏ suất cơm", async () => {
+  await test("Wrapped v2: mặc định ẩn với thành viên; Admin bật + gửi thông báo; trả đủ me, comparison, community.finance và bỏ suất cơm", async () => {
+    const curYear = new Date().getFullYear();
+    // Mặc định tắt ⇒ thành viên thường bị 403, Admin vẫn xem trước được
+    const cfg0 = await member.get("/api/v1/wrapped/config");
+    eq(cfg0.status, 200);
+    eq(cfg0.json.enabled, false, "mặc định Wrapped phải tắt");
+    eq((await member.get("/api/v1/wrapped")).status, 403, "thành viên thường không xem được khi chưa mở");
+    eq((await member.req("PUT", "/api/v1/wrapped/config", { enabled: true, year: curYear })).status, 403, "thành viên không được bật");
+    eq((await head.req("PUT", "/api/v1/wrapped/config", { enabled: true, year: curYear })).status, 403, "chỉ Admin mới được bật");
+    eq((await admin.get("/api/v1/wrapped")).status, 200, "Admin xem trước được khi đang tắt");
+
+    // Admin bật & gửi thông báo cho cả nhà
+    const openRes = await admin.req("PUT", "/api/v1/wrapped/config", {
+      enabled: true,
+      year: curYear,
+      message: "Mời anh em cùng nhìn lại hành trình năm qua!",
+      sendNotification: true,
+      sendZalo: false,
+    });
+    eq(openRes.status, 200, JSON.stringify(openRes.json));
+    eq(openRes.json.config.enabled, true);
+    ok(openRes.json.notifiedCount >= 1, "phải gửi thông báo tới ít nhất 1 thành viên");
+
     const wr = await member.get("/api/v1/wrapped");
     eq(wr.status, 200, JSON.stringify(wr.json));
     const d = wr.json;
@@ -92,6 +114,9 @@ export async function run({ as, test, eq, ok, section, pgConfig }) {
     ok(d.comparison && typeof d.comparison.activeMembersCount === "number", "thiếu comparison");
     ok(d.community?.finance && Array.isArray(d.community.finance.monthlyFlow) && d.community.finance.monthlyFlow.length === 12, "thiếu monthlyFlow 12 tháng");
     ok(!("mealsServed" in d.community) && !("mealsRegistered" in d.me), "đã loại bỏ suất cơm");
+
+    // Trả lại trạng thái mặc định (tắt)
+    eq((await admin.req("PUT", "/api/v1/wrapped/config", { enabled: false, year: curYear, sendNotification: false })).status, 200);
   });
 
   await test("Check-in đi lễ: Admin & Trưởng nhà check-in bù tuần trước; thành viên & Ban Phụng vụ bị 403; API nhắc hoạt động", async () => {

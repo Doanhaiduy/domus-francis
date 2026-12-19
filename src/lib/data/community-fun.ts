@@ -9,6 +9,7 @@ import type {
   SecretSantaRoundDto,
   SecretSantaStateDto,
   SecretSantaStatus,
+  WrappedConfigDto,
   WrappedDto,
 } from "@/lib/types/community-fun";
 
@@ -67,3 +68,20 @@ export const quizApi = {
 export function useWrapped(year: number, enabled = true) {
   return useSWR<WrappedDto>(enabled ? `/api/v1/wrapped?year=${year}` : null, swrFetcher, { revalidateOnFocus: false });
 }
+
+export const WRAPPED_CONFIG_KEY = "/api/v1/wrapped/config";
+
+export function useWrappedConfig(enabled = true) {
+  return useSWR<WrappedConfigDto>(enabled ? WRAPPED_CONFIG_KEY : null, swrFetcher, { revalidateOnFocus: false, dedupingInterval: 15_000 });
+}
+
+export const wrappedApi = {
+  saveConfig: async (body: { enabled: boolean; year: number; message?: string; sendNotification?: boolean; sendZalo?: boolean }) => {
+    const res = await api.put<{ config: WrappedConfigDto; notifiedCount: number; zaloSent: boolean; zaloReason?: string | null }>(WRAPPED_CONFIG_KEY, body);
+    await Promise.all([
+      globalMutate(WRAPPED_CONFIG_KEY, res.config, false),
+      globalMutate((k) => typeof k === "string" && k.startsWith("/api/v1/wrapped?")),
+    ]);
+    return res;
+  },
+};

@@ -4,6 +4,8 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Cake, Dices, HelpCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSession } from "@/lib/session";
+import { useWrappedConfig } from "@/lib/data/community-fun";
 import CelebrationsTab from "./_components/CelebrationsTab";
 import WheelAndSantaTab from "./_components/WheelAndSantaTab";
 import QuizTab from "./_components/QuizTab";
@@ -20,12 +22,17 @@ const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
 
 function GocVuiContent() {
   const sp = useSearchParams();
+  const { session } = useSession();
+  const { data: wrappedCfg } = useWrappedConfig(!!session?.member);
+  const showWrappedTab = !!wrappedCfg?.enabled || !!wrappedCfg?.canManage;
   const [tab, setTab] = useState<Tab>("chuc-mung");
 
   useEffect(() => {
     const t = sp.get("tab");
     if (t === "chuc-mung" || t === "vong-quay" || t === "do-vui" || t === "wrapped") setTab(t);
   }, [sp]);
+
+  const visibleTabs = TABS.filter((t) => t.key !== "wrapped" || showWrappedTab);
 
   const switchTab = (next: Tab) => {
     setTab(next);
@@ -52,7 +59,7 @@ function GocVuiContent() {
       </div>
 
       <div role="tablist" className="flex flex-wrap p-1 rounded-xl bg-gray-100 gap-1 self-start">
-        {TABS.map((t) => (
+        {visibleTabs.map((t) => (
           <button
             key={t.key}
             type="button"
@@ -66,6 +73,9 @@ function GocVuiContent() {
           >
             {t.icon}
             {t.label}
+            {t.key === "wrapped" && wrappedCfg && !wrappedCfg.enabled && (
+              <span className="ml-0.5 px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[9px] font-bold">Đang ẩn</span>
+            )}
           </button>
         ))}
       </div>
@@ -73,7 +83,19 @@ function GocVuiContent() {
       {tab === "chuc-mung" && <CelebrationsTab />}
       {tab === "vong-quay" && <WheelAndSantaTab />}
       {tab === "do-vui" && <QuizTab />}
-      {tab === "wrapped" && <WrappedTab />}
+      {tab === "wrapped" && (
+        showWrappedTab ? (
+          <WrappedTab />
+        ) : (
+          <div className="bg-white rounded-3xl p-8 border border-purple-50 shadow-xs text-center space-y-2">
+            <Sparkles className="w-8 h-8 text-primary mx-auto opacity-80" />
+            <h2 className="text-base font-extrabold text-gray-900">Lưu Xá Wrapped cuối năm chưa mở</h2>
+            <p className="text-xs text-gray-500 max-w-md mx-auto">
+              Tổng kết 1 năm của bạn và Lưu Xá sẽ được Admin mở vào dịp cuối năm. Hẹn gặp lại bạn nhé!
+            </p>
+          </div>
+        )
+      )}
     </div>
   );
 }

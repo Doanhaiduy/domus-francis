@@ -31,6 +31,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.14.1",
+    date: "2026-12-19",
+    title: "Công tắc Admin bật/tắt Lưu Xá Wrapped cuối năm, thanh nổi bật Trang chủ và thông báo cả nhà",
+    changes: [
+      { kind: "feat", text: "Thêm công tắc bật/tắt Lưu Xá Wrapped cuối năm tại Quản trị → Phân hệ (chỉ Admin thay đổi, mặc định ẩn trong năm; Admin vẫn xem trước được)." },
+      { kind: "feat", text: "Khi Admin bật Wrapped: hiện thanh banner nổi bật ở đầu Trang chủ, mở tab Lưu Xá Wrapped trong Góc Sinh Hoạt & CommandPalette, và tùy chọn gửi thông báo (App + Web Push, kèm nhóm Zalo) mời anh em cùng xem lại 1 năm qua." },
+    ],
+  },
+  {
     version: "1.14.0",
     date: "2026-12-19",
     title: "Tối ưu nhập điểm QT/GK/CK, Lưu Xá Wrapped v2 (kèm AI & tài chính) và check-in đi lễ nhanh",

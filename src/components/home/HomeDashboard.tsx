@@ -22,6 +22,7 @@ import { MyTodayCard } from "./MyTodayCard";
 import { InboxCard } from "./InboxCard";
 import { DailyStatusBar } from "./DailyStatusBar";
 import { CelebrationBanner } from "./CelebrationBanner";
+import { WrappedBanner } from "./WrappedBanner";
 import { SeasonBanner, useSeasonGreeting } from "@/components/season/SeasonDecor";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import type { FinanceSummaryDto, PlanSummaryDto } from "@/lib/types/finance";
@@ -205,6 +206,9 @@ export default function HomeDashboard() {
 
       {/* Lời chúc theo mùa (Mùa Vọng, Giáng Sinh, Tết…) — tự ẩn ở Thường Niên / khi người dùng tắt trang trí */}
       <SeasonBanner />
+
+      {/* Thanh nổi bật Lưu Xá Wrapped cuối năm — chỉ hiện khi Admin bật */}
+      <WrappedBanner />
 
       {/* Trạng thái nhanh trong ngày của bản thân & anh em */}
       <DailyStatusBar />

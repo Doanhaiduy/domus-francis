@@ -1,14 +1,15 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Home, Loader2, Sparkles, TrendingDown, TrendingUp, User, Wand2 } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Download, EyeOff, Home, Loader2, Sparkles, TrendingDown, TrendingUp, User, Wand2 } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { useApp } from "@/lib/store";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { CustomSelect, type SelectOption } from "@/components/ui/FormControls";
-import { useWrapped } from "@/lib/data/community-fun";
+import { useWrapped, useWrappedConfig } from "@/lib/data/community-fun";
 import { aiApi, useAiTask } from "@/lib/data/ai";
 import { buildCommunityStory, buildPersonalStory, fmtVnd } from "@/lib/wrapped-story";
 import type { WrappedDto } from "@/lib/types/community-fun";
@@ -180,9 +181,15 @@ export default function WrappedTab() {
   const { session } = useSession();
   const { showToast } = useApp();
   const currentYear = new Date().getFullYear();
+  const { data: wrappedCfg } = useWrappedConfig(!!session?.member);
   const [year, setYear] = useState(currentYear);
   const [scope, setScope] = useState<Scope>("personal");
-  const { data, isLoading } = useWrapped(year, !!session?.member);
+
+  useEffect(() => {
+    if (wrappedCfg?.year) setYear(wrappedCfg.year);
+  }, [wrappedCfg?.year]);
+
+  const { data, isLoading } = useWrapped(year, !!session?.member && (!!wrappedCfg?.enabled || !!wrappedCfg?.canManage));
   const [slide, setSlide] = useState(0);
   const aiTask = useAiTask("community.wrapped_insight");
   const [aiBusy, setAiBusy] = useState(false);
@@ -444,6 +451,17 @@ export default function WrappedTab() {
 
   return (
     <div className="space-y-6">
+      {wrappedCfg && !wrappedCfg.enabled && wrappedCfg.canManage && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <EyeOff className="w-4 h-4 shrink-0" />
+            Bạn đang xem trước với quyền Admin — Lưu Xá Wrapped hiện <b>đang ẩn</b> với thành viên.
+          </span>
+          <Link href="/quan-tri?tab=modules" className="font-bold text-primary hover:underline">
+            Mở ở Quản trị → Phân hệ →
+          </Link>
+        </div>
+      )}
       {/* Thanh điều khiển */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex p-1 rounded-2xl bg-purple-50 border border-purple-100 gap-1">

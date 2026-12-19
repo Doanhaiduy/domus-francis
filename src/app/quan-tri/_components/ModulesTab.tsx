@@ -3,14 +3,15 @@
 // Ẩn/hiện phân hệ: Admin tạm khóa phân hệ không dùng tới — thanh bên làm mờ + nhãn "Bảo trì", mở trang thấy lời nhắn.
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { LayoutPanelLeft, Wrench, Save, Undo2, Boxes, ExternalLink } from "lucide-react";
+import { LayoutPanelLeft, Wrench, Save, Undo2, Boxes, ExternalLink, Sparkles, BellRing } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { ToggleListSkeleton } from "@/components/settings/TabSkeletons";
 import { errorMessage } from "@/lib/api";
 import { modulesApi, useModules } from "@/lib/data/modules";
 import { refreshSettings, settingsApi, useSettings } from "@/lib/data/settings";
+import { useWrappedConfig, wrappedApi } from "@/lib/data/community-fun";
 import { DEFAULT_MAINTENANCE_MESSAGE, TOGGLEABLE_MODULES, type DisabledModules } from "@/lib/modules";
-import { CustomToggle } from "@/components/ui/FormControls";
+import { CustomInput, CustomSelect, CustomToggle, type SelectOption } from "@/components/ui/FormControls";
 import { sameSettingValue } from "@/lib/types/settings";
 
 export default function ModulesTab() {
@@ -20,6 +21,53 @@ export default function ModulesTab() {
   const tourSetting = settings.find((s) => s.key === "org.tour_3d_public");
   const tourPublic = tourSetting?.value === true;
   const [savingTourPublic, setSavingTourPublic] = useState(false);
+  const { data: wrappedCfg } = useWrappedConfig(true);
+  const currentYear = new Date().getFullYear();
+  const [wEnabled, setWEnabled] = useState(false);
+  const [wYear, setWYear] = useState(currentYear);
+  const [wMessage, setWMessage] = useState("");
+  const [wNotify, setWNotify] = useState(true);
+  const [wZalo, setWZalo] = useState(false);
+  const [savingWrapped, setSavingWrapped] = useState(false);
+
+  useEffect(() => {
+    if (!wrappedCfg) return;
+    setWEnabled(wrappedCfg.enabled);
+    setWYear(wrappedCfg.year);
+    setWMessage(wrappedCfg.message);
+    setWNotify(!wrappedCfg.notifiedThisYear);
+  }, [wrappedCfg]);
+
+  const yearOptions: SelectOption<number>[] = [currentYear, currentYear - 1, currentYear - 2].map((y) => ({
+    value: y,
+    label: `Năm ${y}`,
+  }));
+
+  const saveWrapped = async () => {
+    if (!wrappedCfg?.canManage) return;
+    setSavingWrapped(true);
+    try {
+      const r = await wrappedApi.saveConfig({
+        enabled: wEnabled,
+        year: wYear,
+        message: wMessage.trim(),
+        sendNotification: wEnabled && wNotify,
+        sendZalo: wEnabled && wZalo,
+      });
+      if (wEnabled) {
+        const extra = r.notifiedCount > 0 ? ` Đã gửi thông báo tới ${r.notifiedCount} thành viên${r.zaloSent ? " + nhóm Zalo" : ""}.` : r.zaloSent ? " Đã gửi vào nhóm Zalo." : "";
+        showToast("success", `Đã mở Lưu Xá Wrapped ${wYear} trên Trang chủ & Góc Sinh Hoạt.${extra}`);
+      } else {
+        showToast("success", "Đã ẩn Lưu Xá Wrapped khỏi Trang chủ và thành viên thường.");
+      }
+      setWNotify(false);
+      setWZalo(false);
+    } catch (e) {
+      showToast("error", errorMessage(e));
+    } finally {
+      setSavingWrapped(false);
+    }
+  };
   const [draft, setDraft] = useState<DisabledModules>({});
   const [saving, setSaving] = useState(false);
 
@@ -185,6 +233,116 @@ export default function ModulesTab() {
               disabled={!canManage || !tourSetting || savingTourPublic}
             />
           </div>
+        </div>
+      </div>
+
+      {/* Lưu Xá Wrapped cuối năm */}
+      <div className="bg-white rounded-3xl p-4 sm:p-6 border border-purple-50 shadow-xs flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-purple-100 text-primary flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-bold text-gray-900 text-sm">Lưu Xá Wrapped — Tổng kết cuối năm</h3>
+                {wrappedCfg?.enabled ? (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                    Đang mở cho cả nhà · Năm {wrappedCfg.year}
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-bold">
+                    Đang ẩn — chờ cuối năm
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-gray-500 leading-relaxed mt-0.5">
+                Khi Admin bật, thanh nổi bật <b>Lưu Xá Wrapped</b> sẽ hiện ở đầu Trang chủ, mở tab trong Góc Sinh Hoạt và có thể gửi thông báo mời cả nhà cùng xem lại 1 năm qua. Khi tắt, chỉ Admin xem trước được.
+              </p>
+            </div>
+          </div>
+          <div className="shrink-0">
+            <CustomToggle
+              checked={wEnabled}
+              onChange={setWEnabled}
+              disabled={!wrappedCfg?.canManage || savingWrapped}
+            />
+          </div>
+        </div>
+
+        {!wrappedCfg?.canManage && (
+          <p className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-100 text-[11px] text-amber-800">
+            🔒 Chỉ Admin mới bật/tắt Lưu Xá Wrapped và gửi thông báo toàn nhà.
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div className="sm:col-span-1">
+            <CustomSelect
+              label="Năm tổng kết"
+              value={wYear}
+              onChange={setWYear}
+              options={yearOptions}
+              disabled={!wrappedCfg?.canManage || savingWrapped}
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <CustomInput
+              label="Lời nhắn trên thanh nổi bật Trang chủ & Thông báo"
+              value={wMessage}
+              onChange={(e) => setWMessage(e.target.value)}
+              maxLength={240}
+              placeholder="Cùng nhìn lại hành trình một năm đáng nhớ dưới mái nhà Lưu Xá Phanxicô!"
+              disabled={!wrappedCfg?.canManage || savingWrapped}
+            />
+          </div>
+        </div>
+
+        {wEnabled && wrappedCfg?.canManage && (
+          <div className="p-3 rounded-2xl bg-purple-50/60 border border-purple-100 space-y-2 text-xs">
+            <label className="flex items-start gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={wNotify}
+                onChange={(e) => setWNotify(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-primary rounded"
+              />
+              <span className="text-gray-700 leading-snug">
+                <b className="text-gray-900 inline-flex items-center gap-1">
+                  <BellRing className="w-3.5 h-3.5 text-primary" /> Gửi thông báo (App + Web Push) mời cả nhà cùng xem lại 1 năm qua
+                </b>
+                {wrappedCfg.notifiedThisYear && (
+                  <span className="block text-[10px] text-amber-700">Lưu ý: năm {wrappedCfg.year} đã từng gửi thông báo mở Wrapped trước đó.</span>
+                )}
+              </span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={wZalo}
+                onChange={(e) => setWZalo(e.target.checked)}
+                className="w-4 h-4 accent-primary rounded"
+              />
+              <span className="text-gray-700">Gửi kèm thông báo vào nhóm Zalo</span>
+            </label>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
+          <Link href="/goc-vui?tab=wrapped" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+            Xem trước Wrapped <ExternalLink className="w-3 h-3" />
+          </Link>
+          {wrappedCfg?.canManage && (
+            <button
+              type="button"
+              onClick={saveWrapped}
+              disabled={savingWrapped}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-[#4d2dbf] text-white font-bold text-xs shadow-md shadow-purple-200 disabled:opacity-50"
+            >
+              <Save className="w-4 h-4" />
+              {savingWrapped ? "Đang lưu…" : wEnabled ? "Lưu & Mở Wrapped" : "Lưu (Đang ẩn)"}
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -43,6 +43,7 @@ import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
 import { useModules } from "@/lib/data/modules";
 import { useOrgSettings } from "@/lib/data/settings";
+import { useWrappedConfig } from "@/lib/data/community-fun";
 import { myTodayShortcut } from "@/lib/data/me-today";
 import { Portal } from "@/components/ui/Portal";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,7 @@ export const CommandPalette: React.FC = () => {
 
   const { can, session } = useSession();
   const modules = useModules(!!session?.member);
+  const { data: wrappedCfg } = useWrappedConfig(!!session?.member);
   const { org } = useOrgSettings();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -81,7 +83,7 @@ export const CommandPalette: React.FC = () => {
     { label: "Tham quan Lưu xá 3D tương tác", href: "/tham-quan", icon: Box, category: "Điều hướng" },
     { label: "Lưu Khoảnh Khắc & Kỷ niệm", href: "/khoanh-khac", icon: Camera, category: "Điều hướng" },
     { label: "Góc Sinh Hoạt (Chúc mừng, Vòng quay, Thiên Thần, Đố vui, Wrapped)", href: "/goc-vui", icon: Sparkles, category: "Điều hướng" },
-    { label: "Lưu Xá Wrapped — Nhìn lại 1 năm", href: "/goc-vui?tab=wrapped", icon: Sparkles, category: "Điều hướng" },
+    { label: "Lưu Xá Wrapped — Nhìn lại 1 năm", href: "/goc-vui?tab=wrapped", icon: Sparkles, category: "Điều hướng", hidden: !wrappedCfg?.enabled && !wrappedCfg?.canManage },
     { label: "Hái Lộc Lời Chúa & Cầu nguyện hằng ngày", href: "/phung-vu?tab=hai-loc", icon: Church, category: "Điều hướng" },
     { label: "Cẩm nang Quanh Lưu Xá & QR Wi-Fi", href: "/cam-nang", icon: Wifi, category: "Điều hướng" },
     { label: "Cài đặt (hồ sơ, bảo mật, cấu hình lưu xá, danh mục)", href: "/cai-dat", icon: Settings, category: "Điều hướng" },
@@ -92,7 +94,7 @@ export const CommandPalette: React.FC = () => {
     { label: "Phiên bản & lịch sử cập nhật của ứng dụng", href: "/quan-tri?tab=version", icon: Rocket, category: "Điều hướng", perm: [...ADMIN_SECTION_PERMISSIONS] },
     { label: "Hướng dẫn sử dụng", href: "/huong-dan", icon: BookOpen, category: "Điều hướng" },
     { label: "Góp ý về ứng dụng", href: "/gop-y", icon: MessageSquareHeart, category: "Điều hướng" },
-  ].filter((n) => !("perm" in n) || !n.perm || [n.perm].flat().some((p) => can(p)));
+  ].filter((n) => !("hidden" in n && n.hidden) && (!("perm" in n) || !n.perm || [n.perm].flat().some((p) => can(p))));
 
   const go = (href: string) => {
     setCommandPaletteOpen(false);

@@ -144,10 +144,13 @@ export async function run({ as, test, eq, ok, section }) {
   });
 
   await test("Wrapped & Tour 3D Playground: tải thống kê năm + vuốt ve chó + săn vật phẩm", async () => {
+    const curYear = new Date().getFullYear();
+    eq((await admin.req("PUT", "/api/v1/wrapped/config", { enabled: true, year: curYear, sendNotification: false })).status, 200);
     const wr = await member.get("/api/v1/wrapped");
     eq(wr.status, 200);
     ok(typeof wr.json.me?.mass?.checkedIn === "number" && typeof wr.json.community?.finance?.totalInVnd === "number");
     ok(!("mealsServed" in wr.json.community) && !("mealsRegistered" in wr.json.me), "đã bỏ suất cơm khỏi Wrapped");
+    eq((await admin.req("PUT", "/api/v1/wrapped/config", { enabled: false, year: curYear, sendNotification: false })).status, 200);
 
     const dog = await member.post("/api/v1/tour3d/playground", { action: "dog", dogId: "binh", kind: "pet" });
     eq(dog.status, 200);

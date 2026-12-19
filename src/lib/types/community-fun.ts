@@ -97,6 +97,14 @@ export interface QuizDetailDto {
   canManage: boolean;
 }
 
+export interface WrappedConfigDto {
+  enabled: boolean;
+  year: number;
+  message: string;
+  notifiedThisYear: boolean;
+  canManage: boolean;
+}
+
 export interface WrappedDto {
   year: number;
   memberName: string;
