@@ -31,6 +31,14 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.14.3",
+    date: "2026-12-19",
+    title: "Bỏ bảng Khoảnh khắc Lưu Xá vướng cửa trong Tham quan 3D",
+    changes: [
+      { kind: "fix", text: "Gỡ bỏ bảng ảnh “Khoảnh khắc Lưu Xá” đặt ngay lối cửa ở Sảnh chung Tầng 1 trong Tham quan 3D để không gian thông thoáng, không chắn cửa đi." },
+    ],
+  },
+  {
     version: "1.14.2",
     date: "2026-12-19",
     title: "Sửa mô hình Tham quan 3D, tối ưu điện thoại dọc/ngang, cảm ứng zoom và mặt tiền trước cổng",

@@ -25,7 +25,6 @@ import {
   Gauge,
   Heart,
   HelpCircle,
-  Image as ImageIcon,
   Layers,
   MapPin,
   Maximize2,
@@ -53,7 +52,6 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import Link from "next/link";
 import { api } from "@/lib/api";
 import { fireCelebration } from "@/lib/confetti";
 import { useSeason } from "@/components/season/SeasonProvider";
@@ -74,7 +72,6 @@ import {
   type DogAgent,
   type DogNames,
 } from "./dogs";
-import { createGalleryWall, type GalleryWallRig } from "./galleryWall";
 import {
   HUNT_SPOTS,
   createSeasonalHunt,
@@ -379,7 +376,6 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const [savingGrotto, setSavingGrotto] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [graphicsQuality, setGraphicsQuality] = useState<"auto" | "low" | "high">("auto");
-  const [galleryModalOpen, setGalleryModalOpen] = useState(false);
   const [huntModalOpen, setHuntModalOpen] = useState(false);
   const [huntFoundCodes, setHuntFoundCodes] = useState<string[]>([]);
   const [huntToast, setHuntToast] = useState<string | null>(null);
@@ -460,7 +456,6 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const barkDogRef = useRef<((id: "binh" | "long") => void) | null>(null);
   const interactDogRef = useRef<((id: "binh" | "long", kind: "pet" | "treat") => void) | null>(null);
   const rebuildFurnitureRef = useRef<((items: FurnitureItem[]) => void) | null>(null);
-  const galleryWallRef = useRef<GalleryWallRig | null>(null);
   const seasonalHuntRef = useRef<SeasonalHuntRig | null>(null);
   const applyQualityRef = useRef<((q: "auto" | "low" | "high") => void) | null>(null);
   const huntFoundRef = useRef<string[]>(huntFoundCodes);
@@ -591,7 +586,6 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       updateWhiteboardTexture(texturesRef.current.whiteboard, boardData);
       updateQrBoardTexture(texturesRef.current.qrBoard, boardData);
     }
-    galleryWallRef.current?.updatePhotos(boardData?.galleryPhotos);
   }, [boardData]);
 
   useEffect(() => {
@@ -1065,8 +1059,6 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     const ext = buildExterior(scene, arch.colliders, textures);
     ext.grottoGroup.visible = showGrottoRef.current;
     const inter = buildInterior(arch.floor1Group, arch.floor2Group, arch.colliders, textures);
-    const galleryWall = createGalleryWall(arch.floor1Group, boardDataRef.current?.galleryPhotos);
-    galleryWallRef.current = galleryWall;
     const seasonalHunt = createSeasonalHunt(scene, seasonIdRef.current, seasonKeyRef.current, huntFoundRef.current);
     seasonalHuntRef.current = seasonalHunt;
     const yardDogs = createYardDogs(scene, textures.contactShadow, dogNamesRef.current);
@@ -1456,15 +1448,11 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNdc, camera);
 
-          // Bấm vào Bảng mã QR hoặc Bảng Khoảnh Khắc ở Sảnh chung T1
-          const boardHits = raycaster.intersectObjects([inter.qrBoardGroup, galleryWall.group], true);
+          // Bấm vào Bảng mã QR ở Sảnh chung T1
+          const boardHits = raycaster.intersectObjects([inter.qrBoardGroup], true);
           const boardKind = boardHits[0]?.object?.userData?.interactiveBoard;
           if (boardKind === "qr") {
             setShowQrModal(true);
-            return;
-          }
-          if (boardKind === "gallery") {
-            setGalleryModalOpen(true);
             return;
           }
 
@@ -1846,8 +1834,6 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       disposeYardDogs(yardDogs);
       disposeSeasonalHunt(seasonalHunt);
       seasonalHuntRef.current = null;
-      galleryWall.dispose();
-      galleryWallRef.current = null;
       applyQualityRef.current = null;
       interactDogRef.current = null;
       scene.traverse((obj) => {
@@ -3096,44 +3082,6 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       {huntToast && (
         <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-2xl bg-[#0f172a]/95 border border-[#fbbf24]/50 text-[#fde68a] text-xs font-extrabold shadow-2xl pointer-events-none">
           {huntToast}
-        </div>
-      )}
-
-      {galleryModalOpen && (
-        <div className="absolute inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setGalleryModalOpen(false)}>
-          <div className="w-full max-w-lg max-h-[82dvh] overflow-y-auto rounded-2xl bg-[#1e293b] border border-white/20 shadow-2xl p-5 space-y-3 text-[#f8fafc]" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-white/15 pb-2">
-              <div className="flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-[#fbbf24]" />
-                <h3 className="text-sm font-extrabold uppercase">Khoảnh khắc Lưu Xá</h3>
-              </div>
-              <button type="button" onClick={() => setGalleryModalOpen(false)} className="p-1 rounded-lg text-[#cbd5e1] hover:bg-white/10">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            {(boardData?.galleryPhotos?.length ?? 0) > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {boardData!.galleryPhotos!.map((p) => (
-                  <div key={p.photoId} className="rounded-xl overflow-hidden bg-[#0f172a] border border-white/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/v1/files/${p.fileId}?variant=thumb`} alt={p.caption ?? p.albumTitle} className="w-full h-28 object-cover" />
-                    <p className="px-2 py-1 text-[10px] text-[#cbd5e1] truncate">{p.caption || p.albumTitle}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-[#cbd5e1]">
-                {boardData?.isAuthenticatedData ? "Chưa có ảnh công bố nào trong Khoảnh Khắc." : "Đăng nhập thành viên để xem ảnh nổi bật từ album Khoảnh Khắc."}
-              </p>
-            )}
-            {!isPublicMode && (
-              <div className="flex justify-end pt-1">
-                <Link href="/khoanh-khac" className="px-3.5 py-2 rounded-xl bg-[#7c3aed] hover:bg-[#6d28d9] text-[#ffffff] text-xs font-bold transition">
-                  Mở trang Khoảnh Khắc →
-                </Link>
-              </div>
-            )}
-          </div>
         </div>
       )}
 
