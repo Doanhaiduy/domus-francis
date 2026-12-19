@@ -1,0 +1,13 @@
+{
+  "name": "luu-xa-health-monitor",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-10-01",
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "vars": {
+    "HEALTH_URL": "https://domus-francis-production.vercel.app/api/health",
+    "DEEP_HEALTH_URL": "https://domus-francis-production.vercel.app/api/health?deep=1",
+    "STAGING_HEALTH_URL": "https://domus-francis.vercel.app/api/health"
+  }
+}

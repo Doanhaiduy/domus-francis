@@ -134,9 +134,21 @@ export interface CloudinaryUsage {
   lastUpdated: string | null;
 }
 
+export interface R2Usage {
+  configured: boolean;
+  ok: boolean;
+  bucket: string | null;
+  usedBytes: number | null;
+  limitBytes: number;
+  objects: number | null;
+  buckets: { bucket: string; objects: number; bytes: number }[];
+  error?: string;
+}
+
 export interface ProvidersDto {
   fetchedAt: string;
   cached: boolean;
   supabase: SupabaseUsage;
   cloudinary: CloudinaryUsage;
+  r2?: R2Usage;
 }

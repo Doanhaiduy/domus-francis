@@ -16,7 +16,7 @@ export const POST = api({ auth: "public", csrf: false }, async (ctx) => {
   // Người máy: giả vờ thành công (không nói lý do để khó né)
   const tooFast = b.startedAt !== undefined && Date.now() - b.startedAt < 2500;
   if (b.website || tooFast) return { ok: true };
-  if (!(await verifyTurnstile(b.turnstileToken, ctx.ip))) throw new ApiError(400, "CAPTCHA_FAILED", "Không xác minh được bạn là người thật. Hãy tải lại trang và thử lại.");
+  if (!(await verifyTurnstile(b.turnstileToken, ctx.ip, { action: "donation" }))) throw new ApiError(400, "CAPTCHA_FAILED", "Không xác minh được bạn là người thật. Hãy tải lại trang và thử lại.");
   await ctx.db((tx) =>
     reportPublicDonation(
       tx,

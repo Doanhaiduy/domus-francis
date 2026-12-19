@@ -9,7 +9,7 @@ import type { MonitorLevel } from "@/lib/types/storage-monitor";
 // và dự báo ngày đầy), (3) chỉ số nào chạm ngưỡng cảnh báo/nguy hiểm thì thông báo cho Admin (tối đa một lần mỗi tuần cho mỗi chỉ số + mức).
 // =====================================================================
 
-const LABEL = { db: "CSDL (Supabase Database)", storage: "Supabase Storage", cloudinary: "Cloudinary (video)" } as const;
+const LABEL = { db: "CSDL (Supabase Database)", storage: "Supabase Storage", r2: "Cloudflare R2", cloudinary: "Cloudinary (video)" } as const;
 type Metric = keyof typeof LABEL;
 
 /** Khóa tuần: năm + số thứ tự tuần trong năm (đủ để chống gửi trùng, không cần chuẩn ISO). */
@@ -51,6 +51,9 @@ export async function runStorageMonitor(today: string): Promise<string[]> {
   ];
   // Ổ đĩa local (máy dev) không có hạn mức gói ⇒ chỉ cảnh báo khi đo được thật từ Supabase
   if (sb.source === "supabase") checks.push({ metric: "storage", percent: percentOf(sb.usedBytes, limits.storageLimitBytes), detail: `${formatBytes(sb.usedBytes)} / ${formatBytes(limits.storageLimitBytes)}` });
+  if (prov.r2?.configured && prov.r2.ok && prov.r2.usedBytes !== null) {
+    checks.push({ metric: "r2", percent: percentOf(prov.r2.usedBytes, prov.r2.limitBytes), detail: `${formatBytes(prov.r2.usedBytes)} / ${formatBytes(prov.r2.limitBytes)}` });
+  }
   if (cl.ok) checks.push({ metric: "cloudinary", percent: cl.creditsPercent, detail: `${cl.creditsUsed ?? "?"} / ${cl.creditsLimit ?? "?"} credits` });
 
   const week = weekKey(today);

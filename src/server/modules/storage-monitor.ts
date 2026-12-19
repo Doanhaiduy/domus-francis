@@ -4,8 +4,9 @@ import path from "node:path";
 import type { Tx } from "../db";
 import { forbidden } from "../errors";
 import { BUCKETS, getSupabaseStorageConfig, localStorageRoot } from "../storage";
+import { getR2Config, r2ListObjects } from "../r2";
 import { cloudinaryConfig } from "../video";
-import type { CloudinaryUsage, MonitorLimits, ProvidersDto, StorageOverviewDto, SupabaseUsage } from "@/lib/types/storage-monitor";
+import type { CloudinaryUsage, MonitorLimits, ProvidersDto, R2Usage, StorageOverviewDto, SupabaseUsage } from "@/lib/types/storage-monitor";
 
 // =====================================================================
 // Theo dõi dung lượng (chỉ Admin — quyền system.monitor).
@@ -236,6 +237,44 @@ export async function fetchCloudinaryUsage(): Promise<CloudinaryUsage> {
   }
 }
 
+export async function measureR2(deadlineMs = SCAN_DEADLINE_MS): Promise<R2Usage> {
+  const cfg = getR2Config();
+  if (!cfg) {
+    return {
+      configured: false,
+      ok: false,
+      bucket: null,
+      usedBytes: null,
+      limitBytes: 10 * 1024 * 1024 * 1024,
+      objects: null,
+      buckets: [],
+    };
+  }
+  try {
+    const res = await r2ListObjects(cfg, deadlineMs);
+    return {
+      configured: true,
+      ok: true,
+      bucket: cfg.bucket,
+      usedBytes: res.bytes,
+      limitBytes: cfg.limitBytes,
+      objects: res.objects,
+      buckets: res.buckets,
+    };
+  } catch (e) {
+    return {
+      configured: true,
+      ok: false,
+      bucket: cfg.bucket,
+      usedBytes: null,
+      limitBytes: cfg.limitBytes,
+      objects: null,
+      buckets: [],
+      error: (e as Error).message,
+    };
+  }
+}
+
 // ---------------------------------------------------------------------
 // Bộ nhớ đệm + tổng hợp
 // ---------------------------------------------------------------------
@@ -245,8 +284,8 @@ let cache: { at: number; data: Omit<ProvidersDto, "cached"> } | null = null;
 let inflight: Promise<Omit<ProvidersDto, "cached">> | null = null;
 
 async function measureAll(deadlineMs?: number): Promise<Omit<ProvidersDto, "cached">> {
-  const [supabase, cloudinary] = await Promise.all([measureSupabase(deadlineMs), fetchCloudinaryUsage()]);
-  return { fetchedAt: new Date().toISOString(), supabase, cloudinary };
+  const [supabase, cloudinary, r2] = await Promise.all([measureSupabase(deadlineMs), fetchCloudinaryUsage(), measureR2(deadlineMs)]);
+  return { fetchedAt: new Date().toISOString(), supabase, cloudinary, r2 };
 }
 
 export async function getProviders(opts: { refresh?: boolean; deadlineMs?: number } = {}): Promise<ProvidersDto> {

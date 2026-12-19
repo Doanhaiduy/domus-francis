@@ -10,11 +10,13 @@ import { ThemeToggle } from "@/lib/theme";
 import { LEGAL_PATHS, LEGAL_VERSION } from "@/content/legal";
 import { cn } from "@/lib/utils";
 import { SeasonLoginBackdrop, SeasonLogoOrnament, SeasonLoginGreeting } from "@/components/season/SeasonDecor";
+import { TurnstileWidget } from "@/components/ui/TurnstileWidget";
 
-/** Tính năng xác thực đang bật (GET /api/v1/auth/capabilities): ẩn/hiện "Quên mật khẩu", tab "Đăng ký tài khoản". */
+/** Tính năng xác thực đang bật (GET /api/v1/auth/capabilities): ẩn/hiện "Quên mật khẩu", tab "Đăng ký tài khoản", Turnstile. */
 interface AuthCapabilities {
   passwordReset: boolean;
   registrationOpen: boolean;
+  turnstileSiteKey?: string | null;
 }
 
 export default function DangNhapPage() {
@@ -37,7 +39,9 @@ export default function DangNhapPage() {
   const [trustDevice, setTrustDevice] = useState(false);
   // Đăng ký: BẮT BUỘC tick đồng ý Điều khoản sử dụng + Chính sách bảo mật (máy chủ lưu phiên bản + thời điểm làm bằng chứng)
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [caps, setCaps] = useState<AuthCapabilities>({ passwordReset: true, registrationOpen: true });
+  const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [caps, setCaps] = useState<AuthCapabilities>({ passwordReset: true, registrationOpen: true, turnstileSiteKey: null });
   const [forgotHint, setForgotHint] = useState(false);
 
   useEffect(() => {
@@ -46,7 +50,11 @@ export default function DangNhapPage() {
       .get<AuthCapabilities>("/api/v1/auth/capabilities")
       .then((c) => {
         if (!alive) return;
-        setCaps({ passwordReset: c.passwordReset !== false, registrationOpen: c.registrationOpen !== false });
+        setCaps({
+          passwordReset: c.passwordReset !== false,
+          registrationOpen: c.registrationOpen !== false,
+          turnstileSiteKey: c.turnstileSiteKey ?? null,
+        });
         if (c.registrationOpen === false) setIsSignUp(false);
       })
       .catch(() => {
@@ -81,6 +89,10 @@ export default function DangNhapPage() {
       setError("Vui lòng đọc và tick ô đồng ý Điều khoản sử dụng và Chính sách bảo mật trước khi tạo tài khoản.");
       return;
     }
+    if (isSignUp && caps.turnstileSiteKey && !turnstileToken) {
+      setError("Vui lòng xác nhận bạn là người thật (ô kiểm bên dưới).");
+      return;
+    }
 
     startTransition(async () => {
       try {
@@ -93,6 +105,7 @@ export default function DangNhapPage() {
             universityName: university.trim() || null,
             message: message.trim() || null,
             acceptTerms: true,
+            turnstileToken,
           });
           router.replace("/cho-phe-duyet");
         } else {
@@ -115,6 +128,10 @@ export default function DangNhapPage() {
           // Người quản lý vừa đóng đăng ký ⇒ ẩn tab đăng ký, chỉ đường "Đăng ký tìm hiểu"
           setCaps((c) => ({ ...c, registrationOpen: false }));
           setIsSignUp(false);
+        }
+        if (isSignUp && caps.turnstileSiteKey) {
+          setTurnstileToken(undefined);
+          setCaptchaReset((n) => n + 1);
         }
         setError(errorMessage(err));
       }
@@ -428,6 +445,7 @@ export default function DangNhapPage() {
                   <span className="text-rose-500"> *</span>
                 </p>
               </div>
+              <TurnstileWidget siteKey={caps.turnstileSiteKey} action="register" onToken={setTurnstileToken} resetNonce={captchaReset} className="min-h-[65px] flex justify-center" />
               <p className="text-[11px] text-gray-500 bg-purple-50 border border-purple-100 rounded-xl px-3 py-2">
                 Sau khi đăng ký, tài khoản cần người quản lý duyệt trước khi sử dụng đầy đủ chức năng.
               </p>

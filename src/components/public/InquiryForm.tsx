@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2, Send } from "lucide-react";
 import { CustomInput, CustomSelect, CustomTextarea } from "@/components/ui/FormControls";
+import { TurnstileWidget } from "@/components/ui/TurnstileWidget";
 
 // Form "Đăng ký tìm hiểu / xin vào ở" cho người ngoài (không cần tài khoản). Gọi API công khai bằng fetch thuần (không dùng
 // api client của ứng dụng vì không có phiên/CSRF). Chống spam: ô ẩn "website", thời gian điền, CAPTCHA Turnstile tùy chọn.
@@ -18,45 +19,19 @@ const YEARS = [
   { value: "Khác", label: "Khác" },
 ];
 
-declare global {
-  interface Window {
-    turnstile?: { render: (el: HTMLElement, opts: Record<string, unknown>) => string; remove: (id: string) => void };
-  }
-}
-
 export function InquiryForm({ turnstileSiteKey }: { turnstileSiteKey?: string }) {
   const [f, setF] = useState({ fullName: "", phone: "", email: "", school: "", yearOfStudy: "", parish: "", preferredVisit: "", message: "", website: "" });
   const [token, setToken] = useState<string | undefined>();
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const startedAt = useRef(0);
-  const captchaEl = useRef<HTMLDivElement>(null);
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
 
   useEffect(() => {
     startedAt.current = Date.now();
   }, []);
-
-  // Cloudflare Turnstile (chỉ khi có khóa site)
-  useEffect(() => {
-    if (!turnstileSiteKey || !captchaEl.current) return;
-    let widget: string | undefined;
-    const mount = () => {
-      if (window.turnstile && captchaEl.current && !widget) widget = window.turnstile.render(captchaEl.current, { sitekey: turnstileSiteKey, callback: (t: string) => setToken(t), "expired-callback": () => setToken(undefined) });
-    };
-    if (window.turnstile) mount();
-    else {
-      const s = document.createElement("script");
-      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      s.async = true;
-      s.onload = mount;
-      document.head.appendChild(s);
-    }
-    return () => {
-      if (widget && window.turnstile) window.turnstile.remove(widget);
-    };
-  }, [turnstileSiteKey]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,6 +53,10 @@ export function InquiryForm({ turnstileSiteKey }: { turnstileSiteKey?: string })
       setDone(true);
     } catch (err) {
       setError((err as Error).message);
+      if (turnstileSiteKey) {
+        setToken(undefined);
+        setCaptchaReset((n) => n + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -117,7 +96,7 @@ export function InquiryForm({ turnstileSiteKey }: { turnstileSiteKey?: string })
         <CustomInput label="Muốn đến thăm nhà lúc nào?" value={f.preferredVisit} onChange={(e) => set("preferredVisit")(e.target.value)} maxLength={200} placeholder="VD: Chiều Chủ Nhật" />
       </div>
       <CustomTextarea label="Lời nhắn" value={f.message} onChange={(e) => set("message")(e.target.value)} rows={4} maxLength={1500} placeholder="Bạn muốn hỏi điều gì, hoặc giới thiệu đôi nét về bản thân…" />
-      {turnstileSiteKey && <div ref={captchaEl} className="min-h-[65px]" />}
+      <TurnstileWidget siteKey={turnstileSiteKey} action="inquiry" onToken={setToken} resetNonce={captchaReset} />
       <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3 rounded-2xl bg-gradient-to-r from-[#5f3add] to-[#7857f8] text-white font-bold text-sm shadow-md shadow-primary/20 transition active:scale-95 disabled:opacity-60">
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Gửi đăng ký
       </button>

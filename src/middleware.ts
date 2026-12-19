@@ -58,22 +58,40 @@ const CLOUDINARY_API = "https://api.cloudinary.com";
 const TURNSTILE = "https://challenges.cloudflare.com";
 const CSP_REPORT_PATH = "/api/v1/public/csp-report";
 
+function originOf(raw: string | undefined): string | null {
+  const t = raw?.trim();
+  if (!t) return null;
+  try {
+    const u = new URL(t);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+const R2_EXTRA_ORIGINS = [
+  originOf(process.env.R2_PUBLIC_URL),
+  originOf(process.env.NEXT_PUBLIC_ASSET_CDN_URL),
+  process.env.R2_BUCKET?.trim() ? "https://*.r2.cloudflarestorage.com" : null,
+].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
+const R2_CSP = R2_EXTRA_ORIGINS.length > 0 ? ` ${R2_EXTRA_ORIGINS.join(" ")}` : "";
+
 /**
  * Content-Security-Policy ở chế độ CHỈ BÁO (Report-Only — KHÔNG chặn gì): thu thập vi phạm thật (error_events, nguồn "csp") trước khi
  * bật chặn. Khớp với những gì ứng dụng đang dùng:
  *   • script 'self' + 'unsafe-inline' (Next 14 App Router chèn script nội tuyến; script chủ đề ở layout) + Turnstile; dev thêm 'unsafe-eval' (HMR).
- *   • ảnh/video: tệp của ứng dụng ('self', data:, blob: — ảnh xem trước, QR), Cloudinary (video + ảnh bìa), Supabase Storage (URL ký).
- *   • connect: API của ứng dụng, tải video thẳng lên Cloudinary / Supabase, đoạn HLS (res.cloudinary.com), Turnstile.
+ *   • ảnh/video: tệp của ứng dụng ('self', data:, blob: — ảnh xem trước, QR), Cloudinary (video + ảnh bìa), Supabase Storage (URL ký), Cloudflare R2 (khi bật).
+ *   • connect: API của ứng dụng, tải video thẳng lên Cloudinary / Supabase, đoạn HLS (res.cloudinary.com), Turnstile, Cloudflare R2 (khi bật).
  *   • frame: Turnstile + YouTube chế độ không cookie (tài liệu phụng vụ — chỉ nhúng khi người dùng bấm "Xem tại đây").
  */
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ""} ${TURNSTILE}${VERCEL_LIVE}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${CLOUDINARY_RES} ${SUPABASE}${VERCEL_LIVE}`,
+  `img-src 'self' data: blob: ${CLOUDINARY_RES} ${SUPABASE}${R2_CSP}${VERCEL_LIVE}`,
   "font-src 'self' data:",
-  `media-src 'self' blob: ${CLOUDINARY_RES} ${SUPABASE}`,
-  `connect-src 'self' ${CLOUDINARY_API} ${CLOUDINARY_RES} ${SUPABASE} ${TURNSTILE}${DEV ? " ws: wss:" : ""}${VERCEL_LIVE}`,
+  `media-src 'self' blob: ${CLOUDINARY_RES} ${SUPABASE}${R2_CSP}`,
+  `connect-src 'self' ${CLOUDINARY_API} ${CLOUDINARY_RES} ${SUPABASE}${R2_CSP} ${TURNSTILE}${DEV ? " ws: wss:" : ""}${VERCEL_LIVE}`,
   `frame-src ${TURNSTILE} https://www.youtube-nocookie.com${VERCEL_LIVE}`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",

@@ -101,6 +101,19 @@ Thiếu `APP_URL` hoặc `OPS_HEARTBEAT_SECRET` thì bước này chỉ in nhắ
 
 > **Không có trong bản sao lưu tệp:** video lưu ở **Cloudinary** (khi môi trường dùng Cloudinary) — Cloudinary giữ bản gốc; muốn sao lưu riêng thì dùng tính năng backup của Cloudinary (gói trả phí) hoặc tải về định kỳ. Bản thu nhỏ (thumb/medium) của ảnh nằm cùng bucket nên có trong bản sao lưu.
 
+## Đồng bộ ngoài lên Cloudflare R2 (tùy chọn — khuyên dùng)
+
+Gói miễn phí **Cloudflare R2** có **10 GB/tháng** và miễn phí hoàn toàn băng thông tải ra (gấp 20 lần hạn mức Artifacts 500 MB của GitHub Free). Cả hai workflow đã sẵn bước `Đồng bộ lên Cloudflare R2 (tùy chọn)` (`scripts/r2-upload.mjs`) — chỉ chạy khi bạn thêm đủ 4 Secret sau ở repo sao lưu:
+
+| Secret | Nội dung |
+|---|---|
+| `R2_ACCOUNT_ID` | Mã tài khoản Cloudflare (32 ký tự hex). |
+| `R2_ACCESS_KEY_ID` | Access Key ID của API Token R2 (chỉ cấp quyền Object Read & Write cho bucket sao lưu). |
+| `R2_SECRET_ACCESS_KEY` | Secret Access Key tương ứng. |
+| `R2_BACKUP_BUCKET` | Tên bucket R2 riêng tư dành cho bản sao lưu (vd. `luuxa-backups`). |
+
+**Khuyến nghị:** Trong Cloudflare Dashboard → R2 → bucket sao lưu → **Settings → Object lifecycle rules**, tạo rule tự xóa đối tượng sau **90 ngày** (tiền tố `db/`) và **60 ngày** (tiền tố `storage/`) để luôn nằm gọn trong 10 GB miễn phí. Thiếu các secret trên thì workflow tự bỏ qua bước đồng bộ R2 và vẫn chạy bình thường.
+
 ## Chi phí
 
 0 đồng ở mức dùng hiện tại: repo riêng tư có 2.000 phút Actions/tháng (bản CSDL ~3 phút/ngày ≈ 90 phút/tháng; bản tệp ~5–15 phút/tuần tùy dung lượng), Artifacts nằm trong hạn mức 500 MB nếu chỉnh hạn giữ như mục *Hạn mức Artifacts*.

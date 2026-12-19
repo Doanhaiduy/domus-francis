@@ -1,19 +1,62 @@
 import "server-only";
 import sharp from "sharp";
 import { withTx } from "../db";
-import { AI_LIMITS, CF_MODELS, cloudflareAccess, providerConfigs, providerOrder, searchModel, testBaseUrl, usdToVnd, type ProviderConfig, type ProviderId } from "./config";
+import { AI_LIMITS, CF_MODELS, aiGatewayConfig, cloudflareAccess, providerConfigs, providerOrder, searchModel, testBaseUrl, usdToVnd, type ProviderConfig, type ProviderId } from "./config";
 
 // ---------------------------------------------------------------------
 // Adapter nhà cung cấp: Groq (API tương thích OpenAI), Cloudflare Workers AI (văn bản dự phòng + tạo ảnh + đọc ảnh) và Gemini (generateContent).
+// Hỗ trợ định tuyến tùy chọn qua Cloudflare AI Gateway (CLOUDFLARE_AI_GATEWAY_ID) — không lưu nội dung prompt (cf-aig-collect-log-payload: false).
 // Địa chỉ gọi ra được cố định trong mã (allow-list) — không nhận URL từ người dùng hay từ cấu hình DB.
 // Khóa gửi trong header (không đưa vào URL để khỏi lọt vào log). Không log prompt/đầu ra (BR-AI-10).
 // ---------------------------------------------------------------------
 
-const groqUrl = () => `${testBaseUrl() ? testBaseUrl() + "/groq" : "https://api.groq.com"}/openai/v1/chat/completions`;
-const geminiUrl = (model: string) =>
-  `${testBaseUrl() ? testBaseUrl() + "/gemini" : "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 const cfBase = () => `${testBaseUrl() ? testBaseUrl() + "/cloudflare" : "https://api.cloudflare.com"}/client/v4`;
 const cfAccountUrl = (accountId: string, path: string) => `${cfBase()}/accounts/${encodeURIComponent(accountId)}${path}`;
+const aigBase = () => {
+  const gw = aiGatewayConfig();
+  if (!gw) return null;
+  return `https://gateway.ai.cloudflare.com/v1/${encodeURIComponent(gw.accountId)}/${encodeURIComponent(gw.gatewayId)}`;
+};
+
+export const groqUrl = () => {
+  if (testBaseUrl()) return `${testBaseUrl()}/groq/openai/v1/chat/completions`;
+  const gw = aigBase();
+  return gw ? `${gw}/groq/chat/completions` : "https://api.groq.com/openai/v1/chat/completions";
+};
+
+export const geminiUrl = (model: string) => {
+  if (testBaseUrl()) return `${testBaseUrl()}/gemini/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const gw = aigBase();
+  return gw
+    ? `${gw}/google-ai-studio/v1beta/models/${encodeURIComponent(model)}:generateContent`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+};
+
+export const cfChatUrl = (accountId: string) => {
+  if (testBaseUrl()) return cfAccountUrl(accountId, "/ai/v1/chat/completions");
+  const gw = aigBase();
+  return gw ? `${gw}/workers-ai/v1/chat/completions` : cfAccountUrl(accountId, "/ai/v1/chat/completions");
+};
+
+export const cfImageUrl = (accountId: string, model: string) => {
+  if (testBaseUrl()) return cfAccountUrl(accountId, `/ai/run/${model}`);
+  const gw = aigBase();
+  return gw ? `${gw}/workers-ai/${model}` : cfAccountUrl(accountId, `/ai/run/${model}`);
+};
+
+/** Header điều khiển Cloudflare AI Gateway (cache TTL, xác thực Gateway, KHÔNG lưu nội dung prompt/đầu ra). */
+export function aigHeaders(opts?: { skipCache?: boolean }): Record<string, string> {
+  if (testBaseUrl()) return {};
+  const gw = aiGatewayConfig();
+  if (!gw) return {};
+  const headers: Record<string, string> = {
+    "cf-aig-collect-log-payload": "false",
+  };
+  if (gw.token) headers["cf-aig-authorization"] = `Bearer ${gw.token}`;
+  if (opts?.skipCache) headers["cf-aig-skip-cache"] = "true";
+  else if (gw.cacheTtl > 0) headers["cf-aig-cache-ttl"] = String(gw.cacheTtl);
+  return headers;
+}
 
 export interface LlmRequest {
   system: string;
@@ -174,7 +217,7 @@ interface RawOut {
 async function callGroq(p: ProviderConfig, req: LlmRequest): Promise<RawOut> {
   const data = (await post(
     groqUrl(),
-    { authorization: `Bearer ${p.apiKey}` },
+    { authorization: `Bearer ${p.apiKey}`, ...aigHeaders() },
     {
       model: p.model,
       messages: [
@@ -196,7 +239,7 @@ async function callGroq(p: ProviderConfig, req: LlmRequest): Promise<RawOut> {
 async function callGemini(p: ProviderConfig, req: LlmRequest): Promise<RawOut> {
   const data = (await post(
     geminiUrl(p.model),
-    { "x-goog-api-key": p.apiKey! },
+    { "x-goog-api-key": p.apiKey!, ...aigHeaders() },
     {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: [{ role: "user", parts: [{ text: req.user }] }],
@@ -222,8 +265,8 @@ async function callGemini(p: ProviderConfig, req: LlmRequest): Promise<RawOut> {
 /** Cloudflare Workers AI, điểm cuối tương thích OpenAI (chat/completions) — dự phòng văn bản, cùng họ mô hình với Groq. */
 async function callCloudflare(p: ProviderConfig, req: LlmRequest): Promise<RawOut> {
   const data = (await post(
-    cfAccountUrl(p.accountId!, "/ai/v1/chat/completions"),
-    { authorization: `Bearer ${p.apiKey}` },
+    cfChatUrl(p.accountId!),
+    { authorization: `Bearer ${p.apiKey}`, ...aigHeaders() },
     {
       model: p.model,
       messages: [
@@ -364,13 +407,21 @@ interface CfEnvelope {
 }
 
 /** Gọi Cloudflare (JSON hoặc multipart); đổi lỗi thành ProviderError / QuotaError (không đưa nội dung phản hồi vào thông báo). */
-async function cfRequest(url: string, token: string, body: BodyInit, contentType: string | null, timeoutMs: number, label: string): Promise<CfEnvelope> {
+async function cfRequest(
+  url: string,
+  token: string,
+  body: BodyInit,
+  contentType: string | null,
+  timeoutMs: number,
+  label: string,
+  extraHeaders?: Record<string, string>,
+): Promise<CfEnvelope> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, ...(contentType ? { "content-type": contentType } : {}) },
+      headers: { authorization: `Bearer ${token}`, ...(contentType ? { "content-type": contentType } : {}), ...(extraHeaders ?? {}) },
       body,
       signal: ctl.signal,
       cache: "no-store",
@@ -410,8 +461,9 @@ export interface ImageResult {
 }
 
 async function cfRunImage(model: string, req: ImageRequest, cf: { accountId: string; token: string }): Promise<Buffer> {
-  const url = cfAccountUrl(cf.accountId, `/ai/run/${model}`);
+  const url = cfImageUrl(cf.accountId, model);
   const timeoutMs = req.timeoutMs ?? 90_000;
+  const gwHeaders = aigHeaders({ skipCache: true });
   let env: CfEnvelope;
   if (/flux-2/.test(model)) {
     // Dòng FLUX.2: nhận kích thước tùy chọn, gửi dạng multipart
@@ -420,10 +472,10 @@ async function cfRunImage(model: string, req: ImageRequest, cf: { accountId: str
     fd.append("width", String(req.width));
     fd.append("height", String(req.height));
     if (req.seed !== undefined) fd.append("seed", String(req.seed));
-    env = await cfRequest(url, cf.token, fd, null, timeoutMs, "cloudflare (ảnh)");
+    env = await cfRequest(url, cf.token, fd, null, timeoutMs, "cloudflare (ảnh)", gwHeaders);
   } else {
     // FLUX.1 schnell: JSON, chỉ ra ảnh vuông
-    env = await cfRequest(url, cf.token, JSON.stringify({ prompt: req.prompt, steps: 6, ...(req.seed !== undefined ? { seed: req.seed } : {}) }), "application/json", timeoutMs, "cloudflare (ảnh)");
+    env = await cfRequest(url, cf.token, JSON.stringify({ prompt: req.prompt, steps: 6, ...(req.seed !== undefined ? { seed: req.seed } : {}) }), "application/json", timeoutMs, "cloudflare (ảnh)", gwHeaders);
   }
   const b64 = (env.result as { image?: string } | undefined)?.image;
   if (typeof b64 !== "string" || b64.length < 100) throw new ProviderError("cloudflare không trả về ảnh", "cloudflare", false);
@@ -483,9 +535,9 @@ export async function describeImage(req: DescribeRequest): Promise<{ text: strin
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), req.timeoutMs ?? 45_000);
   try {
-    const res = await fetch(cfAccountUrl(cf.accountId, "/ai/v1/chat/completions"), {
+    const res = await fetch(cfChatUrl(cf.accountId), {
       method: "POST",
-      headers: { authorization: `Bearer ${cf.token}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${cf.token}`, "content-type": "application/json", ...aigHeaders() },
       body: JSON.stringify({
         model,
         messages: [
@@ -538,7 +590,7 @@ export async function geminiSearch(prompt: string, timeoutMs = 40_000): Promise<
   const t0 = Date.now();
   const data = (await post(
     geminiUrl(model),
-    { "x-goog-api-key": g.apiKey },
+    { "x-goog-api-key": g.apiKey, ...aigHeaders({ skipCache: true }) },
     {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       tools: [{ google_search: {} }],

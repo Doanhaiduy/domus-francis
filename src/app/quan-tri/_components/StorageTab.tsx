@@ -203,10 +203,15 @@ export default function StorageTab() {
     const cl = p?.cloudinary;
     const clPct = cl?.ok ? cl.creditsPercent : null;
 
+    // --- Cloudflare R2 ---
+    const r2 = p?.r2;
+    const r2Pct = r2?.configured && r2.ok && r2.usedBytes !== null ? percentOf(r2.usedBytes, r2.limitBytes) : null;
+
     return {
       limits,
       db: { used: dbUsed, pct: dbPct, level: lv(dbPct), days: daysUntilFull(dbUsed, limits.dbLimitBytes, dbGrowth) },
       st: { used: stUsed, measured, estimate: measured === null, pct: stPct, level: isLocal ? ("unknown" as MonitorLevel) : lv(stPct), days: isLocal ? null : daysUntilFull(stUsed, limits.storageLimitBytes, stGrowth), local: isLocal },
+      r2: { configured: !!r2?.configured, pct: r2Pct, level: r2?.configured && r2.ok ? lv(r2Pct) : ("unknown" as MonitorLevel) },
       cl: { pct: clPct, level: lv(clPct) },
     };
   }, [data, p]);
@@ -230,6 +235,7 @@ export default function StorageTab() {
   if (!data || !view) return <FormCardsSkeleton cards={3} />;
 
   const sb = p?.supabase;
+  const r2 = p?.r2;
   const cl = p?.cloudinary;
   const provLoading = prov.isLoading;
   const advice = [
@@ -237,7 +243,8 @@ export default function StorageTab() {
     ...adviceFor("storage", view.st.level).map((t) => ({ metric: "Supabase Storage", level: view.st.level, t })),
     ...adviceFor("cloudinary", view.cl.level).map((t) => ({ metric: "Cloudinary", level: view.cl.level, t })),
   ];
-  const worst: MonitorLevel = [view.db.level, view.st.level, view.cl.level].includes("critical") ? "critical" : [view.db.level, view.st.level, view.cl.level].includes("warn") ? "warn" : "ok";
+  const levels: MonitorLevel[] = [view.db.level, view.st.level, view.cl.level, ...(view.r2.configured ? [view.r2.level] : [])];
+  const worst: MonitorLevel = levels.includes("critical") ? "critical" : levels.includes("warn") ? "warn" : "ok";
 
   return (
     <div className="space-y-5">
@@ -275,7 +282,7 @@ export default function StorageTab() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className={cn("grid grid-cols-1 gap-4", view.r2.configured ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
         <Gauge
           icon={<Database className="w-5 h-5" />}
           title="CSDL"
@@ -306,6 +313,26 @@ export default function StorageTab() {
             </p>
           }
         />
+        {r2?.configured && (
+          <Gauge
+            icon={<HardDrive className="w-5 h-5" />}
+            title="Cloudflare R2"
+            subtitle={r2.bucket ? `Bucket ${r2.bucket} · miễn phí egress` : "Lưu trữ tệp (miễn phí egress)"}
+            percent={view.r2.pct}
+            level={view.r2.level}
+            usedLabel={r2.ok && r2.usedBytes !== null ? formatBytes(r2.usedBytes) : "—"}
+            limitLabel={formatBytes(r2.limitBytes, 0)}
+            loading={provLoading && !p}
+            rows={r2.ok && r2.objects !== null ? [{ label: "Số đối tượng", value: r2.objects.toLocaleString("vi-VN") }, ...r2.buckets.slice(0, 3).map((b) => ({ label: b.bucket, value: formatBytes(b.bytes) }))] : undefined}
+            note={
+              !r2.ok ? (
+                <p className="text-[11px] text-rose-600 leading-relaxed">{r2.error || "Không đo được Cloudflare R2."}</p>
+              ) : (
+                <p className="text-[10.5px] text-gray-400">Đếm thật qua R2 ListObjectsV2. Gói miễn phí: 10 GB lưu trữ, 0đ băng thông tải ra.</p>
+              )
+            }
+          />
+        )}
         {cl && !cl.configured ? (
           <div className="bg-white rounded-3xl p-5 border border-purple-100 shadow-xs space-y-2">
             <div className="flex items-center gap-2.5">
@@ -371,7 +398,7 @@ export default function StorageTab() {
       <div className="rounded-2xl border border-purple-100 bg-surface/40 p-4 flex gap-3 text-[11px] text-gray-500 leading-relaxed">
         <Info className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
         <p>
-          Chưa theo dõi được: băng thông (egress) của Supabase và mức dùng của Vercel — các nhà cung cấp này không cho ứng dụng đọc trực tiếp; xem ở trang <b>Usage</b> trong bảng điều khiển của họ. Số đo Supabase/Cloudinary được nhớ tối đa 10 phút; bấm “Đo lại” để đo ngay.
+          Chưa theo dõi được: băng thông (egress) của Supabase và mức dùng của Vercel — các nhà cung cấp này không cho ứng dụng đọc trực tiếp; xem ở trang <b>Usage</b> trong bảng điều khiển của họ. Số đo Supabase/R2/Cloudinary được nhớ tối đa 10 phút; bấm “Đo lại” để đo ngay.
           {p ? ` Lần đo gần nhất: ${new Date(p.fetchedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.` : ""}
         </p>
       </div>

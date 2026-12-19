@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { assetUrl } from "@/lib/asset-url";
 import { drawQrBoardCanvas, drawWhiteboardCanvas } from "./boardCanvas";
 
 export interface TourTextures {
@@ -593,8 +594,9 @@ export function createTourTextures(_houseName = "LƯU XÁ PHANXICÔ"): TourTextu
   gateNoticeA5.anisotropy = 8;
 
   const photoLoader = new THREE.TextureLoader();
+  photoLoader.setCrossOrigin("anonymous");
   const loadPhoto = (url: string): THREE.Texture => {
-    const tex = photoLoader.load(url);
+    const tex = photoLoader.load(assetUrl(url));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     return track(tex);

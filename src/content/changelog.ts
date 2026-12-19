@@ -31,6 +31,18 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.15.0",
+    date: "2026-12-19",
+    title: "Tích hợp Cloudflare AI Gateway, R2, Turnstile mở rộng và Worker giám sát",
+    changes: [
+      { kind: "feat", text: "Hỗ trợ Cloudflare R2 (API S3 SigV4 thuần Node, không thêm gói ngoài): tệp tải lên mới có thể lưu vào R2 (10 GB miễn phí, 0đ egress) kèm Presigned URL chuyển hướng 302 để trình duyệt tải thẳng, tự lùi về Supabase Storage cho tệp cũ; thêm đo dung lượng R2 ở Quản trị → Dung lượng." },
+      { kind: "feat", text: "Hỗ trợ định tuyến Groq / Cloudflare Workers AI / Gemini qua Cloudflare AI Gateway (CLOUDFLARE_AI_GATEWAY_ID) để lưu đệm phản hồi lặp và theo dõi lỗi; gửi kèm cf-aig-collect-log-payload: false để không lưu nội dung prompt." },
+      { kind: "feat", text: "Hỗ trợ CDN cho tài nguyên tĩnh Tour 3D (/tour3d/models, /tour3d/textures) qua biến NEXT_PUBLIC_ASSET_CDN_URL và script scripts/r2/upload-tour3d.mjs." },
+      { kind: "improve", text: "Tách component TurnstileWidget dùng chung (tự nạp script một lần, tự đặt lại mã sau khi lỗi), khóa kiểm tra action + hostname phía máy chủ và mở rộng bảo vệ sang tab Đăng ký (/dang-nhap) và /quen-mat-khau." },
+      { kind: "ops", text: "Thêm Cloudflare Worker giám sát luu-xa-health-monitor (ops/cf-monitor-worker/, cron 15 phút kiểm tra /api/health & ?deep=1), bước đồng bộ sao lưu tùy chọn lên R2 (ops/backup-repo/scripts/r2-upload.mjs), hỗ trợ TRUST_CLOUDFLARE_IP=1 khi bật Proxy và bổ sung cờ trạng thái Cloudflare trong Quản trị → Hệ thống." },
+    ],
+  },
+  {
     version: "1.14.3",
     date: "2026-12-19",
     title: "Bỏ bảng Khoảnh khắc Lưu Xá vướng cửa trong Tham quan 3D",

@@ -5,7 +5,8 @@ import { batch, type Tx } from "../db";
 import type { Ctx } from "../http";
 import { ApiError, forbidden, notFound } from "../errors";
 import { notifyAdminsOnce, scrubMessage } from "../ops";
-import { providerConfigs } from "../ai/config";
+import { aiGatewayConfig, providerConfigs } from "../ai/config";
+import { getR2Config } from "../r2";
 import { cloudinaryConfig } from "../video";
 import { pushConfigured } from "../push";
 import { webhookEnabled } from "./finance-bank";
@@ -267,6 +268,27 @@ export function envFlags(): EnvFlagDto[] {
       note: ai.length ? `Có khóa: ${ai.join(", ")}` : null,
     },
     {
+      key: "CLOUDFLARE_AI_GATEWAY_ID",
+      label: "Cloudflare AI Gateway (cache & giám sát AI)",
+      set: !!aiGatewayConfig(),
+      required: false,
+      hint: "Thiếu ⇒ gọi thẳng Groq / Workers AI / Gemini. Đặt ID Gateway (kèm CLOUDFLARE_ACCOUNT_ID) để bật cache phản hồi lặp và theo dõi lỗi (không lưu prompt).",
+    },
+    {
+      key: "R2_BUCKET + R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY",
+      label: "Cloudflare R2 (lưu trữ tệp, 0đ egress)",
+      set: !!getR2Config(),
+      required: false,
+      hint: "Thiếu ⇒ lưu ảnh/PDF trên Supabase Storage (giới hạn 1 GB ở gói miễn phí). Bật R2 (10 GB miễn phí, 0đ băng thông tải ra) để giảm tải cho Vercel/Supabase.",
+    },
+    {
+      key: "NEXT_PUBLIC_ASSET_CDN_URL",
+      label: "CDN tài nguyên tĩnh Tour 3D",
+      set: has("NEXT_PUBLIC_ASSET_CDN_URL"),
+      required: false,
+      hint: "Thiếu ⇒ model 3D/texture tải từ thư mục public/ của Vercel. Trỏ tới R2 Public Bucket để giảm băng thông Vercel.",
+    },
+    {
       key: "CLOUDINARY_CLOUD_NAME + API_KEY + API_SECRET",
       label: "Cloudinary (lưu & phát video)",
       set: !!cloudinaryConfig(),
@@ -278,8 +300,8 @@ export function envFlags(): EnvFlagDto[] {
       key: "SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY",
       label: "Supabase Storage (ảnh, PDF)",
       set: supabase,
-      required: true,
-      hint: "Thiếu ⇒ tệp lưu trên ổ đĩa máy chủ — trên Vercel sẽ MẤT sau mỗi lần triển khai.",
+      required: !getR2Config(),
+      hint: "Thiếu (khi chưa bật R2) ⇒ tệp lưu trên ổ đĩa máy chủ — trên Vercel sẽ MẤT sau mỗi lần triển khai.",
       note: process.env.STORAGE_DRIVER === "local" ? "Đang ép dùng ổ đĩa local (STORAGE_DRIVER=local)." : null,
     },
     {

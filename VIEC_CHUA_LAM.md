@@ -77,9 +77,20 @@ tên miền riêng đã xác minh). Thiếu email thì: "Quên mật khẩu" ẩ
 
 ## 5. Giám sát từ bên ngoài (miễn phí)
 
-- [ ] Tạo 2 monitor UptimeRobot / Better Stack (chu kỳ 5–15 phút, báo email): `https://<production>/api/health` và
-      `https://<production>/api/health?deep=1` (báo khi cron sáng/tối hoặc sao lưu ngừng chạy).
+- [x] Đã triển khai **Cloudflare Worker giám sát** `luu-xa-health-monitor` (`ops/cf-monitor-worker/`, cron mỗi 15 phút kiểm tra `/api/health`, `/api/health?deep=1` và staging): `https://luu-xa-health-monitor.luuxa-phanxico.workers.dev/`
+  - [ ] _(Tùy chọn)_ Gắn cảnh báo Zalo/Webhook: Cloudflare Dashboard → Workers & Pages → `luu-xa-health-monitor` → Settings → Variables and Secrets → thêm `ZALO_BOT_TOKEN`, `ZALO_CHAT_ID` (hoặc `ALERT_WEBHOOK_URL`).
+- [ ] Tạo thêm monitor phụ UptimeRobot / Better Stack nếu muốn nhận email trực tiếp.
 - [ ] Bật *Web Analytics* và *Speed Insights* trong Vercel Dashboard → dự án (mã đã nhúng sẵn).
+
+## 5a. Cloudflare Free (đã tích hợp mã + tạo tài nguyên sống 19/12/2026)
+
+- [x] **Cloudflare AI Gateway** `luu-xa-phanxico` đã tạo sẵn (bật `authentication`, `byok_only`, `cache_ttl: 3600`, `rate_limit: 60/60s`, ứng dụng gửi `cf-aig-collect-log-payload: false` để không lưu nội dung prompt).
+  - [ ] Đặt trên Vercel (Production + Preview): `CLOUDFLARE_AI_GATEWAY_ID=luu-xa-phanxico` (và `CLOUDFLARE_AI_GATEWAY_TOKEN` có quyền *AI Gateway - Run/Read* nếu token `CLOUDFLARE_API_TOKEN` hiện tại chưa có quyền này).
+- [ ] **Cloudflare R2** (10 GB miễn phí, 0đ egress — mã nguồn đã sẵn `src/server/r2.ts`, Presigned URL, Tour 3D CDN, backup sync):
+  1. Tài khoản Cloudflare hiện trả lỗi `10042` (chưa kích hoạt R2) — vào **Cloudflare Dashboard → R2 → Enable R2** (gắn thẻ thanh toán một lần, miễn phí nếu dưới 10 GB).
+  2. Tạo bucket riêng tư cho app (vd. `luuxa-files`), bucket riêng tư cho sao lưu (vd. `luuxa-backups` + Lifecycle Rule 90/60 ngày), và bucket công khai (vd. `luuxa-assets`) nếu muốn đưa `public/tour3d/` lên R2 bằng `node scripts/r2/upload-tour3d.mjs`.
+  3. Tạo R2 API Token (Object Read & Write) → đặt `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (+ tùy chọn `R2_PUBLIC_URL`, `NEXT_PUBLIC_ASSET_CDN_URL`) lên Vercel, và 4 secret R2 tương ứng ở repo sao lưu.
+- [ ] **Turnstile mở rộng** (mã đã hỗ trợ `/lien-he`, `/ung-ho`, đăng ký `/dang-nhap`, `/quen-mat-khau`): _(tùy chọn)_ đặt `TURNSTILE_HOSTNAMES=domus-francis-production.vercel.app` trên Vercel Production để khóa chặt hostname khi xác minh Siteverify.
 
 ## 5b. Kiểm tra trước khi áp lên production (Gói E/G)
 

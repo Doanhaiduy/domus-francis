@@ -4,18 +4,13 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, HandHeart, Loader2 } from "lucide-react";
 import { CustomDatePicker, CustomInput, CustomTextarea, CustomToggle } from "@/components/ui/FormControls";
+import { TurnstileWidget } from "@/components/ui/TurnstileWidget";
 import { formatVND } from "@/lib/utils";
 import { DONATION_AMOUNT_EVENT } from "./DonationQr";
 
 // Biểu mẫu "Báo đã ủng hộ" cho người ngoài (không cần tài khoản) ⇒ POST /api/v1/public/donations ⇒ khoản CHỜ Thủ quỹ đối chiếu sao kê
 // và xác nhận (chưa vào sổ quỹ cho tới khi xác nhận). Gọi API bằng fetch thuần (không có phiên/CSRF). Chống spam: ô bẫy "website",
 // thời gian điền, CAPTCHA Turnstile khi có khóa (giống biểu mẫu Đăng ký tìm hiểu).
-
-declare global {
-  interface Window {
-    turnstile?: { render: (el: HTMLElement, opts: Record<string, unknown>) => string; remove: (id: string) => void };
-  }
-}
 
 const vnToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 const digits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10);
@@ -31,12 +26,12 @@ export function DonationReportForm({ turnstileSiteKey }: { turnstileSiteKey?: st
   const [contact, setContact] = useState("");
   const [website, setWebsite] = useState("");
   const [token, setToken] = useState<string | undefined>();
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const startedAt = useRef(0);
   const amountTouched = useRef(false);
-  const captchaEl = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     startedAt.current = Date.now();
@@ -48,26 +43,6 @@ export function DonationReportForm({ turnstileSiteKey }: { turnstileSiteKey?: st
     window.addEventListener(DONATION_AMOUNT_EVENT, onPick);
     return () => window.removeEventListener(DONATION_AMOUNT_EVENT, onPick);
   }, []);
-
-  // Cloudflare Turnstile (chỉ khi có khóa site)
-  useEffect(() => {
-    if (!turnstileSiteKey || !captchaEl.current || done) return;
-    let widget: string | undefined;
-    const mount = () => {
-      if (window.turnstile && captchaEl.current && !widget) widget = window.turnstile.render(captchaEl.current, { sitekey: turnstileSiteKey, callback: (t: string) => setToken(t), "expired-callback": () => setToken(undefined) });
-    };
-    if (window.turnstile) mount();
-    else {
-      const s = document.createElement("script");
-      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      s.async = true;
-      s.onload = mount;
-      document.head.appendChild(s);
-    }
-    return () => {
-      if (widget && window.turnstile) window.turnstile.remove(widget);
-    };
-  }, [turnstileSiteKey, done]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,6 +78,10 @@ export function DonationReportForm({ turnstileSiteKey }: { turnstileSiteKey?: st
       setDone(amountVnd);
     } catch (err) {
       setError((err as Error).message);
+      if (turnstileSiteKey) {
+        setToken(undefined);
+        setCaptchaReset((n) => n + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -159,7 +138,7 @@ export function DonationReportForm({ turnstileSiteKey }: { turnstileSiteKey?: st
         autoComplete="off"
         placeholder="Để nhà gửi lời cảm ơn khi đã nhận"
       />
-      {turnstileSiteKey && <div ref={captchaEl} className="min-h-[65px]" />}
+      <TurnstileWidget siteKey={turnstileSiteKey} action="donation" onToken={setToken} resetNonce={captchaReset} />
       <button
         type="submit"
         disabled={busy}

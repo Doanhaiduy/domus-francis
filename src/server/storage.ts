@@ -6,9 +6,10 @@ import sharp, { type Metadata } from "sharp";
 import exifReader from "exif-reader";
 import { ApiError } from "./errors";
 import type { Ctx } from "./http";
+import { getR2Config, r2DeleteObjects, r2GetObject, r2HeadObject, r2PresignGetUrl, r2PutObject } from "./r2";
 
 // ---------------------------------------------------------------------
-// Lưu trữ tệp: Hỗ trợ Supabase Storage hoặc local disk (.local/storage).
+// Lưu trữ tệp: Hỗ trợ Cloudflare R2 (ưu tiên khi có R2_*), Supabase Storage hoặc local disk (.local/storage).
 //   pending_upload (luuxa_app ghi) → ready (bước xử lý tin cậy chạy với vai trò luuxa_worker xác lập MIME/SHA-256/pHash)
 // Khóa đối tượng: <bucket>/<yyyy>/<mm>/<file_id>.<ext>.
 // ---------------------------------------------------------------------
@@ -110,7 +111,10 @@ export async function deleteFromSupabase(cfg: { url: string; key: string }, buck
 export async function purgeStorageFiles(
   files: { id?: string; bucket?: Bucket; object_key: string; variants?: Record<string, string> }[]
 ): Promise<string[]> {
+  const r2Cfg = getR2Config();
   const supaCfg = getSupabaseStorageConfig();
+  const r2Keys: string[] = [];
+  const r2Ids = new Set<string>();
   const byBucket = new Map<Bucket, { paths: string[]; ids: Set<string> }>();
   const done = new Set<string>();
 
@@ -118,6 +122,10 @@ export async function purgeStorageFiles(
     if (f.id) done.add(f.id);
     const allKeys = [f.object_key, ...Object.values(f.variants ?? {})];
     for (const key of allKeys) {
+      if (r2Cfg) {
+        r2Keys.push(key);
+        if (f.id) r2Ids.add(f.id);
+      }
       if (supaCfg) {
         const bucket = (f.bucket || key.split("/")[0]) as Bucket;
         const { bucket: b, path: p } = splitBucketAndPath(bucket, key);
@@ -135,6 +143,10 @@ export async function purgeStorageFiles(
     }
   }
 
+  if (r2Cfg && r2Keys.length > 0) {
+    const ok = await r2DeleteObjects(r2Cfg, r2Keys);
+    if (!ok) for (const id of r2Ids) done.delete(id);
+  }
   if (supaCfg && byBucket.size > 0) {
     for (const [b, entry] of byBucket) {
       // tối đa 500 đối tượng mỗi lần gọi
@@ -304,10 +316,13 @@ export async function storeUpload(ctx: Ctx, file: File, bucket: Bucket, extra: {
   const variants: Record<string, string> = {};
   for (const [name] of variantBufs) variants[name] = `${prefix}/${id}.${name}.webp`;
 
-  // (2) Lưu trữ tệp (Supabase Storage hoặc Local Disk) — tệp chính + biến thể tải LÊN SONG SONG
+  // (2) Lưu trữ tệp (Cloudflare R2 ưu tiên, hoặc Supabase Storage, hoặc Local Disk) — tệp chính + biến thể tải LÊN SONG SONG
   const writtenLocal: string[] = [];
+  const writtenR2: string[] = [];
   const writtenSupabase: { bucket: Bucket; path: string }[] = [];
+  const r2Cfg = getR2Config();
   const supaCfg = getSupabaseStorageConfig();
+  const hasRemote = !!(r2Cfg || supaCfg);
   const cacheLocal = !process.env.VERCEL; // Vercel: hệ thống tệp chỉ đọc ⇒ không ghi đệm đĩa (trước đây thử rồi lỗi mỗi lần)
 
   try {
@@ -316,7 +331,14 @@ export async function storeUpload(ctx: Ctx, file: File, bucket: Bucket, extra: {
       { key, buf: body, mime: kind.mime },
       ...variantBufs.map(([name, buf]) => ({ key: variants[name], buf, mime: "image/webp" })),
     ];
-    if (supaCfg) {
+    if (r2Cfg) {
+      await Promise.all(
+        objects.map(async (o) => {
+          await r2PutObject(r2Cfg, o.key, o.buf, o.mime, "private, max-age=31536000, immutable");
+          writtenR2.push(o.key);
+        })
+      );
+    } else if (supaCfg) {
       await Promise.all(
         objects.map(async (o) => {
           const { bucket: b, path: p } = splitBucketAndPath(bucket, o.key);
@@ -325,7 +347,7 @@ export async function storeUpload(ctx: Ctx, file: File, bucket: Bucket, extra: {
         })
       );
     }
-    if (!supaCfg || cacheLocal) {
+    if (!hasRemote || cacheLocal) {
       try {
         await mkdir(path.dirname(abs(key)), { recursive: true });
         await Promise.all(
@@ -335,7 +357,7 @@ export async function storeUpload(ctx: Ctx, file: File, bucket: Bucket, extra: {
           })
         );
       } catch (e) {
-        if (!supaCfg) throw e; // lưu local là nơi lưu chính thức; còn khi có Supabase thì đây chỉ là bộ đệm
+        if (!hasRemote) throw e; // lưu local là nơi lưu chính thức; còn khi có R2/Supabase thì đây chỉ là bộ đệm
       }
     }
     lap("storage", tStore);
@@ -353,6 +375,9 @@ export async function storeUpload(ctx: Ctx, file: File, bucket: Bucket, extra: {
     );
     lap("db_finalize", tFin);
   } catch (e) {
+    if (r2Cfg && writtenR2.length > 0) {
+      await r2DeleteObjects(r2Cfg, writtenR2);
+    }
     if (supaCfg && writtenSupabase.length > 0) {
       const byBucket = new Map<Bucket, string[]>();
       for (const item of writtenSupabase) {
@@ -371,7 +396,7 @@ export async function storeUpload(ctx: Ctx, file: File, bucket: Bucket, extra: {
   return { id, bucket, mime: kind.mime, width, height, sizeBytes: body.length, url: `/api/v1/files/${id}`, timings };
 }
 
-/** Đọc nội dung đối tượng: đĩa cục bộ trước (rất nhanh), không có thì tải từ Supabase Storage rồi đệm lại vào đĩa. */
+/** Đọc nội dung đối tượng: đĩa cục bộ trước, không có thì thử Cloudflare R2, rồi lùi về Supabase Storage (hỗ trợ chuyển tiếp không gián đoạn). */
 async function loadObject(bucket: Bucket, key: string): Promise<Buffer> {
   let data: Buffer | null = null;
 
@@ -382,23 +407,36 @@ async function loadObject(bucket: Bucket, key: string): Promise<Buffer> {
     // Chưa có ở đĩa cục bộ
   }
 
-  // 2. Nếu đĩa chưa có, tải từ Supabase Storage và lưu đệm lại vào đĩa
+  // 2. Nếu có Cloudflare R2, ưu tiên đọc từ R2
+  if (!data) {
+    const r2Cfg = getR2Config();
+    if (r2Cfg) {
+      try {
+        data = await r2GetObject(r2Cfg, key);
+      } catch (e) {
+        console.warn(`[storage] R2 download error for ${key}:`, (e as Error).message);
+      }
+    }
+  }
+
+  // 3. Nếu vẫn chưa có (hoặc tệp cũ nằm trên Supabase), tải từ Supabase Storage
   if (!data) {
     const supaCfg = getSupabaseStorageConfig();
     if (supaCfg) {
       const { bucket: b, path: p } = splitBucketAndPath(bucket, key);
       try {
         data = await downloadFromSupabase(supaCfg, b, p);
-        if (data) {
-          const localPath = abs(key);
-          mkdir(path.dirname(localPath), { recursive: true })
-            .then(() => writeFile(localPath, data!))
-            .catch(() => {});
-        }
       } catch (e) {
         console.warn(`[storage] Supabase download error for ${key}:`, (e as Error).message);
       }
     }
+  }
+
+  if (data && !process.env.VERCEL) {
+    const localPath = abs(key);
+    mkdir(path.dirname(localPath), { recursive: true })
+      .then(() => writeFile(localPath, data!))
+      .catch(() => {});
   }
 
   if (!data) throw new ApiError(404, "NOT_FOUND", "Tệp không còn trên máy chủ.");
@@ -408,6 +446,7 @@ async function loadObject(bucket: Bucket, key: string): Promise<Buffer> {
 /**
  * Ảnh CÔNG KHAI (không cần đăng nhập) — chỉ tệp đang được một bài viết công khai đã đăng sử dụng
  * (app.fn_public_article_file). Ảnh được lưu đệm công khai 1 giờ để chịu được lượng truy cập khi bài được chia sẻ.
+ * Khi bật Cloudflare R2 kèm R2_PUBLIC_URL, chuyển hướng 302 để trình duyệt tải thẳng từ edge R2.
  */
 export async function servePublicFile(ctx: Ctx, id: string, variant: string | null): Promise<Response> {
   const f = await ctx.db(async (tx) => (await tx.query("SELECT * FROM app.fn_public_article_file($1)", [id])).rows[0] as
@@ -415,7 +454,26 @@ export async function servePublicFile(ctx: Ctx, id: string, variant: string | nu
     | undefined);
   if (!f) throw new ApiError(404, "NOT_FOUND", "Không tìm thấy tệp.");
   const useVariant = variant && f.variants?.[variant];
-  const data = await loadObject(f.bucket, useVariant ? f.variants[variant!] : f.object_key);
+  const targetKey = useVariant ? f.variants[variant!] : f.object_key;
+
+  const r2Cfg = getR2Config();
+  if (r2Cfg?.publicUrl && r2Cfg.directServe && ctx.query.get("proxy") !== "1") {
+    const hasSupa = !!getSupabaseStorageConfig();
+    const inR2 = !hasSupa || process.env.R2_DIRECT_SERVE === "1" || (await r2HeadObject(r2Cfg, targetKey));
+    if (inR2) {
+      const publicTarget = `${r2Cfg.publicUrl}/${targetKey.split("/").map(encodeURIComponent).join("/")}`;
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: publicTarget,
+          "cache-control": "public, max-age=3600, stale-while-revalidate=86400",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    }
+  }
+
+  const data = await loadObject(f.bucket, targetKey);
   return new Response(new Uint8Array(data), {
     status: 200,
     headers: {
@@ -467,9 +525,32 @@ export async function serveFile(ctx: Ctx, id: string, variant: string | null): P
   if (!f) throw new ApiError(404, "NOT_FOUND", "Không tìm thấy tệp.");
   const useVariant = variant && f.variants?.[variant];
   const key = useVariant ? f.variants[variant!] : f.object_key;
+  const mime = useVariant ? "image/webp" : f.detected_mime;
+  const contentDisposition =
+    mime === "application/pdf" || ctx.query.has("download")
+      ? `${ctx.query.has("download") ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent((f.original_name || `tep.${key.split(".").pop()}`).replace(/[^\p{L}\p{N}._ -]/gu, "_"))}`
+      : undefined;
+
+  // Cloudflare R2: chuyển hướng 302 sang Presigned URL để trình duyệt tải thẳng từ R2 (tiết kiệm băng thông/RAM Vercel)
+  const r2Cfg = getR2Config();
+  if (r2Cfg && r2Cfg.directServe && ctx.query.get("proxy") !== "1") {
+    const hasSupa = !!getSupabaseStorageConfig();
+    const inR2 = !hasSupa || process.env.R2_DIRECT_SERVE === "1" || (await r2HeadObject(r2Cfg, key));
+    if (inR2) {
+      const signedUrl = r2PresignGetUrl(r2Cfg, key, { contentType: mime, contentDisposition });
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: signedUrl,
+          "cache-control": "private, max-age=300",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    }
+  }
+
   const data = await loadObject(f.bucket, key);
 
-  const mime = useVariant ? "image/webp" : f.detected_mime;
   const headers: Record<string, string> = {
     "content-type": mime,
     "cache-control": "private, max-age=86400, immutable",
@@ -481,9 +562,8 @@ export async function serveFile(ctx: Ctx, id: string, variant: string | null): P
         ? "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'self'"
         : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
   };
-  if (mime === "application/pdf" || ctx.query.has("download")) {
-    const name = (f.original_name || `tep.${key.split(".").pop()}`).replace(/[^\p{L}\p{N}._ -]/gu, "_");
-    headers["content-disposition"] = `${ctx.query.has("download") ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(name)}`;
+  if (contentDisposition) {
+    headers["content-disposition"] = contentDisposition;
   }
   return new Response(new Uint8Array(data), { status: 200, headers });
 }

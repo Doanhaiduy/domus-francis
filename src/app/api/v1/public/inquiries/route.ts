@@ -29,7 +29,7 @@ export const POST = api({ auth: "public", csrf: false }, async (ctx) => {
   const tooFast = b.startedAt !== undefined && Date.now() - b.startedAt < 2500;
   if (b.website || tooFast) return { ok: true };
   if (!(b.phone?.trim() || b.email?.trim())) throw new ApiError(400, "VALIDATION_FAILED", "Vui lòng để lại số điện thoại hoặc email để chúng tôi liên hệ.");
-  if (!(await verifyTurnstile(b.turnstileToken, ctx.ip))) throw new ApiError(400, "CAPTCHA_FAILED", "Không xác minh được bạn là người thật. Hãy tải lại trang và thử lại.");
+  if (!(await verifyTurnstile(b.turnstileToken, ctx.ip, { action: "inquiry" }))) throw new ApiError(400, "CAPTCHA_FAILED", "Không xác minh được bạn là người thật. Hãy tải lại trang và thử lại.");
   await ctx.db((tx) => submitInquiry(tx, { ...b, email: b.email || null }, ctx.ip, ctx.req.headers.get("user-agent")));
   return { ok: true };
 });

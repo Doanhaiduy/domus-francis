@@ -383,23 +383,7 @@ export async function getAdmissionInfo(tx: Tx): Promise<AdmissionInfo> {
 // ---------------------------------------------------------------------
 // Biểu mẫu công khai: CAPTCHA Cloudflare Turnstile (tùy chọn) + chặn gửi chéo trang
 // ---------------------------------------------------------------------
-/** true nếu chưa bật CAPTCHA (chưa có TURNSTILE_SECRET_KEY) hoặc mã xác minh hợp lệ. */
-export async function verifyTurnstile(token: string | undefined, ip: string | null): Promise<boolean> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return true;
-  if (!token) return false;
-  try {
-    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ secret, response: token, ...(ip ? { remoteip: ip } : {}) }),
-      signal: AbortSignal.timeout(8000),
-    });
-    return ((await r.json()) as { success?: boolean }).success === true;
-  } catch {
-    return false;
-  }
-}
+export { verifyTurnstile } from "../turnstile";
 
 /** Route công khai không dùng cookie CSRF ⇒ chặn yêu cầu gửi từ trang khác (Origin lạ) bằng 403. */
 export function assertSameOrigin(headers: Headers): void {

@@ -1,14 +1,16 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { assetUrl } from "@/lib/asset-url";
 
 const loader = new GLTFLoader();
+loader.setCrossOrigin("anonymous");
 const modelCache = new Map<string, Promise<THREE.Group | null>>();
 
 function loadCachedModel(modelName: string): Promise<THREE.Group | null> {
   const cached = modelCache.get(modelName);
   if (cached) return cached;
 
-  const url = `/tour3d/models/${modelName}.glb`;
+  const url = assetUrl(`/tour3d/models/${modelName}.glb`);
   const promise = fetch(url, { method: "HEAD" })
     .then((res) => {
       if (!res.ok) return null;

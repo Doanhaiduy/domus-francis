@@ -70,6 +70,29 @@ export function cloudflareAccess(): { accountId: string; token: string } | null 
   return accountId && token ? { accountId, token } : null;
 }
 
+export interface AiGatewayConfig {
+  accountId: string;
+  gatewayId: string;
+  token: string | null;
+  cacheTtl: number;
+}
+
+const GATEWAY_ID_RE = /^[a-z0-9_]+(?:-[a-z0-9_]+)*$/i;
+
+/**
+ * Cloudflare AI Gateway (tùy chọn): đặt CLOUDFLARE_AI_GATEWAY_ID (kèm CLOUDFLARE_AI_GATEWAY_ACCOUNT_ID hoặc CLOUDFLARE_ACCOUNT_ID)
+ * để định tuyến Groq / Workers AI / Gemini qua AI Gateway (cache phản hồi lặp, giới hạn tần suất, thống kê lỗi — không lưu nội dung prompt).
+ */
+export function aiGatewayConfig(): AiGatewayConfig | null {
+  const gatewayId = key(process.env.CLOUDFLARE_AI_GATEWAY_ID);
+  if (!gatewayId || !GATEWAY_ID_RE.test(gatewayId)) return null;
+  const accountId = key(process.env.CLOUDFLARE_AI_GATEWAY_ACCOUNT_ID) ?? key(process.env.CLOUDFLARE_ACCOUNT_ID);
+  if (!accountId) return null;
+  const token = key(process.env.CLOUDFLARE_AI_GATEWAY_TOKEN) ?? key(process.env.CLOUDFLARE_API_TOKEN);
+  const cacheTtl = Math.max(0, Math.round(num(process.env.CLOUDFLARE_AI_GATEWAY_CACHE_TTL, 3600)));
+  return { accountId, gatewayId, token, cacheTtl };
+}
+
 /** Mô hình Cloudflare cho từng việc (đổi bằng biến môi trường khi Cloudflare đổi/ngừng mô hình). */
 export const CF_MODELS = {
   /** Tạo ảnh đúng kích thước tùy chọn (multipart). Đã thử: ảnh sạch, không chữ nguệch ngoạc. */

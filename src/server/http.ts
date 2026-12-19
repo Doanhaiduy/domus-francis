@@ -51,7 +51,8 @@ function deepNfc(v: unknown): unknown {
 
 const IP_RE = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]+)$/i;
 export function clientIp(req: NextRequest): string | null {
-  const raw = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "127.0.0.1";
+  const cfIp = process.env.TRUST_CLOUDFLARE_IP === "1" ? req.headers.get("cf-connecting-ip")?.trim() : undefined;
+  const raw = cfIp || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "127.0.0.1";
   const ip = raw.replace(/^::ffff:/, "");
   return IP_RE.test(ip) ? ip : null;
 }

@@ -1,17 +1,36 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { api, ApiClientError, errorMessage } from "@/lib/api";
 import { AppFooter } from "@/components/AppFooter";
 import { ThemeToggle } from "@/lib/theme";
+import { TurnstileWidget } from "@/components/ui/TurnstileWidget";
 
 export default function QuenMatKhauPage() {
   const [identifier, setIdentifier] = useState("");
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get<{ turnstileSiteKey?: string | null }>("/api/v1/auth/capabilities")
+      .then((c) => {
+        if (alive) setTurnstileSiteKey(c.turnstileSiteKey ?? null);
+      })
+      .catch(() => {
+        /* giữ mặc định */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,15 +38,23 @@ export default function QuenMatKhauPage() {
       setError("Nhập email hoặc số điện thoại đã đăng ký.");
       return;
     }
+    if (turnstileSiteKey && !turnstileToken) {
+      setError("Vui lòng xác nhận bạn là người thật (ô kiểm bên dưới).");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await api.post("/api/v1/auth/forgot", { identifier: identifier.trim() });
+      await api.post("/api/v1/auth/forgot", { identifier: identifier.trim(), turnstileToken });
       setDone(true);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "CSRF") {
         window.location.reload();
         return;
+      }
+      if (turnstileSiteKey) {
+        setTurnstileToken(undefined);
+        setCaptchaReset((n) => n + 1);
       }
       setError(errorMessage(err));
     } finally {
@@ -72,6 +99,7 @@ export default function QuenMatKhauPage() {
               aria-label="Email hoặc số điện thoại"
               className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent"
             />
+            <TurnstileWidget siteKey={turnstileSiteKey} action="forgot_password" onToken={setTurnstileToken} resetNonce={captchaReset} className="min-h-[65px] flex justify-center" />
             <button type="submit" disabled={busy} className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#5f3add] to-[#7857f8] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Gửi liên kết đặt lại
             </button>

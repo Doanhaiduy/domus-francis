@@ -235,6 +235,20 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+      - name: Đồng bộ lên Cloudflare R2 (tùy chọn)
+        id: r2_sync
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BACKUP_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+        run: |
+          if [ -f scripts/r2-upload.mjs ]; then
+            node scripts/r2-upload.mjs --prefix db "out/luuxa-prod-$STAMP.dump.gpg" out/manifest.txt
+          else
+            echo "Thiếu scripts/r2-upload.mjs — bỏ qua đồng bộ R2."
+          fi
+
       - name: Lưu bản hằng tuần vào repo (Chủ nhật giờ VN)
         id: weekly
         run: |
