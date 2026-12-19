@@ -3,13 +3,16 @@
 import React, { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   ClipboardPaste,
+  ExternalLink,
   FileUp,
   Loader2,
   Upload,
   X,
 } from "lucide-react";
+import NtuImportGuide, { NTU_GRADES_URL } from "./NtuImportGuide";
 import { Portal } from "@/components/ui/Portal";
 import { CustomSelect, CustomTextarea, CustomToggle } from "@/components/ui/FormControls";
 import { useApp } from "@/lib/store";
@@ -66,7 +69,7 @@ export default function TranscriptImportModal({
   onImported: () => void;
 }) {
   const { showToast } = useApp();
-  const [tab, setTab] = useState<"file" | "paste">("file");
+  const [tab, setTab] = useState<"file" | "paste" | "guide">("file");
   const [rawText, setRawText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [universityId, setUniversityId] = useState("");
@@ -237,7 +240,7 @@ export default function TranscriptImportModal({
 
             <div className="p-5 overflow-y-auto custom-scroll space-y-4 flex-1">
               {/* Tabs */}
-              <div className="inline-flex p-1 rounded-2xl bg-purple-50 border border-purple-100 gap-1">
+              <div className="flex flex-wrap p-1 rounded-2xl bg-purple-50 border border-purple-100 gap-1 w-fit">
                 <button
                   type="button"
                   onClick={() => setTab("file")}
@@ -258,13 +261,34 @@ export default function TranscriptImportModal({
                 >
                   <ClipboardPaste className="w-3.5 h-3.5" /> Dán bảng từ web / Excel
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("guide")}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition",
+                    tab === "guide" ? "bg-primary text-white shadow-xs" : "text-gray-600 hover:bg-white/70"
+                  )}
+                >
+                  <BookOpen className="w-3.5 h-3.5" /> Hướng dẫn tải file NTU
+                </button>
               </div>
 
-              {tab === "file" ? (
-                <div className="p-5 rounded-2xl border-2 border-dashed border-purple-200 bg-purple-50/40 text-center space-y-2.5">
+              {tab === "guide" ? (
+                <NtuImportGuide onStartImport={() => setTab("file")} />
+              ) : tab === "file" ? (
+                <div className="p-5 rounded-2xl border-2 border-dashed border-purple-200 bg-purple-50/40 text-center space-y-3">
                   <p className="text-xs text-gray-700 leading-relaxed">
-                    Mở trang điểm <span className="font-mono font-bold text-primary">sinhvien.ntu.edu.vn</span> → bấm{" "}
-                    <b>Ctrl + S</b> chọn <b>Webpage, HTML Only</b> → chọn file vừa lưu bên dưới.
+                    Mở trang điểm{" "}
+                    <a
+                      href={NTU_GRADES_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 font-mono font-bold text-primary hover:underline"
+                    >
+                      sinhvien.ntu.edu.vn/sinhvien/diem/xemketquahoctap
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                    </a>{" "}
+                    → bấm <b>Ctrl + S</b> chọn <b>Webpage, HTML Only</b> → chọn file vừa lưu bên dưới.
                   </p>
                   <input
                     ref={fileRef}
@@ -273,14 +297,24 @@ export default function TranscriptImportModal({
                     onChange={onFilePick}
                     className="hidden"
                   />
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-[#4d2dbf] transition"
-                  >
-                    <FileUp className="w-4 h-4" />
-                    {fileName ? `Chọn lại (${fileName})` : "Chọn file HTML bảng điểm"}
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-[#4d2dbf] transition"
+                    >
+                      <FileUp className="w-4 h-4" />
+                      {fileName ? `Chọn lại (${fileName})` : "Chọn file HTML bảng điểm"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab("guide")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-purple-200 text-primary text-xs font-bold hover:bg-purple-50 transition"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      Xem hướng dẫn 4 bước (có ảnh) →
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <CustomTextarea
@@ -293,7 +327,8 @@ export default function TranscriptImportModal({
               )}
 
               {/* Trường & Tùy chọn */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+              {tab !== "guide" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <CustomSelect
                   label="Trường Đại Học"
                   value={universityId}
@@ -314,9 +349,10 @@ export default function TranscriptImportModal({
                   />
                 </div>
               </div>
+              )}
 
               {/* Cảnh báo / tóm tắt parse */}
-              {parsed && (
+              {tab !== "guide" && parsed && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 font-bold">

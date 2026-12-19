@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5f3ff"/>
+      <stop offset="100%" stop-color="#fce7f3"/>
+    </linearGradient>
+    <filter id="shadow2" x="-5%" y="-5%" width="115%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#1e1b4b" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <rect width="960" height="540" fill="url(#bg2)"/>
+
+  <!-- Nền trang web mờ -->
+  <g filter="url(#shadow2)">
+    <rect x="44" y="34" width="872" height="472" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  </g>
+  <path d="M44 52a18 18 0 0 1 18-18h836a18 18 0 0 1 18 18v26H44V52z" fill="#e2e8f0"/>
+  <circle cx="72" cy="55" r="6" fill="#f87171"/>
+  <circle cx="94" cy="55" r="6" fill="#fbbf24"/>
+  <circle cx="116" cy="55" r="6" fill="#34d399"/>
+  <rect x="144" y="42" width="320" height="30" rx="8" fill="#f8fafc"/>
+  <text x="160" y="61" font-size="11.5" font-weight="600" fill="#475569">sinhvien.ntu.edu.vn/sinhvien/diem/xemketquahoctap</text>
+
+  <!-- Nội dung bảng điểm làm mờ nền -->
+  <g opacity="0.4">
+    <rect x="76" y="100" width="808" height="48" rx="8" fill="#1d4ed8"/>
+    <rect x="76" y="164" width="808" height="28" rx="6" fill="#e0e7ff"/>
+    <rect x="76" y="200" width="808" height="34" fill="#f8fafc" stroke="#cbd5e1"/>
+    <rect x="76" y="234" width="808" height="34" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="76" y="268" width="808" height="34" fill="#f8fafc" stroke="#cbd5e1"/>
+    <rect x="76" y="302" width="808" height="34" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="76" y="336" width="808" height="34" fill="#f8fafc" stroke="#cbd5e1"/>
+    <rect x="76" y="370" width="808" height="34" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+
+  <!-- Phía trái: Phím tắt nổi bật -->
+  <g filter="url(#shadow2)">
+    <rect x="86" y="156" width="340" height="236" rx="20" fill="#1e1b4b"/>
+  </g>
+  <text x="256" y="196" font-size="14" font-weight="800" fill="#fde68a" text-anchor="middle">CÁCH NHANH NHẤT: BẤM PHÍM TẮT</text>
+
+  <!-- Phím Windows -->
+  <text x="114" y="230" font-size="11.5" font-weight="700" fill="#cbd5e1">Windows:</text>
+  <rect x="114" y="242" width="110" height="54" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="114" y="288" width="110" height="8" rx="4" fill="#94a3b8"/>
+  <text x="169" y="274" font-size="22" font-weight="900" fill="#1e1b4b" text-anchor="middle">Ctrl</text>
+  <text x="242" y="276" font-size="24" font-weight="900" fill="#fde68a" text-anchor="middle">+</text>
+  <rect x="260" y="242" width="80" height="54" rx="12" fill="#5f3add" stroke="#a78bfa" stroke-width="2"/>
+  <rect x="260" y="288" width="80" height="8" rx="4" fill="#4c1d95"/>
+  <text x="300" y="275" font-size="22" font-weight="900" fill="#ffffff" text-anchor="middle">S</text>
+
+  <!-- Phím Mac -->
+  <text x="114" y="328" font-size="11.5" font-weight="700" fill="#cbd5e1">macOS:</text>
+  <rect x="114" y="338" width="136" height="36" rx="9" fill="#334155"/>
+  <text x="182" y="361" font-size="14" font-weight="800" fill="#ffffff" text-anchor="middle">⌘ Cmd</text>
+  <text x="265" y="362" font-size="16" font-weight="900" fill="#fde68a" text-anchor="middle">+</text>
+  <rect x="280" y="338" width="60" height="36" rx="9" fill="#5f3add"/>
+  <text x="310" y="361" font-size="14" font-weight="800" fill="#ffffff" text-anchor="middle">S</text>
+
+  <!-- Hoặc -->
+  <circle cx="480" cy="274" r="24" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="480" y="279" font-size="12" font-weight="800" fill="#64748b" text-anchor="middle">HOẶC</text>
+
+  <!-- Phía phải: Menu chuột phải Chrome -->
+  <g filter="url(#shadow2)">
+    <rect x="536" y="138" width="320" height="270" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  </g>
+  <text x="560" y="169" font-size="12.5" fill="#475569">Quay lại</text>
+  <text x="836" y="169" font-size="11" fill="#94a3b8" text-anchor="end">Alt+←</text>
+  <text x="560" y="201" font-size="12.5" fill="#475569">Chuyển tiếp</text>
+  <text x="836" y="201" font-size="11" fill="#94a3b8" text-anchor="end">Alt+→</text>
+  <text x="560" y="233" font-size="12.5" fill="#475569">Tải lại</text>
+  <text x="836" y="233" font-size="11" fill="#94a3b8" text-anchor="end">Ctrl+R</text>
+  <line x1="548" y1="249" x2="844" y2="249" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- Dòng Lưu thành nổi bật -->
+  <rect x="544" y="257" width="304" height="44" rx="10" fill="#5f3add"/>
+  <text x="562" y="284" font-size="13.5" font-weight="800" fill="#ffffff">Lưu thành… (Save as…)</text>
+  <text x="834" y="284" font-size="12" font-weight="700" fill="#fde68a" text-anchor="end">Ctrl+S</text>
+
+  <!-- Con trỏ chuột -->
+  <path d="M770 294l18 14-8 2 4 10-5 2-4-10-6 6V294z" fill="#0f172a" stroke="#ffffff" stroke-width="1.5"/>
+
+  <text x="560" y="328" font-size="12.5" fill="#475569">In…</text>
+  <text x="836" y="328" font-size="11" fill="#94a3b8" text-anchor="end">Ctrl+P</text>
+  <text x="560" y="360" font-size="12.5" fill="#475569">Dịch sang tiếng Việt</text>
+  <text x="560" y="392" font-size="12.5" fill="#475569">Kiểm tra (Inspect)</text>
+
+  <!-- Nhãn nhỏ phía trên menu chuột phải -->
+  <rect x="572" y="102" width="248" height="28" rx="14" fill="#be185d"/>
+  <text x="696" y="120" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Chuột phải lên vùng trống bảng điểm</text>
+
+  <!-- Huy hiệu bước 2 -->
+  <circle cx="58" cy="48" r="24" fill="#5f3add" stroke="#ffffff" stroke-width="3"/>
+  <text x="58" y="55" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle">2</text>
+
+  <!-- Thanh chú thích dưới cùng -->
+  <path d="M44 468h872v20a18 18 0 0 1-18 18H62a18 18 0 0 1-18-18v-20z" fill="#1e1b4b"/>
+  <text x="480" y="492" font-size="13" font-weight="700" fill="#fde68a" text-anchor="middle">Bước 2: Nhấn Ctrl + S (hoặc chuột phải → Lưu thành…) để lưu trang bảng điểm về máy</text>
+</svg>

@@ -19,7 +19,7 @@ import {
   CheckCircle2,
   ShieldCheck,
   Lock,
-  ClipboardCheck, Settings2, Upload } from "lucide-react";
+  ClipboardCheck, Settings2, Upload, BookOpen, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
 import Link from "next/link";
@@ -37,6 +37,7 @@ import RecordFormModal from "./_components/RecordFormModal";
 import RecordDetailModal from "./_components/RecordDetailModal";
 import ReasonDialog from "./_components/ReasonDialog";
 import TranscriptImportModal from "./_components/TranscriptImportModal";
+import NtuImportGuide, { NTU_GRADES_URL } from "./_components/NtuImportGuide";
 
 const official = (r: AcademicRecordDto) => r.status === "submitted" || r.status === "verified";
 const initialOf = (r: AcademicRecordDto) => (r.displayName.split(/\s+/).pop() || r.memberName).charAt(0).toUpperCase();
@@ -63,6 +64,7 @@ export default function HocTapPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [editing, setEditing] = useState<AcademicRecordDto | null>(null);
   const [busy, setBusy] = useState<AcademicAction | "delete" | null>(null);
   const [reasonFor, setReasonFor] = useState<{ record: AcademicRecordDto; action: "reject" | "reopen" } | null>(null);
@@ -237,6 +239,63 @@ export default function HocTapPage() {
           )}
         </div>
       </div>
+
+      {/* Hướng dẫn nhanh nhập bảng điểm NTU (thu gọn mặc định) */}
+      {canWrite && (
+        <div className="bg-white rounded-3xl border border-purple-100 shadow-xs overflow-hidden">
+          <div className="p-4 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-purple-50/80 via-white to-indigo-50/60">
+            <button
+              type="button"
+              onClick={() => setGuideOpen((v) => !v)}
+              className="flex items-center gap-3 text-left min-w-0 group"
+            >
+              <div className="w-9 h-9 rounded-xl bg-purple-100 text-primary flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-extrabold text-gray-900 group-hover:text-primary transition">
+                  Hướng dẫn tải &amp; nhập nhanh bảng điểm từ cổng NTU (4 bước có ảnh)
+                </p>
+                <p className="text-[11px] text-gray-500">
+                  Lưu trang kết quả học tập dạng HTML Only rồi tải lên — tự động tách toàn bộ các học kỳ &amp; đối chiếu GPA.
+                </p>
+              </div>
+            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={NTU_GRADES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-purple-200 text-primary text-xs font-bold hover:bg-purple-50 transition"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Mở cổng NTU</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setGuideOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-purple-100/80 text-primary text-xs font-bold hover:bg-purple-100 transition"
+              >
+                <span>{guideOpen ? "Thu gọn" : "Xem hướng dẫn"}</span>
+                {guideOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-[#4d2dbf] transition"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Nhập file HTML ngay</span>
+              </button>
+            </div>
+          </div>
+          {guideOpen && (
+            <div className="p-4 sm:p-5 border-t border-purple-100/70">
+              <NtuImportGuide onStartImport={() => setImportOpen(true)} />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* AI nhận xét (tự ẩn khi tác vụ tắt/thiếu quyền; cá nhân cần đồng ý một lần) */}
       <div className="grid grid-cols-1 xl:grid-cols-2 xl:[&>*:only-child]:col-span-2 gap-4 empty:hidden">

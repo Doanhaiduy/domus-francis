@@ -31,6 +31,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.16.2",
+    date: "2026-12-19",
+    title: "Hướng dẫn trực quan 4 bước tải & nhập bảng điểm NTU",
+    changes: [
+      { kind: "feat", text: "Thêm bộ hướng dẫn trực quan 4 bước kèm ảnh minh họa phóng to (cách mở cổng điểm NTU, nhấn Ctrl + S, chọn Webpage HTML Only và tải file lên Lưu Xá)." },
+      { kind: "improve", text: "Tích hợp tab Hướng dẫn tải file NTU ngay trong hộp thoại Nhập bảng điểm và khung hướng dẫn thu gọn trên trang /hoc-tap." },
+    ],
+  },
+  {
     version: "1.16.1",
     date: "2026-12-19",
     title: "Sửa lỗi tính GPA tích lũy khi nhập bảng điểm",

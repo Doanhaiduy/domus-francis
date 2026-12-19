@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" font-family="'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ede9fe"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+    <filter id="shadow4" x="-5%" y="-5%" width="115%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#1e1b4b" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <rect width="960" height="540" fill="url(#bg4)"/>
+
+  <!-- Modal nhập điểm trên Lưu Xá -->
+  <g filter="url(#shadow4)">
+    <rect x="96" y="44" width="768" height="404" rx="22" fill="#ffffff" stroke="#e9d5ff" stroke-width="1.5"/>
+  </g>
+
+  <!-- Header modal -->
+  <rect x="122" y="66" width="38" height="38" rx="12" fill="#f3e8ff"/>
+  <text x="141" y="91" font-size="18" font-weight="900" fill="#5f3add" text-anchor="middle">↑</text>
+  <text x="172" y="83" font-size="15.5" font-weight="900" fill="#0f172a">Nhập bảng điểm từ cổng trường (NTU / HTML)</text>
+  <text x="172" y="101" font-size="11.5" fill="#64748b">Xử lý ngay trên trình duyệt — không lưu file HTML hay mật khẩu lên máy chủ</text>
+  <line x1="96" y1="118" x2="864" y2="118" stroke="#f1f5f9" stroke-width="1.5"/>
+
+  <!-- Dropzone đã chọn file -->
+  <rect x="122" y="136" width="716" height="86" rx="16" fill="#faf5ff" stroke="#5f3add" stroke-width="2" stroke-dasharray="7 5"/>
+  <rect x="330" y="154" width="300" height="38" rx="11" fill="#5f3add"/>
+  <text x="480" y="178" font-size="13" font-weight="800" fill="#ffffff" text-anchor="middle">Chọn file Ket-qua-hoc-tap-NTU.html</text>
+  <text x="480" y="210" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">✓ Đã nhận diện Trường ĐH Nha Trang (NTU) &amp; toàn bộ học kỳ</text>
+
+  <!-- Xem trước các học kỳ -->
+  <text x="124" y="248" font-size="11.5" font-weight="800" fill="#475569">XEM TRƯỚC &amp; ĐỐI CHIẾU GPA TRƯỚC KHI NHẬP:</text>
+
+  <!-- Card kỳ 1 -->
+  <rect x="122" y="258" width="716" height="58" rx="14" fill="#faf5ff" stroke="#c4b5fd" stroke-width="1.5"/>
+  <rect x="140" y="277" width="18" height="18" rx="5" fill="#5f3add"/>
+  <path d="M144 286l3 3 6-6" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <text x="172" y="281" font-size="12.5" font-weight="800" fill="#0f172a">Học kỳ 2 • 2023-2024</text>
+  <text x="172" y="301" font-size="11.5" font-weight="700" fill="#5f3add">Ước tính: 3.44/4 (8.33/10)  •  <tspan fill="#64748b">NTU báo: 3.44/4 (8.33/10)</tspan></text>
+  <text x="818" y="291" font-size="11.5" font-weight="700" fill="#059669" text-anchor="end">6 môn · 16 TC ✓</text>
+
+  <!-- Card kỳ 2 -->
+  <rect x="122" y="326" width="716" height="58" rx="14" fill="#faf5ff" stroke="#c4b5fd" stroke-width="1.5"/>
+  <rect x="140" y="345" width="18" height="18" rx="5" fill="#5f3add"/>
+  <path d="M144 354l3 3 6-6" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <text x="172" y="349" font-size="12.5" font-weight="800" fill="#0f172a">Học kỳ 1 • 2024-2025</text>
+  <text x="172" y="369" font-size="11.5" font-weight="700" fill="#5f3add">Ước tính: 3.66/4 (8.62/10)  •  <tspan fill="#64748b">NTU báo: 3.66/4 (8.62/10)</tspan></text>
+  <text x="818" y="359" font-size="11.5" font-weight="700" fill="#059669" text-anchor="end">5 môn · 15 TC ✓</text>
+
+  <!-- Footer modal -->
+  <rect x="122" y="396" width="230" height="32" rx="16" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="237" y="416" font-size="11.5" font-weight="700" fill="#047857" text-anchor="middle">🔒 Bảo mật: Không gửi mật khẩu</text>
+
+  <rect x="652" y="394" width="186" height="38" rx="11" fill="#5f3add"/>
+  <text x="745" y="418" font-size="13" font-weight="800" fill="#ffffff" text-anchor="middle">↑ Nhập các học kỳ đã chọn</text>
+
+  <!-- Huy hiệu bước 4 -->
+  <circle cx="58" cy="48" r="24" fill="#be185d" stroke="#ffffff" stroke-width="3"/>
+  <text x="58" y="55" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle">4</text>
+
+  <!-- Thanh chú thích dưới cùng -->
+  <path d="M44 468h872v20a18 18 0 0 1-18 18H62a18 18 0 0 1-18-18v-20z" fill="#1e1b4b"/>
+  <text x="480" y="492" font-size="13" font-weight="700" fill="#fde68a" text-anchor="middle">Bước 4: Chọn file .html vừa tải lên web Lưu Xá, kiểm tra GPA &amp; bấm Nhập học kỳ</text>
+</svg>
