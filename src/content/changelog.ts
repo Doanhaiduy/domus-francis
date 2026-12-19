@@ -31,6 +31,18 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.14.2",
+    date: "2026-12-19",
+    title: "Sửa mô hình Tham quan 3D, tối ưu điện thoại dọc/ngang, cảm ứng zoom và mặt tiền trước cổng",
+    changes: [
+      { kind: "fix", text: "Sửa lỗi texture image/unknown trong standing_desk.glb để hiển thị đúng bàn đứng 2 màn hình và tránh dispose nhầm bộ nhớ GLTF dùng chung." },
+      { kind: "improve", text: "Thay máy tính bàn đơn trên bàn học bằng laptop mở hiện đại kèm chuột không dây, và đưa sơ đồ 2D thu gọn lên góc trên bên trái." },
+      { kind: "improve", text: "Nâng cấp trò chơi săn ngôi sao mùa (hình ngôi sao 5 cánh 3D kèm cột sáng, tự nhặt khi đi gần, modal giải thích rõ vị trí)." },
+      { kind: "fix", text: "Tối ưu góc nhìn màn hình dọc (tự mở rộng FOV), thanh điều khiển gọn 1 hàng trên màn hình ngang, chống nhạy nhầm pinch-zoom và cho đi dạo ra mặt đường trước cổng." },
+      { kind: "feat", text: "Dựng lại mặt tiền đường trước cổng theo ảnh thực tế (cổng xám sáng có ổ khóa đồng, dây leo, nhà hồng đối diện, SNUS2GO, Quán 3 Chị Em, Quán Ốc 38, Cơm Hiền, dây điện trên cao)." },
+    ],
+  },
+  {
     version: "1.14.1",
     date: "2026-12-19",
     title: "Công tắc Admin bật/tắt Lưu Xá Wrapped cuối năm, thanh nổi bật Trang chủ và thông báo cả nhà",

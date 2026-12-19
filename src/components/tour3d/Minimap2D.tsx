@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { ORIGIN_X, ORIGIN_Y, SCALE, TELEPORT_POINTS, type TeleportPoint } from "./layout";
 
 interface Minimap2DProps {
@@ -9,10 +11,21 @@ interface Minimap2DProps {
   playerYaw: number;
   floor: 1 | 2;
   showGrotto?: boolean;
+  compact?: boolean;
+  onClose?: () => void;
   onTeleport: (pt: TeleportPoint) => void;
 }
 
-export const Minimap2D: React.FC<Minimap2DProps> = ({ playerX, playerZ, playerYaw, floor, showGrotto = true, onTeleport }) => {
+export const Minimap2D: React.FC<Minimap2DProps> = ({
+  playerX,
+  playerZ,
+  playerYaw,
+  floor,
+  showGrotto = true,
+  compact = false,
+  onClose,
+  onTeleport,
+}) => {
   const pxSvg = playerX / SCALE + ORIGIN_X;
   const pySvg = playerZ / SCALE + ORIGIN_Y;
   const deg = (-playerYaw * 180) / Math.PI;
@@ -23,12 +36,29 @@ export const Minimap2D: React.FC<Minimap2DProps> = ({ playerX, playerZ, playerYa
   };
 
   return (
-    <div className="bg-[#0f172a]/90 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl p-2 w-48 sm:w-56 select-none">
-      <div className="flex items-center justify-between px-1 pb-1 text-[10px] font-extrabold text-[#f8fafc] uppercase tracking-wider">
-        <span>Bản đồ · {floor === 2 ? "Tầng 2" : "Tầng 1 & Sân"}</span>
-        <span className="text-[9px] font-medium text-[#cbd5e1]">Bấm để đi tới</span>
+    <div
+      className={cn(
+        "bg-[#0f172a]/85 backdrop-blur-md rounded-xl border border-white/20 shadow-xl p-1.5 select-none",
+        compact ? "w-28" : "w-32 sm:w-36 md:w-40"
+      )}
+    >
+      <div className="flex items-center justify-between px-0.5 pb-1 text-[9px] font-extrabold text-[#f8fafc] uppercase tracking-wider leading-none">
+        <span>Sơ đồ · {floor === 2 ? "T2" : "T1"}</span>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-0.5 -mr-0.5 rounded text-[#cbd5e1] hover:text-white hover:bg-white/15 transition"
+            title="Ẩn sơ đồ (phím M)"
+            aria-label="Ẩn sơ đồ"
+          >
+            <X className="w-2.5 h-2.5" />
+          </button>
+        ) : (
+          <span className="text-[8px] font-medium text-[#cbd5e1] normal-case">Chạm để đi</span>
+        )}
       </div>
-      <svg viewBox="15 5 660 530" className="w-full h-auto rounded-xl bg-[#0b1220] border border-white/15">
+      <svg viewBox="15 5 660 530" className="w-full h-auto rounded-lg bg-[#0b1220] border border-white/15">
         {/* Khung lô đất mở rộng tới y=525 */}
         <rect x="20" y="10" width="650" height="515" rx="6" fill="#1e293b" stroke="#64748b" strokeWidth="2" strokeDasharray="6 4" />
         {/* Nắp giếng trước Nhà xe, Bụi chuối & Hàng rào B40 3 khúc + tường phải */}

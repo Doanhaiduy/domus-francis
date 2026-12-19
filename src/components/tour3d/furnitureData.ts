@@ -38,7 +38,7 @@ export interface FurnitureCatalogMeta {
 export const FURNITURE_CATALOG: Record<FurnitureKind, FurnitureCatalogMeta> = {
   bed: { kind: "bed", label: "Giường đơn", halfW: 0.46, halfD: 0.96, height: 0.95, defaultColor: "#475569" },
   bunk_bed: { kind: "bunk_bed", label: "Giường tầng", halfW: 0.48, halfD: 0.98, height: 1.8, defaultColor: "#5b728c" },
-  desk_pc: { kind: "desk_pc", label: "Bàn học + Máy tính", halfW: 0.54, halfD: 0.3, height: 1.1 },
+  desk_pc: { kind: "desk_pc", label: "Bàn học + Laptop", halfW: 0.54, halfD: 0.3, height: 1.1 },
   standing_desk: { kind: "standing_desk", label: "Bàn đứng 2 màn hình", halfW: 0.66, halfD: 0.47, height: 1.15 },
   round_table: { kind: "round_table", label: "Bàn tròn nhỏ", halfW: 0.49, halfD: 0.49, height: 0.58 },
   chair: { kind: "chair", label: "Ghế ngồi", halfW: 0.21, halfD: 0.21, height: 0.85, defaultColor: "#b94a48" },

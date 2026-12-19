@@ -59,8 +59,14 @@ export function tryAttachGltfReplacement(
 ): void {
   void loadCachedModel(modelName).then((template) => {
     if (!template || !targetGroup.parent) return;
+    // Kiểm tra targetGroup vẫn còn gắn vào scene (tránh gắn vào node đã bị dispose khi rebuild)
+    let root: THREE.Object3D = targetGroup;
+    while (root.parent) root = root.parent;
+    if (!(root instanceof THREE.Scene)) return;
+
     const instance = template.clone(true);
     const wrapper = new THREE.Group();
+    wrapper.userData.sharedGltf = true;
     if (rotYOffset !== 0) instance.rotation.y = rotYOffset;
     wrapper.add(instance);
     wrapper.updateMatrixWorld(true);
@@ -105,6 +111,7 @@ export function tryAttachGltfReplacement(
     };
 
     wrapper.traverse((obj) => {
+      obj.userData.sharedGltf = true;
       if (furnitureId !== undefined) {
         obj.userData.furnitureId = furnitureId;
       }

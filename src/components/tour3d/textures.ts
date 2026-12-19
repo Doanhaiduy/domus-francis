@@ -570,31 +570,24 @@ export function createTourTextures(_houseName = "LƯU XÁ PHANXICÔ"): TourTextu
   const treeBark = track(makeRepeat(cBark, 2, 3, true));
   const treeBarkBump = track(makeRepeat(cBarkB, 2, 3, false));
 
-  // 15. Bảng giấy A5 ép plastic dán trước cổng (khớp Street View & yêu cầu)
-  const [cA5, gA5] = makeCanvas(512, 360);
+  // 15. Bảng giấy A5 ép plastic dán trước cổng (khớp ảnh thực tế truoc_cong)
+  const [cA5, gA5] = makeCanvas(512, 384);
   gA5.fillStyle = "#f8fafc";
-  gA5.fillRect(0, 0, 512, 360);
-  gA5.strokeStyle = "#dc2626";
-  gA5.lineWidth = 10;
-  gA5.strokeRect(14, 14, 484, 332);
-  gA5.fillStyle = "#dc2626";
-  gA5.textAlign = "center";
-  gA5.font = "bold 36px sans-serif";
-  gA5.fillText("KHÔNG ĐỂ XE", 256, 74);
-  gA5.fillText("TRƯỚC CỔNG", 256, 118);
+  gA5.fillRect(0, 0, 512, 384);
   gA5.strokeStyle = "#cbd5e1";
-  gA5.lineWidth = 3;
-  gA5.beginPath();
-  gA5.moveTo(48, 142);
-  gA5.lineTo(464, 142);
-  gA5.stroke();
-  gA5.fillStyle = "#0f172a";
-  gA5.font = "bold 28px sans-serif";
-  gA5.fillText("Cổng ra vào thường xuyên,", 256, 194);
-  gA5.fillText("xin đừng để xe trước cổng.", 256, 236);
+  gA5.lineWidth = 6;
+  gA5.strokeRect(8, 8, 496, 368);
   gA5.fillStyle = "#1e293b";
-  gA5.font = "italic bold 30px sans-serif";
-  gA5.fillText("Xin cảm ơn!", 256, 294);
+  gA5.textAlign = "center";
+  gA5.font = "600 26px Georgia, serif";
+  gA5.fillText("CỔNG RA VÀO THƯỜNG XUYÊN", 256, 76);
+  gA5.fillStyle = "#0f172a";
+  gA5.font = "700 62px Georgia, serif";
+  gA5.fillText("KHÔNG ĐỂ XE", 256, 168);
+  gA5.fillText("TRƯỚC CỔNG", 256, 246);
+  gA5.fillStyle = "#334155";
+  gA5.font = "600 28px Georgia, serif";
+  gA5.fillText("XIN CẢM ƠN!!!", 256, 322);
   const gateNoticeA5 = track(new THREE.CanvasTexture(cA5));
   gateNoticeA5.colorSpace = THREE.SRGBColorSpace;
   gateNoticeA5.anisotropy = 8;

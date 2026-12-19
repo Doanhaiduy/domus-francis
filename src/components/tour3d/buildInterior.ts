@@ -152,7 +152,7 @@ function buildBunkBed(x: number, y: number, z: number, rotY: number, textures: T
   return g;
 }
 
-/** Bàn học có màn hình máy tính để bàn + bàn phím + chuột + sách vở. */
+/** Bàn học có Laptop mở + chuột không dây + sách vở. */
 function buildDeskWithPC(x: number, y: number, z: number, rotY: number, textures: TourTextures): THREE.Group {
   const g = new THREE.Group();
   g.position.set(x, y, z);
@@ -161,9 +161,12 @@ function buildDeskWithPC(x: number, y: number, z: number, rotY: number, textures
 
   const topMat = new THREE.MeshStandardMaterial({ color: "#2d323b", roughness: 0.48 });
   const legMat = new THREE.MeshStandardMaterial({ color: "#3b424f", metalness: 0.55, roughness: 0.4 });
-  const bezelMat = new THREE.MeshStandardMaterial({ color: "#1e293b", metalness: 0.4, roughness: 0.35 });
-  const screenMat = new THREE.MeshStandardMaterial({ color: "#0f172a", emissive: "#38bdf8", emissiveIntensity: 0.38, roughness: 0.14 });
-  const periMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.4 });
+  const laptopBodyMat = new THREE.MeshStandardMaterial({ color: "#94a3b8", metalness: 0.72, roughness: 0.28 });
+  const bezelMat = new THREE.MeshStandardMaterial({ color: "#1e293b", metalness: 0.35, roughness: 0.36 });
+  const screenMat = new THREE.MeshStandardMaterial({ color: "#0f172a", emissive: "#38bdf8", emissiveIntensity: 0.42, roughness: 0.12 });
+  const padMat = new THREE.MeshStandardMaterial({ color: "#64748b", metalness: 0.45, roughness: 0.42 });
+  const periMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.42 });
+  const mousepadMat = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.85 });
 
   const deskBase = new THREE.Group();
   g.add(deskBase);
@@ -188,31 +191,54 @@ function buildDeskWithPC(x: number, y: number, z: number, rotY: number, textures
   bar.position.set(0, 0.22, -0.24);
   deskBase.add(bar);
 
-  // Màn hình máy tính để bàn 24" + chân đế
-  const standBase = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.015, 0.14, 2, 0.005), bezelMat);
-  standBase.position.set(-0.08, 0.768, -0.14);
-  const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.03), bezelMat);
-  standNeck.position.set(-0.08, 0.84, -0.16);
-  const monitorBezel = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.31, 0.022, 2, 0.006), bezelMat);
-  monitorBezel.position.set(-0.08, 0.96, -0.14);
-  monitorBezel.castShadow = true;
-  const monitorScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.27), screenMat);
-  monitorScreen.position.set(-0.08, 0.96, -0.128);
+  // Laptop hiện đại đặt trên mặt bàn (x = -0.08, z = 0.03, quay mặt về +Z)
+  const laptopBase = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.014, 0.24, 3, 0.005), laptopBodyMat);
+  laptopBase.position.set(-0.08, 0.752, 0.03);
+  laptopBase.castShadow = true;
+  laptopBase.receiveShadow = true;
 
-  // Bàn phím & chuột
-  const keyboard = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.014, 0.11, 2, 0.004), periMat);
-  keyboard.position.set(-0.1, 0.766, 0.08);
-  const mouse = new THREE.Mesh(new RoundedBoxGeometry(0.055, 0.022, 0.09, 2, 0.01), periMat);
-  mouse.position.set(0.14, 0.77, 0.08);
+  const laptopKeys = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.003, 0.105), bezelMat);
+  laptopKeys.position.set(-0.08, 0.76, -0.002);
+
+  const laptopTrackpad = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.06), padMat);
+  laptopTrackpad.rotation.x = -Math.PI / 2;
+  laptopTrackpad.position.set(-0.08, 0.76, 0.095);
+
+  const laptopHinge = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.24, 8), bezelMat);
+  laptopHinge.rotation.z = Math.PI / 2;
+  laptopHinge.position.set(-0.08, 0.755, -0.088);
+
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(-0.08, 0.755, -0.088);
+  lidPivot.rotation.x = -0.22;
+
+  const lidBack = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.23, 0.008, 2, 0.003), laptopBodyMat);
+  lidBack.position.set(0, 0.115, 0);
+  lidBack.castShadow = true;
+  const lidBezel = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.22), bezelMat);
+  lidBezel.position.set(0, 0.115, 0.0045);
+  const lidScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.332, 0.198), screenMat);
+  lidScreen.position.set(0, 0.118, 0.0052);
+  const lidLogo = new THREE.Mesh(new THREE.CircleGeometry(0.014, 16), padMat);
+  lidLogo.rotation.y = Math.PI;
+  lidLogo.position.set(0, 0.118, -0.0045);
+  lidPivot.add(lidBack, lidBezel, lidScreen, lidLogo);
+
+  // Lót chuột & chuột không dây bên phải laptop
+  const mousepad = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.004, 0.2, 2, 0.002), mousepadMat);
+  mousepad.position.set(0.19, 0.746, 0.06);
+  const mouse = new THREE.Mesh(new RoundedBoxGeometry(0.055, 0.02, 0.088, 2, 0.009), periMat);
+  mouse.position.set(0.19, 0.758, 0.06);
+  mouse.castShadow = true;
 
   // Sách vở bên phải
   const book1 = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.032, 0.24, 2, 0.006), new THREE.MeshStandardMaterial({ color: "#466fa3", roughness: 0.75 }));
-  book1.position.set(0.35, 0.775, -0.04);
+  book1.position.set(0.36, 0.761, -0.04);
   const book2 = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.028, 0.22, 2, 0.006), new THREE.MeshStandardMaterial({ color: "#b58b35", roughness: 0.75 }));
-  book2.position.set(0.35, 0.805, -0.04);
+  book2.position.set(0.36, 0.791, -0.04);
   book2.rotation.y = 0.14;
 
-  g.add(standBase, standNeck, monitorBezel, monitorScreen, keyboard, mouse, book1, book2);
+  g.add(laptopBase, laptopKeys, laptopTrackpad, laptopHinge, lidPivot, mousepad, mouse, book1, book2);
   tryAttachGltfReplacement(deskBase, "desk", 0.74, Math.PI, [1.12, 0.74, 0.6], { wood: "#1f242c", metal: "#94a3b8" });
   return g;
 }
@@ -244,7 +270,7 @@ function buildStandingDesk(x: number, y: number, z: number, rotY: number, textur
     g.add(mon);
   }
 
-  tryAttachGltfReplacement(g, "standing_desk", 1.15, Math.PI);
+  tryAttachGltfReplacement(g, "standing_desk", 1.32, Math.PI, [1.34, 1.32, 0.88]);
   return g;
 }
 

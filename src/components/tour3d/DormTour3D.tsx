@@ -79,8 +79,10 @@ import {
   HUNT_SPOTS,
   createSeasonalHunt,
   disposeSeasonalHunt,
+  getSeasonHuntMeta,
   syncSeasonalHuntFound,
   updateSeasonalHunt,
+  updateSeasonalHuntSeason,
   type SeasonalHuntRig,
 } from "./seasonalHunt";
 import {
@@ -140,6 +142,44 @@ function getRoomIdAtPoint(x: number, z: number, floor: 1 | 2): string | null {
 
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/** Tự động mở rộng FOV dọc trên màn hình dọc (aspect < 1) để giữ góc nhìn ngang thoáng. */
+function computeEffectiveFov(baseFov: number, aspect: number): number {
+  if (aspect >= 1 || aspect <= 0.1) return baseFov;
+  const targetHorizDeg = Math.min(72, Math.max(64, baseFov + 4));
+  const halfH = THREE.MathUtils.degToRad(targetHorizDeg / 2);
+  const vFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(halfH) / aspect));
+  return Math.max(baseFov, Math.min(88, vFov));
+}
+
+function playHuntChime(): void {
+  try {
+    const AudioCtx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    for (const [freq, start, dur] of [
+      [587.33, 0, 0.14],
+      [880, 0.09, 0.24],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + start);
+      gain.gain.setValueAtTime(0.08, now + start);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur + 0.02);
+    }
+    setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 600);
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn audio
+  }
 }
 
 export interface DormTour3DProps {
@@ -212,7 +252,8 @@ function resolveHeightAt(x: number, z: number, prevY: number): number {
     return 0.2;
   }
 
-  // Dốc lối vào cổng kéo & mặt đường ngoài cổng (+1.35m)
+  // Dốc lối vào cổng kéo & mặt đường hẻm ngoài cổng (+1.35m)
+  if (z >= LOT.maxZ + 0.15) return GATE_ELEVATION;
   if (x >= DRIVEWAY_SLOPE.minX - 0.1 && x <= DRIVEWAY_SLOPE.maxX + 0.1 && z >= DRIVEWAY_SLOPE.yardZ) {
     if (z >= DRIVEWAY_SLOPE.gateZ) return GATE_ELEVATION;
     const t = Math.max(0, Math.min(1, (z - DRIVEWAY_SLOPE.yardZ) / (DRIVEWAY_SLOPE.gateZ - DRIVEWAY_SLOPE.yardZ)));
@@ -223,9 +264,14 @@ function resolveHeightAt(x: number, z: number, prevY: number): number {
 }
 
 function hitsCollider(x: number, y: number, z: number, radius: number, colliders: ColliderBox[]): boolean {
-  const inGateCorridor = Math.abs(x - MAIN_GATE.centerX) < MAIN_GATE.width * 0.42;
-  const maxAllowedZ = inGateCorridor ? LOT.maxZ + 2.4 : LOT.maxZ - 0.35;
-  if (x < LOT.minX + 0.35 || x > LOT.maxX - 0.35 || z < LOT.minZ + 0.35 || z > maxAllowedZ) return true;
+  const inStreetOutside = z > LOT.maxZ + 0.25;
+  if (inStreetOutside) {
+    if (x < LOT.minX + 1.0 || x > LOT.maxX - 1.0 || z > LOT.maxZ + 6.4) return true;
+  } else {
+    const inGateCorridor = Math.abs(x - MAIN_GATE.centerX) < MAIN_GATE.width * 0.42;
+    const maxAllowedZ = inGateCorridor ? LOT.maxZ + 2.4 : LOT.maxZ - 0.35;
+    if (x < LOT.minX + 0.35 || x > LOT.maxX - 0.35 || z < LOT.minZ + 0.35 || z > maxAllowedZ) return true;
+  }
 
   const foot = y + 0.35;
   const head = y + 1.55;
@@ -240,6 +286,7 @@ function hitsCollider(x: number, y: number, z: number, radius: number, colliders
 
 function disposeMeshesOnly(root: THREE.Object3D) {
   root.traverse((obj) => {
+    if (obj.userData?.sharedGltf === true) return;
     if (obj instanceof THREE.Mesh) {
       obj.geometry.dispose();
       if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
@@ -333,8 +380,13 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [graphicsQuality, setGraphicsQuality] = useState<"auto" | "low" | "high">("auto");
   const [galleryModalOpen, setGalleryModalOpen] = useState(false);
+  const [huntModalOpen, setHuntModalOpen] = useState(false);
   const [huntFoundCodes, setHuntFoundCodes] = useState<string[]>([]);
   const [huntToast, setHuntToast] = useState<string | null>(null);
+  const [viewport, setViewport] = useState<{ w: number; h: number; isTouch: boolean }>({ w: 1280, h: 720, isTouch: false });
+  const isLandscapePhone = viewport.h <= 500 && viewport.w > viewport.h;
+  const isCompactViewport = viewport.isTouch || viewport.w < 900 || viewport.h <= 500;
+  const isTrueDesktop = !viewport.isTouch && viewport.w >= 900 && viewport.h > 520;
   const [dogStats, setDogStats] = useState<Record<"binh" | "long", { petCount: number; treatCount: number }>>({
     binh: { petCount: 0, treatCount: 0 },
     long: { petCount: 0, treatCount: 0 },
@@ -343,6 +395,37 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   const { state: seasonState } = useSeason();
   const seasonId = seasonState?.id ?? "ordinary";
   const seasonKey = `${seasonId}-${new Date().getFullYear()}`;
+  const seasonHuntMeta = useMemo(() => getSeasonHuntMeta(seasonId), [seasonId]);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      const w = window.visualViewport?.width ?? window.innerWidth;
+      const h = window.visualViewport?.height ?? window.innerHeight;
+      const isTouch = (window.matchMedia?.("(pointer: coarse)").matches ?? false) || navigator.maxTouchPoints > 0;
+      setViewport({ w, h, isTouch });
+    };
+    syncViewport();
+    const compactNow =
+      window.innerWidth < 900 ||
+      window.innerHeight <= 500 ||
+      (window.matchMedia?.("(pointer: coarse)").matches ?? false) ||
+      navigator.maxTouchPoints > 0;
+    if (compactNow) {
+      setToolbarCollapsed(true);
+    }
+    const onOrient = () => {
+      syncViewport();
+      if (window.innerHeight <= 500 || window.innerWidth < 900) setToolbarCollapsed(true);
+    };
+    window.addEventListener("resize", syncViewport);
+    window.addEventListener("orientationchange", onOrient);
+    window.visualViewport?.addEventListener("resize", syncViewport);
+    return () => {
+      window.removeEventListener("resize", syncViewport);
+      window.removeEventListener("orientationchange", onOrient);
+      window.visualViewport?.removeEventListener("resize", syncViewport);
+    };
+  }, []);
 
   const [guidedActive, setGuidedActive] = useState(false);
   const [guidedPaused, setGuidedPaused] = useState(false);
@@ -514,6 +597,9 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
   useEffect(() => {
     seasonIdRef.current = seasonId;
     seasonKeyRef.current = seasonKey;
+    if (seasonalHuntRef.current) {
+      updateSeasonalHuntSeason(seasonalHuntRef.current, seasonId, seasonKey, huntFoundRef.current);
+    }
   }, [seasonId, seasonKey]);
 
   useEffect(() => {
@@ -579,11 +665,12 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       const next = [...huntFoundRef.current, code];
       setHuntFoundCodes(next);
       const spot = HUNT_SPOTS.find((h) => h.code === code);
+      if (soundEnabledRef.current) playHuntChime();
       if (next.length >= HUNT_SPOTS.length) {
         void fireCelebration();
         setHuntToast(`🎉 Xuất sắc! Bạn đã tìm đủ ${HUNT_SPOTS.length}/${HUNT_SPOTS.length} vật phẩm mùa!`);
       } else {
-        setHuntToast(`✨ Tìm thấy tại ${spot?.label ?? "khuôn viên"} (${next.length}/${HUNT_SPOTS.length})`);
+        setHuntToast(`✨ Tìm thấy: ${spot?.label ?? "khuôn viên"} (${next.length}/${HUNT_SPOTS.length})`);
       }
       setTimeout(() => setHuntToast(null), 3200);
       if (isPublicMode || !boardDataRef.current?.isAuthenticatedData) return;
@@ -790,7 +877,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
       return;
     }
-    if (window.innerWidth < 768) {
+    if (window.innerWidth < 900 || window.innerHeight <= 500) {
       setToolbarCollapsed(true);
     }
     const html = document.documentElement;
@@ -1116,13 +1203,32 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
     let lastX = 0;
     let lastY = 0;
     let lookTouchId: number | null = null;
-    const activeTouches = new Map<number, { x: number; y: number }>();
+    const activeTouches = new Map<number, { x: number; y: number; ts: number }>();
     let prevPinchDist: number | null = null;
+    let pinchStartDist: number | null = null;
+    let pinchActive = false;
+
+    const pruneStaleTouches = () => {
+      const now = performance.now();
+      for (const [id, t] of activeTouches) {
+        if (now - t.ts > 6000) activeTouches.delete(id);
+      }
+    };
 
     const getPinchDist = (): number | null => {
       if (activeTouches.size < 2) return null;
       const pts = Array.from(activeTouches.values());
       return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    };
+
+    const resetAllTouches = () => {
+      activeTouches.clear();
+      lookTouchId = null;
+      prevPinchDist = null;
+      pinchStartDist = null;
+      pinchActive = false;
+      draggingLook = false;
+      draggingItemId = null;
     };
 
     const raycastFurniture = (clientX: number, clientY: number): { id: string; point: THREE.Vector3 } | null => {
@@ -1211,12 +1317,15 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       dragMovedDist = 0;
 
       if (e.pointerType === "touch") {
-        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        pruneStaleTouches();
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY, ts: performance.now() });
         if (activeTouches.size >= 2) {
           draggingItemId = null;
           draggingLook = false;
           lookTouchId = null;
-          prevPinchDist = getPinchDist();
+          pinchStartDist = getPinchDist();
+          prevPinchDist = pinchStartDist;
+          pinchActive = false;
           return;
         }
         if (tryStartItemDrag(e)) return;
@@ -1240,21 +1349,28 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       dragMovedDist = Math.max(dragMovedDist, Math.hypot(e.clientX - downX, e.clientY - downY));
 
       if (e.pointerType === "touch") {
-        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        // Bỏ qua cảm ứng bắt đầu bên ngoài canvas (như joystick hoặc nút bấm)
+        if (!activeTouches.has(e.pointerId)) return;
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY, ts: performance.now() });
         if (activeTouches.size >= 2) {
           const curDist = getPinchDist();
-          if (curDist !== null && prevPinchDist !== null) {
-            const delta = curDist - prevPinchDist;
-            const s = stateRef.current;
-            if (s.cameraMode === "overview") {
-              s.targetOvDist = Math.max(5.5, Math.min(46, s.targetOvDist - delta * 0.08));
-            } else if (s.cameraMode === "third") {
-              s.targetThirdDist = Math.max(1.2, Math.min(8.5, s.targetThirdDist - delta * 0.02));
-            } else {
-              s.targetFirstFov = Math.max(32, Math.min(82, s.targetFirstFov - delta * 0.14));
+          if (curDist !== null && pinchStartDist !== null) {
+            if (!pinchActive && Math.abs(curDist - pinchStartDist) >= 18) {
+              pinchActive = true;
+              prevPinchDist = curDist;
+            } else if (pinchActive && prevPinchDist !== null) {
+              const delta = Math.max(-28, Math.min(28, curDist - prevPinchDist));
+              const s = stateRef.current;
+              if (s.cameraMode === "overview") {
+                s.targetOvDist = Math.max(5.5, Math.min(46, s.targetOvDist - delta * 0.032));
+              } else if (s.cameraMode === "third") {
+                s.targetThirdDist = Math.max(1.2, Math.min(8.5, s.targetThirdDist - delta * 0.008));
+              } else {
+                s.targetFirstFov = Math.max(32, Math.min(82, s.targetFirstFov - delta * 0.055));
+              }
+              prevPinchDist = curDist;
             }
           }
-          prevPinchDist = curDist;
           return;
         }
       }
@@ -1298,9 +1414,21 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
 
     const onPointerUp = (e: PointerEvent) => {
       if (e.pointerType === "touch") {
-        activeTouches.delete(e.pointerId);
-        if (activeTouches.size < 2) prevPinchDist = null;
+        const hadTouch = activeTouches.delete(e.pointerId);
+        if (activeTouches.size < 2) {
+          prevPinchDist = null;
+          pinchStartDist = null;
+          pinchActive = false;
+        }
         if (e.pointerId === lookTouchId) lookTouchId = null;
+        if (activeTouches.size === 1 && lookTouchId === null) {
+          const [remId, remPt] = Array.from(activeTouches.entries())[0];
+          lookTouchId = remId;
+          lastX = remPt.x;
+          lastY = remPt.y;
+          return;
+        }
+        if (!hadTouch) return;
       }
 
       if (draggingItemId) {
@@ -1388,12 +1516,17 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       }
     };
 
+    const onVisibilityChange = () => {
+      if (document.hidden) resetAllTouches();
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("blur", resetAllTouches);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
 
     let raf = 0;
@@ -1504,10 +1637,17 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         const swayX = activeStop.overviewLayer ? Math.sin(swayT) * 1.4 : Math.sin(swayT) * 0.35;
         const swayY = activeStop.overviewLayer ? 0 : Math.cos(swayT * 0.8) * 0.08;
 
+        const portraitFactor = camera.aspect < 1 && (activeStop.portraitPullback ?? 1) > 1
+          ? Math.min(activeStop.portraitPullback ?? 1, 1 / Math.max(camera.aspect, 0.7))
+          : 1;
+        const targetPosX = activeStop.lookAt[0] + (activeStop.pos[0] + swayX - activeStop.lookAt[0]) * portraitFactor;
+        const targetPosY = activeStop.lookAt[1] + (activeStop.pos[1] + swayY - activeStop.lookAt[1]) * portraitFactor;
+        const targetPosZ = activeStop.lookAt[2] + (activeStop.pos[2] - activeStop.lookAt[2]) * portraitFactor;
+
         guidedCamPos = new THREE.Vector3(
-          gState.fromPos[0] + (activeStop.pos[0] + swayX - gState.fromPos[0]) * t,
-          gState.fromPos[1] + (activeStop.pos[1] + swayY - gState.fromPos[1]) * t,
-          gState.fromPos[2] + (activeStop.pos[2] - gState.fromPos[2]) * t
+          gState.fromPos[0] + (targetPosX - gState.fromPos[0]) * t,
+          gState.fromPos[1] + (targetPosY - gState.fromPos[1]) * t,
+          gState.fromPos[2] + (targetPosZ - gState.fromPos[2]) * t
         );
         guidedLookAt = new THREE.Vector3(
           gState.fromLook[0] + (activeStop.lookAt[0] - gState.fromLook[0]) * t,
@@ -1591,7 +1731,8 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       s.firstFov += (s.targetFirstFov - s.firstFov) * zoomDamp;
       s.thirdDist += (s.targetThirdDist - s.thirdDist) * zoomDamp;
       s.ovDist += (s.targetOvDist - s.ovDist) * zoomDamp;
-      const desiredFov = gState.active ? 58 : s.cameraMode === "first" ? s.firstFov : 64;
+      const baseFov = gState.active ? 58 : s.cameraMode === "first" ? s.firstFov : 64;
+      const desiredFov = computeEffectiveFov(baseFov, camera.aspect);
       if (Math.abs(camera.fov - desiredFov) > 0.05) {
         camera.fov = desiredFov;
         camera.updateProjectionMatrix();
@@ -1627,9 +1768,11 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         camera.position.set(target.x + dirX * safeDist, Math.max(0.35, target.y + dirY * safeDist), target.z + dirZ * safeDist);
         camera.lookAt(target);
       } else {
-        const cx = Math.sin(s.ovYaw) * Math.cos(s.ovPitch) * s.ovDist;
-        const cy = 1.6 + Math.sin(s.ovPitch) * s.ovDist;
-        const cz = Math.cos(s.ovYaw) * Math.cos(s.ovPitch) * s.ovDist;
+        const ovPortraitPullback = camera.aspect < 1 ? Math.min(1.42, 1 / Math.max(camera.aspect, 0.7)) : 1;
+        const effDist = s.ovDist * ovPortraitPullback;
+        const cx = Math.sin(s.ovYaw) * Math.cos(s.ovPitch) * effDist;
+        const cy = 1.6 + Math.sin(s.ovPitch) * effDist;
+        const cz = Math.cos(s.ovYaw) * Math.cos(s.ovPitch) * effDist;
         camera.position.set(cx, cy, cz);
         camera.lookAt(0, 1.5, 0);
       }
@@ -1657,6 +1800,17 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
             }
           }
           setNearbyDogId((prev) => (prev === closestDog ? prev : closestDog));
+
+          // Tự động thu thập vật phẩm mùa khi người chơi đi lại gần
+          for (const spot of HUNT_SPOTS) {
+            if (huntFoundRef.current.includes(spot.code)) continue;
+            const dXZ = Math.hypot(s.px - spot.x, s.pz - spot.z);
+            const dY = Math.abs(s.py - (spot.y - 0.95));
+            if (dXZ < 1.3 && dY < 1.4) {
+              claimHuntRef.current?.(spot.code);
+              break;
+            }
+          }
         } else {
           setNearbyHotspot((prev) => (prev ? null : prev));
           setNearbyDogId((prev) => (prev ? null : prev));
@@ -1673,10 +1827,12 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       window.visualViewport?.removeEventListener("resize", syncSize);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("blur", resetAllTouches);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("pointercancel", onPointerUp);
       canvas.removeEventListener("wheel", onWheel);
       if (ssaoPass) ssaoPass.dispose();
       bloomPass.dispose();
@@ -1781,21 +1937,52 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           isFullscreen ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-3"
         )}
       >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="pointer-events-auto flex items-center gap-2 bg-[#0f172a]/85 backdrop-blur-md px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl border border-white/20 shadow-xl">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#34d399] animate-pulse shrink-0" />
-            <div className="leading-tight">
-              <div className="text-xs font-extrabold text-[#f8fafc] flex items-center gap-2">
-                <span>{currentZone.name}</span>
-                <span className="px-2 py-0.5 rounded-md bg-[#7c3aed]/40 border border-[#a78bfa]/40 text-[#ede9fe] text-[10px] font-bold">
-                  {currentZone.tag}
-                </span>
+        <div className="flex items-start justify-between gap-2">
+          {/* CỘT GÓC TRÊN BÊN TRÁI: NHÃN KHU VỰC + SƠ ĐỒ NHỎ + CHIP PHÒNG */}
+          <div className="flex flex-col items-start gap-1.5 min-w-0">
+            <div className="pointer-events-auto flex items-center gap-2 bg-[#0f172a]/85 backdrop-blur-md px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-2xl border border-white/20 shadow-xl max-w-[60vw] sm:max-w-xs">
+              <span className="w-2 h-2 rounded-full bg-[#34d399] animate-pulse shrink-0" />
+              <div className="leading-tight min-w-0">
+                <div className="text-[11px] sm:text-xs font-extrabold text-[#f8fafc] flex items-center gap-1.5 truncate">
+                  <span className="truncate">{currentZone.name}</span>
+                  <span className="hidden sm:inline px-1.5 py-0.5 rounded-md bg-[#7c3aed]/40 border border-[#a78bfa]/40 text-[#ede9fe] text-[9px] font-bold shrink-0">
+                    {currentZone.tag}
+                  </span>
+                </div>
               </div>
             </div>
+
+            {showMinimap && !guidedActive && !(editMode && isTrueDesktop) && (
+              <div className="pointer-events-auto">
+                <Minimap2D
+                  playerX={hudPose.x}
+                  playerZ={hudPose.z}
+                  playerYaw={hudPose.yaw}
+                  floor={hudPose.floor}
+                  showGrotto={showGrotto}
+                  compact={isLandscapePhone || viewport.w < 420}
+                  onClose={() => setShowMinimap(false)}
+                  onTeleport={teleportTo}
+                />
+              </div>
+            )}
+
+            {!editMode && !guidedActive && activeRoomInfo && !isTrueDesktop && (
+              <button
+                type="button"
+                onClick={() => setRoomCardCode(activeRoomInfo.roomCode)}
+                className="pointer-events-auto inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-[#0f172a]/85 backdrop-blur-md border border-[#34d399]/40 text-[#a7f3d0] text-[10px] font-bold shadow-lg"
+              >
+                <Users className="w-3 h-3" />
+                <span>
+                  {activeRoomInfo.roomCode}: {activeRoomInfo.members.length}/{activeRoomInfo.capacity}
+                </span>
+              </button>
+            )}
           </div>
 
           {toolbarCollapsed ? (
-            <div className="pointer-events-auto flex items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-2xl border border-white/20 shadow-xl">
+            <div className="pointer-events-auto flex items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-2xl border border-white/20 shadow-xl shrink-0">
               <button
                 type="button"
                 onClick={() => setToolbarCollapsed(false)}
@@ -1815,7 +2002,14 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
               </button>
             </div>
           ) : (
-            <div className="pointer-events-auto flex flex-wrap items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 shadow-xl max-w-full">
+            <div
+              className={cn(
+                "pointer-events-auto flex items-center gap-1 bg-[#0f172a]/85 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 shadow-xl",
+                isCompactViewport
+                  ? "flex-nowrap overflow-x-auto max-w-[calc(100vw-8.5rem)] [scrollbar-width:none] [&>*]:shrink-0"
+                  : "flex-wrap max-w-full"
+              )}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1973,12 +2167,14 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
                 <span className="hidden lg:inline">{graphicsQuality === "auto" ? "Đồ họa: Tự động" : graphicsQuality === "low" ? "Nhẹ pin" : "Đẹp nhất"}</span>
               </button>
 
-              <span
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[#fbbf24]/20 border border-[#fbbf24]/40 text-[#fde68a] text-[10px] font-extrabold"
-                title="Đi tìm 6 vật phẩm mùa ẩn quanh khuôn viên Lưu Xá và bấm vào để thu thập!"
+              <button
+                type="button"
+                onClick={() => setHuntModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[#fbbf24]/20 hover:bg-[#fbbf24]/30 border border-[#fbbf24]/40 text-[#fde68a] text-[10px] font-extrabold shrink-0 transition"
+                title={`${seasonHuntMeta.title} — bấm để xem hướng dẫn và danh sách vị trí`}
               >
-                <span>⭐ {huntFoundCodes.length}/{HUNT_SPOTS.length}</span>
-              </span>
+                <span>{seasonHuntMeta.icon} {huntFoundCodes.length}/{HUNT_SPOTS.length}</span>
+              </button>
 
               <button
                 type="button"
@@ -2510,8 +2706,9 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
       {showTeleport && (
         <div
           className={cn(
-            "absolute right-3 z-30 w-72 max-h-[70%] overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl p-3 space-y-3 text-[#f1f5f9]",
-            cameraMode === "overview" ? "top-28 sm:top-24" : "top-16"
+            "absolute right-3 z-30 overflow-y-auto bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl p-3 space-y-2.5 text-[#f1f5f9]",
+            isLandscapePhone ? "w-96 max-w-[82vw] max-h-[75dvh] top-14" : "w-72 max-h-[70dvh]",
+            !isLandscapePhone && (cameraMode === "overview" ? "top-28 sm:top-24" : "top-16")
           )}
         >
           <div className="flex items-center justify-between border-b border-white/15 pb-2">
@@ -2523,7 +2720,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           {(["Khuôn viên", "Tầng 1", "Tầng 2"] as const).map((grp) => (
             <div key={grp} className="space-y-1">
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#c4b5fd]">{grp}</div>
-              <div className="grid grid-cols-1 gap-1">
+              <div className={cn("grid gap-1", isLandscapePhone ? "grid-cols-2" : "grid-cols-1")}>
                 {groupedTeleports[grp]
                   .filter((pt) => showGrotto || pt.id !== "HANG_DA")
                   .map((pt) => (
@@ -2536,8 +2733,8 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
                       currentZone.id === pt.id ? "bg-[#7c3aed] text-[#ffffff] font-bold" : "hover:bg-white/10 text-[#e2e8f0]"
                     )}
                   >
-                    <span>{pt.label}</span>
-                    {currentZone.id === pt.id && <span className="w-2 h-2 rounded-full bg-white" />}
+                    <span className="truncate">{pt.label}</span>
+                    {currentZone.id === pt.id && <span className="w-2 h-2 rounded-full bg-white shrink-0" />}
                   </button>
                 ))}
               </div>
@@ -2546,62 +2743,47 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         </div>
       )}
 
-      <div className="hidden md:block absolute bottom-3 left-3 z-20 max-w-xs bg-[#0f172a]/85 backdrop-blur-md rounded-2xl border border-white/20 px-3.5 py-2.5 shadow-xl pointer-events-none">
-        <div className="text-xs font-extrabold text-[#f8fafc]">{currentZone.name}</div>
-        <p className="text-[11px] text-[#cbd5e1] leading-relaxed mt-0.5">{currentZone.description}</p>
-        {activeRoomInfo && (
-          <div className="mt-2 rounded-xl bg-white/10 border border-white/15 p-2 space-y-1">
-            <div className="flex items-center justify-between text-[10px] font-extrabold text-[#a7f3d0]">
-              <span className="inline-flex items-center gap-1">
-                <Users className="w-3 h-3" /> Thành viên {activeRoomInfo.roomCode}
-              </span>
-              <span>
-                {activeRoomInfo.members.length}/{activeRoomInfo.capacity} chỗ
-              </span>
-            </div>
-            {activeRoomInfo.members.length > 0 ? (
-              <div className="flex flex-wrap gap-1">
-                {activeRoomInfo.members.map((m) => (
-                  <span key={m.memberId} className="px-1.5 py-0.5 rounded-md bg-[#1e293b]/90 text-[10px] font-semibold text-[#f8fafc]">
-                    {m.displayName}
-                  </span>
-                ))}
+      {isTrueDesktop && !guidedActive && (
+        <div className="absolute bottom-3 left-3 z-20 max-w-xs bg-[#0f172a]/85 backdrop-blur-md rounded-2xl border border-white/20 px-3.5 py-2.5 shadow-xl pointer-events-none">
+          <div className="text-xs font-extrabold text-[#f8fafc]">{currentZone.name}</div>
+          <p className="text-[11px] text-[#cbd5e1] leading-relaxed mt-0.5">{currentZone.description}</p>
+          {activeRoomInfo && (
+            <div className="mt-2 rounded-xl bg-white/10 border border-white/15 p-2 space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-extrabold text-[#a7f3d0]">
+                <span className="inline-flex items-center gap-1">
+                  <Users className="w-3 h-3" /> Thành viên {activeRoomInfo.roomCode}
+                </span>
+                <span>
+                  {activeRoomInfo.members.length}/{activeRoomInfo.capacity} chỗ
+                </span>
               </div>
-            ) : (
-              <div className="text-[10px] text-[#94a3b8]">Chưa xếp thành viên trong phòng này.</div>
-            )}
-          </div>
-        )}
-        {currentZone.id === "P.SANH1" && boardData?.isAuthenticatedData && (
-          <button
-            type="button"
-            onClick={() => setShowQrModal(true)}
-            className="pointer-events-auto mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] text-[11px] font-bold transition shadow-sm"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            Xem bảng mã QR anh em
-          </button>
-        )}
-        <p className="text-[10px] text-[#c4b5fd] font-semibold mt-1">
-          WASD / Mũi tên để đi · Bấm vào giường để xem phòng · Phím 1/2/3 đổi góc nhìn
-        </p>
-      </div>
-
-      {/* CHIP THÀNH VIÊN PHÒNG TRÊN MOBILE KHI ĐỨNG TRONG P.1–P.5 */}
-      {!editMode && !guidedActive && activeRoomInfo && (
-        <button
-          type="button"
-          onClick={() => setRoomCardCode(activeRoomInfo.roomCode)}
-          className={cn(
-            "md:hidden absolute left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0f172a]/85 backdrop-blur-md border border-[#34d399]/40 text-[#a7f3d0] text-[11px] font-bold shadow-lg",
-            isFullscreen ? "top-[max(3.75rem,calc(env(safe-area-inset-top)+3rem))]" : "top-14"
+              {activeRoomInfo.members.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {activeRoomInfo.members.map((m) => (
+                    <span key={m.memberId} className="px-1.5 py-0.5 rounded-md bg-[#1e293b]/90 text-[10px] font-semibold text-[#f8fafc]">
+                      {m.displayName}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[10px] text-[#94a3b8]">Chưa xếp thành viên trong phòng này.</div>
+              )}
+            </div>
           )}
-        >
-          <Users className="w-3.5 h-3.5" />
-          <span>
-            {activeRoomInfo.roomCode}: {activeRoomInfo.members.length}/{activeRoomInfo.capacity} ae
-          </span>
-        </button>
+          {currentZone.id === "P.SANH1" && boardData?.isAuthenticatedData && (
+            <button
+              type="button"
+              onClick={() => setShowQrModal(true)}
+              className="pointer-events-auto mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] text-[11px] font-bold transition shadow-sm"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              Xem bảng mã QR anh em
+            </button>
+          )}
+          <p className="text-[10px] text-[#c4b5fd] font-semibold mt-1">
+            WASD / Mũi tên để đi · Bấm vào giường để xem phòng · Phím 1/2/3 đổi góc nhìn
+          </p>
+        </div>
       )}
 
       {/* THANH GỢI Ý TƯƠNG TÁC HOTSPOT KHI ĐI GẦN */}
@@ -2659,54 +2841,25 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
 
       {/* BẢNG PHỤ ĐỀ & ĐIỀU KHIỂN GUIDED TOUR */}
       {guidedActive && guidedStops[guidedIdx] && (
-        <div
-          className={cn(
-            "absolute left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-xl bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#10b981]/45 shadow-2xl p-3.5 space-y-2.5 text-[#f8fafc]",
-            isFullscreen ? "bottom-[max(1rem,env(safe-area-inset-bottom))]" : "bottom-4"
-          )}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#34d399]">
-                <span>
-                  Chặng {guidedIdx + 1}/{guidedStops.length}
-                </span>
-                <span>· Tham quan tự động</span>
-              </div>
-              <h4 className="text-sm font-extrabold text-[#ffffff]">{guidedStops[guidedIdx].title}</h4>
-              <p className="text-xs text-[#cbd5e1] leading-relaxed">{guidedStops[guidedIdx].subtitle}</p>
+        isLandscapePhone ? (
+          <div
+            className={cn(
+              "absolute left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-2xl bg-[#0f172a]/90 backdrop-blur-md rounded-2xl border border-[#10b981]/45 shadow-2xl px-3 py-1.5 flex items-center justify-between gap-2 text-[#f8fafc]",
+              isFullscreen ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))]" : "bottom-2"
+            )}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[10px] font-extrabold text-[#34d399] shrink-0">
+                {guidedIdx + 1}/{guidedStops.length}
+              </span>
+              <span className="text-xs font-bold text-[#ffffff] truncate">{guidedStops[guidedIdx].title}</span>
             </div>
-            <button
-              type="button"
-              onClick={stopGuidedTour}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#e2e8f0] shrink-0"
-              title="Thoát tham quan tự động (Esc)"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/15">
-            <div className="flex items-center gap-1">
-              {guidedStops.map((st, idx) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => jumpGuidedStop(idx)}
-                  aria-label={`Chặng ${idx + 1}`}
-                  className={cn(
-                    "h-1.5 rounded-full transition-all",
-                    idx === guidedIdx ? "w-6 bg-[#34d399]" : idx < guidedIdx ? "w-2.5 bg-[#34d399]/50" : "w-2.5 bg-white/20"
-                  )}
-                />
-              ))}
-            </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 disabled={guidedIdx === 0}
                 onClick={() => jumpGuidedStop(guidedIdx - 1)}
-                className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-[11px] font-bold"
+                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 text-[10px] font-bold"
               >
                 Trước
               </button>
@@ -2721,23 +2874,110 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
                   g.paused = !g.paused;
                   setGuidedPaused(g.paused);
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[#10b981] hover:bg-[#059669] text-[#0f172a] text-[11px] font-extrabold"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#10b981] text-[#0f172a] text-[10px] font-extrabold"
               >
                 {guidedPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-                <span>{guidedIdx >= guidedStops.length - 1 && guidedPaused ? "Xem lại" : guidedPaused ? "Tiếp tục" : "Tạm dừng"}</span>
+                <span>{guidedIdx >= guidedStops.length - 1 && guidedPaused ? "Lại" : guidedPaused ? "Tiếp" : "Dừng"}</span>
               </button>
               <button
                 type="button"
                 disabled={guidedIdx >= guidedStops.length - 1}
                 onClick={() => jumpGuidedStop(guidedIdx + 1)}
-                className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-[11px] font-bold"
+                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 text-[10px] font-bold"
               >
-                <span>Tiếp</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                Sau
+              </button>
+              <button
+                type="button"
+                onClick={stopGuidedTour}
+                className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#e2e8f0]"
+                title="Thoát tham quan tự động"
+              >
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
-        </div>
+        ) : (
+          <div
+            className={cn(
+              "absolute left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-xl bg-[#0f172a]/92 backdrop-blur-md rounded-2xl border border-[#10b981]/45 shadow-2xl p-2.5 sm:p-3.5 space-y-2 text-[#f8fafc]",
+              isFullscreen ? "bottom-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-3"
+            )}
+          >
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#34d399]">
+                  <span>
+                    Chặng {guidedIdx + 1}/{guidedStops.length}
+                  </span>
+                  <span>· Tham quan tự động</span>
+                </div>
+                <h4 className="text-xs sm:text-sm font-extrabold text-[#ffffff] truncate">{guidedStops[guidedIdx].title}</h4>
+                <p className="text-[11px] sm:text-xs text-[#cbd5e1] leading-relaxed line-clamp-2">{guidedStops[guidedIdx].subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={stopGuidedTour}
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#e2e8f0] shrink-0"
+                title="Thoát tham quan tự động (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/15">
+              <div className="flex items-center gap-1">
+                {guidedStops.map((st, idx) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => jumpGuidedStop(idx)}
+                    aria-label={`Chặng ${idx + 1}`}
+                    className={cn(
+                      "h-1.5 rounded-full transition-all",
+                      idx === guidedIdx ? "w-5 bg-[#34d399]" : idx < guidedIdx ? "w-2 bg-[#34d399]/50" : "w-2 bg-white/20"
+                    )}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={guidedIdx === 0}
+                  onClick={() => jumpGuidedStop(guidedIdx - 1)}
+                  className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-[11px] font-bold"
+                >
+                  Trước
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const g = guidedRef.current;
+                    if (guidedIdx >= guidedStops.length - 1 && g.paused) {
+                      jumpGuidedStop(0);
+                      return;
+                    }
+                    g.paused = !g.paused;
+                    setGuidedPaused(g.paused);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[#10b981] hover:bg-[#059669] text-[#0f172a] text-[11px] font-extrabold"
+                >
+                  {guidedPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                  <span>{guidedIdx >= guidedStops.length - 1 && guidedPaused ? "Xem lại" : guidedPaused ? "Tiếp tục" : "Tạm dừng"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={guidedIdx >= guidedStops.length - 1}
+                  onClick={() => jumpGuidedStop(guidedIdx + 1)}
+                  className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-[11px] font-bold"
+                >
+                  <span>Tiếp</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )
       )}
 
       {/* THẺ THÔNG TIN PHÒNG & ANH EM KHI BẤM VÀO GIƯỜNG */}
@@ -2747,7 +2987,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           onClick={() => setRoomCardCode(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-[#1e293b] border border-[#34d399]/40 shadow-2xl p-4 space-y-3 text-[#f8fafc]"
+            className="w-full max-w-sm max-h-[82dvh] overflow-y-auto rounded-2xl bg-[#1e293b] border border-[#34d399]/40 shadow-2xl p-4 space-y-3 text-[#f8fafc]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/15 pb-2">
@@ -2810,7 +3050,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
           onClick={() => setWhiteboardModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-[#1e293b] border border-white/20 shadow-2xl p-5 space-y-3 text-[#f8fafc]"
+            className="w-full max-w-md max-h-[82dvh] overflow-y-auto rounded-2xl bg-[#1e293b] border border-white/20 shadow-2xl p-5 space-y-3 text-[#f8fafc]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/15 pb-2">
@@ -2861,7 +3101,7 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
 
       {galleryModalOpen && (
         <div className="absolute inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setGalleryModalOpen(false)}>
-          <div className="w-full max-w-lg rounded-2xl bg-[#1e293b] border border-white/20 shadow-2xl p-5 space-y-3 text-[#f8fafc]" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-lg max-h-[82dvh] overflow-y-auto rounded-2xl bg-[#1e293b] border border-white/20 shadow-2xl p-5 space-y-3 text-[#f8fafc]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-white/15 pb-2">
               <div className="flex items-center gap-2">
                 <ImageIcon className="w-4 h-4 text-[#fbbf24]" />
@@ -2897,51 +3137,99 @@ export const DormTour3D: React.FC<DormTour3DProps> = ({
         </div>
       )}
 
-      {cameraMode !== "overview" && !guidedActive && (
+      {huntModalOpen && (
+        <div className="absolute inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setHuntModalOpen(false)}>
+          <div
+            className="w-full max-w-md max-h-[82dvh] overflow-y-auto rounded-2xl bg-[#1e293b] border border-[#fbbf24]/45 shadow-2xl p-5 space-y-3 text-[#f8fafc]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/15 pb-2">
+              <h3 className="text-sm font-extrabold flex items-center gap-2 text-[#fde68a]">
+                <span>{seasonHuntMeta.icon}</span>
+                <span>{seasonHuntMeta.title} ({huntFoundCodes.length}/{HUNT_SPOTS.length})</span>
+              </h3>
+              <button type="button" onClick={() => setHuntModalOpen(false)} className="p-1 rounded-lg text-[#cbd5e1] hover:bg-white/10">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#cbd5e1] leading-relaxed">{seasonHuntMeta.description}</p>
+            <ul className="space-y-1.5">
+              {HUNT_SPOTS.map((spot) => {
+                const found = huntFoundCodes.includes(spot.code);
+                return (
+                  <li
+                    key={spot.code}
+                    className={cn(
+                      "flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs",
+                      found
+                        ? "bg-[#059669]/20 border-[#34d399]/40 text-[#a7f3d0]"
+                        : "bg-[#0f172a]/70 border-white/10 text-[#e2e8f0]"
+                    )}
+                  >
+                    <span className="font-semibold">{spot.label}</span>
+                    <span className="text-[10px] font-bold shrink-0">
+                      {found ? "✅ Đã tìm thấy" : "Chưa tìm · Gợi ý khu vực"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              onClick={() => setHuntModalOpen(false)}
+              className="w-full py-2 rounded-xl bg-[#fbbf24] hover:bg-[#f59e0b] text-[#0f172a] text-xs font-extrabold transition"
+            >
+              Đóng &amp; tiếp tục khám phá
+            </button>
+          </div>
+        </div>
+      )}
+
+      {viewport.isTouch && cameraMode !== "overview" && !guidedActive && (
         <div
           ref={joyRef}
           onPointerDown={(e) => {
+            e.stopPropagation();
             e.currentTarget.setPointerCapture(e.pointerId);
             handleJoyMove(e.clientX, e.clientY);
           }}
           onPointerMove={(e) => {
+            e.stopPropagation();
             if (e.buttons > 0 || e.pointerType === "touch") handleJoyMove(e.clientX, e.clientY);
           }}
-          onPointerUp={resetJoy}
-          onPointerCancel={resetJoy}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            resetJoy();
+          }}
+          onPointerCancel={(e) => {
+            e.stopPropagation();
+            resetJoy();
+          }}
           className={cn(
-            "md:hidden absolute left-5 z-20 w-24 h-24 rounded-full bg-[#0f172a]/60 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center touch-none",
+            "absolute left-4 z-20 rounded-full bg-[#0f172a]/60 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center touch-none",
+            isLandscapePhone ? "w-20 h-20" : "w-24 h-24",
             isFullscreen
               ? editMode && selectedItem && !mobileEditExpanded
                 ? "bottom-[max(7.25rem,env(safe-area-inset-bottom))]"
-                : "bottom-[max(1.25rem,env(safe-area-inset-bottom))]"
+                : "bottom-[max(1rem,env(safe-area-inset-bottom))]"
               : editMode && selectedItem && !mobileEditExpanded
                 ? "bottom-28"
-                : "bottom-5"
+                : "bottom-4"
           )}
         >
           <div
-            className="w-10 h-10 rounded-full bg-[#7c3aed] border-2 border-white shadow-md transition-transform duration-75"
+            className={cn(
+              "rounded-full bg-[#7c3aed] border-2 border-white shadow-md transition-transform duration-75",
+              isLandscapePhone ? "w-8 h-8" : "w-10 h-10"
+            )}
             style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
           />
         </div>
       )}
 
-      {showMinimap && !guidedActive && (
-        <div
-          className={cn(
-            "absolute right-3 z-20",
-            editMode && "hidden md:block",
-            isFullscreen ? "bottom-[max(0.75rem,env(safe-area-inset-bottom))]" : "bottom-3"
-          )}
-        >
-          <Minimap2D playerX={hudPose.x} playerZ={hudPose.z} playerYaw={hudPose.yaw} floor={hudPose.floor} showGrotto={showGrotto} onTeleport={teleportTo} />
-        </div>
-      )}
-
       {showHelp && (
         <div className="absolute inset-0 z-40 bg-[#0f172a]/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1e293b] rounded-3xl border border-white/20 max-w-md w-full p-5 shadow-2xl space-y-3 text-[#f1f5f9]">
+          <div className="bg-[#1e293b] rounded-3xl border border-white/20 max-w-md max-h-[82dvh] overflow-y-auto w-full p-5 shadow-2xl space-y-3 text-[#f1f5f9]">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-[#f8fafc] text-base">Hướng dẫn tham quan 3D</h3>
               <button type="button" onClick={() => setShowHelp(false)} className="p-1 rounded-lg text-[#cbd5e1] hover:bg-white/10">

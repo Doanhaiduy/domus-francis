@@ -107,7 +107,7 @@ export default function ThamQuanNoiBoPage() {
         onSaveFurniture={canManage ? handleSaveFurniture : undefined}
         onSaveDogNames={canManage ? handleSaveDogNames : undefined}
         onSaveShowGrotto={canManage ? handleSaveShowGrotto : undefined}
-        className="h-[calc(100vh-13.5rem)] min-h-[540px]"
+        className="h-[62dvh] min-h-[420px] sm:h-[calc(100vh-13.5rem)] sm:min-h-[540px]"
       />
     </div>
   );

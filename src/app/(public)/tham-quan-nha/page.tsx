@@ -76,7 +76,7 @@ export default async function PublicTour3dPage() {
           initialDogNames={initialDogNames}
           initialShowGrotto={initialShowGrotto}
           isPublicMode={true}
-          className="h-[72vh] min-h-[540px]"
+          className="h-[62dvh] min-h-[420px] sm:h-[72vh] sm:min-h-[540px]"
         />
       </div>
     </>

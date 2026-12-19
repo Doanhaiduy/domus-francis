@@ -19,6 +19,7 @@ import {
   sz,
   type ColliderBox,
 } from "./layout";
+import { buildStreetFront } from "./buildStreetFront";
 import type { TourTextures } from "./textures";
 
 export interface AnimatedDoor {
@@ -358,7 +359,7 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   const paverMat = new THREE.MeshStandardMaterial({ map: textures.paverWalkway, bumpMap: textures.concreteBump, bumpScale: 0.016, roughness: 0.8 });
   const grassMat = new THREE.MeshStandardMaterial({ map: textures.grass, bumpMap: textures.grassBump, bumpScale: 0.028, roughness: 0.94 });
   const ironMat = new THREE.MeshStandardMaterial({ color: "#43281f", roughness: 0.45, metalness: 0.58 });
-  const rustGateMat = new THREE.MeshStandardMaterial({ color: "#76695d", roughness: 0.65, metalness: 0.55 });
+  const rustGateMat = new THREE.MeshStandardMaterial({ color: "#d8dee9", roughness: 0.42, metalness: 0.35 });
   const b40SteelMat = new THREE.MeshStandardMaterial({ color: "#8c96a3", roughness: 0.45, metalness: 0.58 });
   const chainMeshMat = new THREE.MeshStandardMaterial({ map: textures.chainLinkGate, transparent: true, alphaTest: 0.25, roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide });
   const woodRailMat = new THREE.MeshStandardMaterial({ map: textures.woodDoor, roughness: 0.42 });
@@ -387,23 +388,8 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   sidewalk.receiveShadow = true;
   scene.add(sidewalk);
 
-  // Nhà hàng xóm đối diện bên kia đường (khớp góc nhìn qua cổng kéo)
-  const oppWall = new THREE.MeshStandardMaterial({ color: "#dfd3c5", roughness: 0.85 });
-  const oppTrim = new THREE.MeshStandardMaterial({ color: "#d6a47c", roughness: 0.75 });
-  const oppGlass = new THREE.MeshStandardMaterial({ color: "#a5c8e4", emissive: "#fde68a", emissiveIntensity: 0.08, roughness: 0.3 });
-  for (const ox of [MAIN_GATE.centerX - 7.5, MAIN_GATE.centerX + 0.6, MAIN_GATE.centerX + 8.5]) {
-    const hBody = new THREE.Mesh(new THREE.BoxGeometry(6.8, 6.4, 6.0), oppWall);
-    hBody.position.set(ox, GATE_ELEVATION + 3.2, LOT.maxZ + 11.2);
-    const hBalcony = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.28, 0.8), oppTrim);
-    hBalcony.position.set(ox, GATE_ELEVATION + 3.3, LOT.maxZ + 8.1);
-    const hWin = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.2), oppGlass);
-    hWin.rotation.y = Math.PI;
-    hWin.position.set(ox, GATE_ELEVATION + 4.5, LOT.maxZ + 8.18);
-    const hDoor = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.3), oppGlass);
-    hDoor.rotation.y = Math.PI;
-    hDoor.position.set(ox, GATE_ELEVATION + 1.2, LOT.maxZ + 8.18);
-    scene.add(hBody, hBalcony, hWin, hDoor);
-  }
+  // Khung cảnh mặt đường & dãy nhà hàng xóm đối diện cổng (theo ảnh thực tế video/update/truoc_cong)
+  buildStreetFront(scene, colliders, textures, nightLights);
 
   // Nhà tôn hàng xóm sát bên phải lối vào & sân phải (truoccong.jpg & Street View)
   const neighborWall = new THREE.MeshStandardMaterial({ color: "#dcd8cf", roughness: 0.9 });
@@ -705,6 +691,21 @@ export function buildArchitecture(scene: THREE.Scene, textures: TourTextures): A
   signRear.rotation.y = Math.PI;
   signRear.position.set(0, 1.26, -0.008);
   gateGroup.add(signPlate, signFront, signRear);
+
+  // Ổ khóa đồng treo trên lưới cổng bên trái (khớp ảnh thực tế truoc_cong)
+  const padlockBody = new THREE.Mesh(
+    new RoundedBoxGeometry(0.085, 0.1, 0.036, 2, 0.01),
+    new THREE.MeshStandardMaterial({ color: "#d4af37", metalness: 0.82, roughness: 0.28 })
+  );
+  padlockBody.position.set(-gateW * 0.34, 0.72, 0.035);
+  padlockBody.rotation.z = 0.28;
+  const padlockShackle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.03, 0.008, 6, 12, Math.PI * 1.15),
+    new THREE.MeshStandardMaterial({ color: "#94a3b8", metalness: 0.85, roughness: 0.25 })
+  );
+  padlockShackle.position.set(-gateW * 0.352, 0.775, 0.035);
+  padlockShackle.rotation.z = 0.28;
+  gateGroup.add(padlockBody, padlockShackle);
 
   floor1Group.add(gateGroup);
   slidingGates.push({
