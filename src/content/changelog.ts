@@ -31,6 +31,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.17.1",
+    date: "2026-12-20",
+    title: "Rà soát & cập nhật địa điểm uy tín quanh Lưu Xá",
+    changes: [
+      { kind: "fix", text: "Xóa các địa điểm đã đóng vĩnh viễn / không còn xác minh được hoặc quá chung chung (Song Huy Gym, Cơm bình dân Cô Hương, mục sửa xe/photo mơ hồ) và sửa lại địa chỉ chính xác của Gym Phong Vũ (19 Hòn Chồng)." },
+      { kind: "feat", text: "Bổ sung 16 địa điểm đang hoạt động (tham khảo diễn đàn NhaTrangClub & review sinh viên ĐH Nha Trang): 2 nhà thờ (Thánh Gia, Khiết Tâm), quán cà phê học bài & ăn vặt sinh viên (Nora Coffee, Nướng Ngói SUBO, BOOM, KHỂNH 42, Alo Tea), 3 tiệm sửa xe uy tín (Tâm Moto, HEAD Huy Tân, HEAD Thuận Phát), 6 phòng gym/cầu lông/pickleball (K Gym, Queen Sport, Khánh Việt, Pickleball Điện Biên Phủ/Banuri/TT2D)." },
+    ],
+  },
+  {
     version: "1.17.0",
     date: "2026-12-20",
     title: "Cẩm Nang & Wi-Fi ra thanh bên, nạp giờ lễ Nha Trang & 42 địa điểm quanh Lưu Xá",
