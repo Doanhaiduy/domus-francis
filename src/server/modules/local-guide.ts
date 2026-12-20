@@ -23,7 +23,7 @@ export const PlaceInputSchema = z.object({
   name: z.string().trim().min(2, "Tên địa điểm tối thiểu 2 ký tự.").max(120),
   address: optText(250),
   distanceNote: optText(80),
-  hoursNote: optText(120),
+  hoursNote: optText(260),
   priceNote: optText(100),
   mapsUrl: optText(500).refine((v) => !v || /^https?:\/\//i.test(v), "Liên kết bản đồ phải bắt đầu bằng http:// hoặc https://"),
   tips: optText(500),
@@ -43,7 +43,7 @@ export async function getLocalGuide(tx: Tx): Promise<LocalGuideDto> {
               COALESCE(m.display_name, m.full_name) AS creator_name
          FROM local_guide_places p
          LEFT JOIN members m ON m.id = p.created_by_member_id
-        ORDER BY p.helpful_count DESC, p.created_at DESC`,
+        ORDER BY p.helpful_count DESC, (p.category = 'church') DESC, p.created_at ASC`,
     ],
     [
       `SELECT place_id FROM local_guide_votes WHERE member_id = app.current_member_id()`,
@@ -88,7 +88,8 @@ export async function getLocalGuide(tx: Tx): Promise<LocalGuideDto> {
     votedByMe: myVotes.has(p.id),
     createdByMemberId: p.created_by_member_id,
     createdByName: p.creator_name,
-    canEdit: canModeratePlaces || (!!meId && p.created_by_member_id === meId),
+    canEdit: canModeratePlaces || !!meId,
+    canDelete: canModeratePlaces || (!!meId && p.created_by_member_id === meId),
     createdAt: new Date(p.created_at).toISOString(),
   }));
 

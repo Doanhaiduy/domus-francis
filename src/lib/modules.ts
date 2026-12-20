@@ -26,6 +26,7 @@ export const TOGGLEABLE_MODULES: ModuleInfo[] = [
   { href: "/ky-luat", label: "Vi phạm & kỷ luật", description: "Luật phạt, ghi nhận vi phạm, hình phạt" },
   { href: "/khoanh-khac", label: "Khoảnh Khắc", description: "Album ảnh cộng đoàn" },
   { href: "/goc-vui", label: "Góc Sinh Hoạt", description: "Sinh nhật & Bổn mạng, Vòng quay, Thiên Thần Hộ Mệnh, Đố vui cuối tuần, Lưu Xá Wrapped" },
+  { href: "/cam-nang", label: "Cẩm Nang & Wi-Fi", description: "QR Wi-Fi các tầng, giờ lễ nhà thờ Nha Trang và bản đồ tiện ích quanh lưu xá" },
 ];
 
 export type DisabledModules = Record<string, { message?: string; since?: string }>;

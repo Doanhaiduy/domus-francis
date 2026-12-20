@@ -193,6 +193,14 @@ export default function CamNangPage() {
 
   const [busy, setBusy] = useState(false);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of data?.places ?? []) {
+      counts[p.category] = (counts[p.category] ?? 0) + 1;
+    }
+    return counts;
+  }, [data?.places]);
+
   const places = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (data?.places ?? []).filter(
@@ -308,6 +316,14 @@ export default function CamNangPage() {
           <p className="text-sm text-gray-500 mt-1">Kết nối Wi-Fi các tầng bằng mã QR và bản đồ quán quen, giờ lễ nhà thờ, tiệm sửa xe, photo quanh lưu xá.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <a
+            href="https://www.google.com/maps/search/?api=1&query=12.2704229,109.2016607"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-purple-200 bg-purple-50/60 text-primary text-xs font-bold hover:bg-purple-100 transition"
+          >
+            <MapPin className="w-4 h-4" /> Vị trí Lưu Xá
+          </a>
           {data?.canManageWifi && (
             <button
               type="button"
@@ -359,9 +375,14 @@ export default function CamNangPage() {
       {/* LOCAL PLACES SECTION */}
       <section className="space-y-4">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <h2 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-primary" /> Quanh Lưu Xá có gì? ({places.length})
-          </h2>
+          <div className="space-y-0.5">
+            <h2 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-primary" /> Quanh Lưu Xá có gì? ({places.length})
+            </h2>
+            <p className="text-[11px] text-gray-500">
+              Anh em có thể bấm <b>Sửa</b> ở bất kỳ địa điểm nào để cập nhật giờ Thánh lễ, giá cả hoặc số điện thoại mới nhất.
+            </p>
+          </div>
           <div className="w-full xl:w-72">
             <CustomInput
               value={search}
@@ -381,7 +402,7 @@ export default function CamNangPage() {
               catFilter === "all" ? "bg-primary text-white shadow-xs" : "bg-white border border-purple-100 text-gray-700 hover:bg-purple-50"
             )}
           >
-            Tất cả
+            Tất cả ({data?.places.length ?? 0})
           </button>
           {PLACE_CATEGORIES.map((c) => (
             <button
@@ -393,7 +414,7 @@ export default function CamNangPage() {
                 catFilter === c ? "bg-primary text-white shadow-xs" : "bg-white border border-purple-100 text-gray-700 hover:bg-purple-50"
               )}
             >
-              {PLACE_CATEGORY_LABEL[c].emoji} {PLACE_CATEGORY_LABEL[c].label}
+              {PLACE_CATEGORY_LABEL[c].emoji} {PLACE_CATEGORY_LABEL[c].label} ({categoryCounts[c] ?? 0})
             </button>
           ))}
         </div>
@@ -459,14 +480,25 @@ export default function CamNangPage() {
                         </a>
                       )}
                       {p.canEdit && (
-                        <>
-                          <button type="button" onClick={() => openPlaceForm(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-primary hover:bg-purple-50" title="Sửa">
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button type="button" onClick={() => setDelPlace(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50" title="Xóa">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => openPlaceForm(p)}
+                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-bold text-gray-600 hover:text-primary hover:bg-purple-50 transition"
+                          title="Cập nhật thông tin địa điểm này"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Sửa</span>
+                        </button>
+                      )}
+                      {p.canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setDelPlace(p)}
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50"
+                          title="Xóa"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       )}
                     </div>
                   </div>
@@ -585,7 +617,13 @@ export default function CamNangPage() {
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">Giờ mở cửa / Giờ Thánh lễ</label>
-            <CustomInput value={pHours} onChange={(e) => setPHours(e.target.value)} placeholder="VD: Lễ sáng 5:30 · chiều 17:30 · CN 5:30, 7:30, 17:30" />
+            <CustomTextarea
+              value={pHours}
+              onChange={(e) => setPHours(e.target.value)}
+              rows={2}
+              maxLength={260}
+              placeholder="VD: Ngày thường: 04:45, 17:00 · Chúa Nhật: 05:00, 07:00, 16:30, 18:30"
+            />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">Link Google Maps (nếu có)</label>

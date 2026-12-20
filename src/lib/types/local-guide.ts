@@ -41,6 +41,7 @@ export interface LocalGuidePlaceDto {
   createdByMemberId: string | null;
   createdByName: string | null;
   canEdit: boolean;
+  canDelete: boolean;
   createdAt: string;
 }
 

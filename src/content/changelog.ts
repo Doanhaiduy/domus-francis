@@ -31,6 +31,16 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.17.0",
+    date: "2026-12-20",
+    title: "Cẩm Nang & Wi-Fi ra thanh bên, nạp giờ lễ Nha Trang & 42 địa điểm quanh Lưu Xá",
+    changes: [
+      { kind: "feat", text: "Đưa mục Cẩm Nang & Wi-Fi (/cam-nang) lên thanh bên chính ngay dưới Góc Sinh Hoạt để anh em dễ thấy (tách khỏi menu Cài đặt)." },
+      { kind: "feat", text: "Nạp sẵn 42 địa điểm thực tế quanh Lưu Xá Phanxicô (Bắc Nha Trang / Hòn Chồng / ĐH Nha Trang) đủ cả 8 danh mục: 12 nhà thờ kèm giờ lễ chi tiết, quán ăn sinh viên, photocopy, sửa xe, nhà thuốc/bệnh viện, chợ/siêu thị, thể thao và ATM/tiện ích." },
+      { kind: "improve", text: "Mọi thành viên đều có thể bấm Sửa để cùng cập nhật giờ lễ, giá cả, ghi chú (chỉ tác giả / Admin mới xóa được). Nới giới hạn ghi chú giờ lễ lên 260 ký tự và thêm nút mở Vị trí Lưu Xá trên Google Maps." },
+    ],
+  },
+  {
     version: "1.16.2",
     date: "2026-12-19",
     title: "Hướng dẫn trực quan 4 bước tải & nhập bảng điểm NTU",

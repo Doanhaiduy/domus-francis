@@ -25,6 +25,7 @@ import {
   Newspaper,
   ServerCog,
   Sparkles,
+  Compass,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Menu, Transition } from "@headlessui/react";
@@ -66,6 +67,7 @@ export const NAV_ITEMS: {
   { href: "/hoc-tap", label: "Học Tập", icon: GraduationCap },
   { href: "/khoanh-khac", label: "Khoảnh Khắc", icon: Camera },
   { href: "/goc-vui", label: "Góc Sinh Hoạt", icon: Sparkles },
+  { href: "/cam-nang", label: "Cẩm Nang & Wi-Fi", icon: Compass },
   { href: "/bai-viet", label: "Trang công khai", icon: Newspaper, requires: ["article.manage", "application.review"], isDividerBefore: true },
   { href: "/cai-dat", label: "Cài Đặt & Hướng dẫn", icon: Settings, paths: groupPaths("/cai-dat") },
   // Phần kỹ thuật/vận hành (phân quyền, tài khoản, Zalo, AI, dung lượng, nhật ký, phiên bản) — tách khỏi Cài đặt; chỉ người có quyền quản trị thấy
