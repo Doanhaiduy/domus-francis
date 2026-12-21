@@ -1,5 +1,6 @@
 // Định dạng hiển thị phân hệ Cộng đoàn (dùng chung client/server, không gọi mạng).
 import type { AnnouncementDto } from "./types/community";
+import { formatMarkdownForZalo } from "./markdown-plain";
 
 const TZ = "Asia/Ho_Chi_Minh";
 
@@ -117,7 +118,7 @@ export function formatAnnouncementForZalo(a: AnnouncementDto): string {
     `【${a.category}】 ${a.title}`,
     `— ${a.author} (${a.authorRole}) · ${formatDateTime(a.publishedAt)}`,
     "",
-    a.content,
+    formatMarkdownForZalo(a.content),
   ];
   if (a.requiresAck && a.ackDeadline) lines.push("", `⚠️ Vui lòng xác nhận đã đọc trên ứng dụng trước ${formatDateTime(a.ackDeadline)}.`);
   if (a.event) lines.push("", `📅 ${a.event.title} · ${formatDateTime(a.event.startsAt)}${a.event.location ? ` · ${a.event.location}` : ""}`);

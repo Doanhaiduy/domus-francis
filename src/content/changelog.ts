@@ -31,6 +31,16 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.18.0",
+    date: "2026-12-21",
+    title: "Định dạng thông báo (Markdown, liên kết, trình soạn & sửa thông báo)",
+    changes: [
+      { kind: "feat", text: "Thêm trình soạn thảo có thanh công cụ định dạng (tiêu đề, đậm, nghiêng, mã/phím tắt, chèn liên kết, danh sách, khung lưu ý, đường kẻ ngang), phím tắt Ctrl+B/I/K và tab Xem trước khi đăng hoặc sửa thông báo." },
+      { kind: "feat", text: "Thêm API và nút Sửa thông báo (người đăng hoặc người có quyền ghim) trực tiếp trên trang Thông Báo." },
+      { kind: "improve", text: "Hiển thị thông báo theo chuẩn Markdown an toàn, tự động nhận diện đường dẫn, hỗ trợ danh sách nhiều cấp, đồng thời rút gọn sạch ký tự Markdown ở bản xem trước danh sách và khi gửi Zalo (giữ nguyên URL)." },
+    ],
+  },
+  {
     version: "1.17.1",
     date: "2026-12-20",
     title: "Rà soát & cập nhật địa điểm uy tín quanh Lưu Xá",

@@ -14,11 +14,14 @@ import {
   Copy,
   ChevronDown,
   ChevronUp,
+  Pencil,
   Send,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import HouseRules from "./_components/HouseRules";
+import { EditAnnouncementModal } from "./_components/EditAnnouncementModal";
 import { AttachmentCard } from "@/components/ui/AttachmentCard";
+import { AnnouncementMarkdown } from "@/components/ui/AnnouncementMarkdown";
 import { useZaloSend } from "@/lib/zalo-client";
 import { useSession } from "@/lib/session";
 import { errorMessage } from "@/lib/api";
@@ -129,6 +132,7 @@ function ThongBaoContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<AnnouncementDto | null>(null);
+  const [editingAnn, setEditingAnn] = useState<AnnouncementDto | null>(null);
   const [showReaders, setShowReaders] = useState(false);
 
   // Mở đúng thông báo khi đi tới từ hộp thư (/thong-bao?id=…)
@@ -342,14 +346,24 @@ function ThongBaoContent() {
                   </button>
                 )}
                 {selectedAnn.canManage && (
-                  <button
-                    disabled={busy}
-                    onClick={() => setConfirmDelete(selectedAnn)}
-                    className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-rose-600 transition disabled:opacity-50"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Xóa</span>
-                  </button>
+                  <>
+                    <button
+                      disabled={busy}
+                      onClick={() => setEditingAnn(selectedAnn)}
+                      className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-primary transition disabled:opacity-50"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Sửa</span>
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => setConfirmDelete(selectedAnn)}
+                      className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-rose-600 transition disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xóa</span>
+                    </button>
+                  </>
                 )}
                 <span className="text-xs text-gray-400">{formatDateTime(selectedAnn.publishedAt)}</span>
               </div>
@@ -380,8 +394,8 @@ function ThongBaoContent() {
               </div>
             </div>
 
-            <div className="text-xs sm:text-sm text-gray-700 leading-relaxed whitespace-pre-line border-t border-gray-100 pt-4">
-              {selectedAnn.content}
+            <div className="border-t border-gray-100 pt-5">
+              <AnnouncementMarkdown source={selectedAnn.content} />
             </div>
 
             {selectedAnn.event && (
@@ -491,6 +505,8 @@ function ThongBaoContent() {
           </div>
         )}
       </div>
+
+      <EditAnnouncementModal announcement={editingAnn} onClose={() => setEditingAnn(null)} />
 
       <ConfirmDialog
         isOpen={!!confirmDelete}

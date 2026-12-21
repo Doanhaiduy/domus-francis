@@ -2,6 +2,7 @@ import { api } from "@/server/http";
 import { createAnnouncement, listAnnouncements } from "@/server/modules/announcements";
 import { CreateAnnouncementSchema } from "@/server/modules/community-schema";
 import { postZaloEvent } from "@/server/integrations/zalo";
+import { formatMarkdownForZalo } from "@/lib/markdown-plain";
 
 /** GET ?limit=N&category=<mã|id>&unread=1 — thông báo mới nhất (ghim trước), isUnread theo từng người. */
 export const GET = api({}, (ctx) =>
@@ -18,7 +19,7 @@ export const GET = api({}, (ctx) =>
 export const POST = api({}, async (ctx) => {
   const b = await ctx.body(CreateAnnouncementSchema);
   const out = await ctx.db((tx) => createAnnouncement(tx, b));
-  const body = b.content.trim();
+  const body = formatMarkdownForZalo(b.content.trim());
   const zalo = b.notifyZalo
     ? await postZaloEvent(ctx, "announcement", { title: b.title.trim(), content: body.length > 400 ? `${body.slice(0, 400)}…` : body })
     : null;

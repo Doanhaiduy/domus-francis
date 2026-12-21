@@ -327,6 +327,35 @@ export async function createAnnouncement(tx: Tx, b: CreateAnnouncementInput): Pr
   return { id, notified };
 }
 
+export interface UpdateAnnouncementInput {
+  title?: string;
+  content?: string;
+  categoryId?: string;
+}
+
+export async function updateAnnouncement(tx: Tx, id: string, b: UpdateAnnouncementInput): Promise<AnnouncementDto> {
+  await currentMemberId(tx);
+  const sets: string[] = [];
+  const params: unknown[] = [id];
+  if (b.title !== undefined) {
+    params.push(b.title.trim());
+    sets.push(`title = $${params.length}`);
+  }
+  if (b.content !== undefined) {
+    params.push(b.content.trim());
+    sets.push(`content = $${params.length}`);
+  }
+  if (b.categoryId !== undefined) {
+    await assertCategory(tx, b.categoryId, "announcement");
+    params.push(b.categoryId);
+    sets.push(`category_id = $${params.length}`);
+  }
+  if (!sets.length) return getAnnouncement(tx, id);
+  const r = await tx.query(`UPDATE announcements SET ${sets.join(", ")} WHERE id = $1 AND deleted_at IS NULL`, params);
+  if (!r.rowCount) await denyOrMissing(tx, "announcements", id, "Chỉ người đăng hoặc người quản lý được sửa thông báo này.");
+  return getAnnouncement(tx, id);
+}
+
 export async function setPinned(tx: Tx, id: string, pinned: boolean) {
   const r = await tx.query("UPDATE announcements SET is_pinned = $2 WHERE id = $1 AND deleted_at IS NULL", [id, pinned]);
   if (!r.rowCount) await denyOrMissing(tx, "announcements", id, "Chỉ người quản lý được ghim thông báo.");

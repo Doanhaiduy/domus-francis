@@ -115,6 +115,7 @@ export interface CreateAnnouncementBody {
 
 export const announcementsApi = {
   create: (b: CreateAnnouncementBody) => api.post<{ id: string; notified: number; zalo?: { sent: boolean; reason?: string } | null }>(ANNOUNCEMENTS_KEY, b),
+  update: (id: string, b: { title?: string; content?: string; categoryId?: string }) => api.patch<AnnouncementDto>(`${ANNOUNCEMENTS_KEY}/${id}`, b),
   remove: (id: string) => api.del(`${ANNOUNCEMENTS_KEY}/${id}`),
   pin: (id: string, pinned: boolean) => api.post<AnnouncementDto>(`${ANNOUNCEMENTS_KEY}/${id}/pin`, { pinned }),
   read: (id: string, acknowledge = false) => api.post(`${ANNOUNCEMENTS_KEY}/${id}/read`, { acknowledge }),

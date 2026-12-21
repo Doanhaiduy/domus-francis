@@ -14,10 +14,10 @@ import {
   CustomInput,
   CustomSelect,
   CustomDatePicker,
-  CustomTextarea,
   CustomToggle,
   ImageUploadDropzone,
 } from "@/components/ui/FormControls";
+import { MarkdownEditor } from "@/components/ui/MarkdownEditor";
 
 type Audience = "all" | TargetType;
 
@@ -139,13 +139,13 @@ export default function CreateAnnouncementModal() {
             options={meta.categories.map((c) => ({ value: c.id, label: c.label, subLabel: c.name, icon: c.icon }))}
           />
 
-          <CustomTextarea
+          <MarkdownEditor
             label="Nội dung chi tiết *"
             required
             maxLength={20000}
             value={annContent}
-            onChange={(e) => setAnnContent(e.target.value)}
-            rows={4}
+            onChange={setAnnContent}
+            rows={8}
             placeholder="Nội dung thông báo tới toàn thể anh em..."
           />
           <AiSuggestButton
@@ -183,8 +183,8 @@ export default function CreateAnnouncementModal() {
                   const o = digest.output;
                   const parts = [
                     o.summary,
-                    o.decisions.map((d) => `• ${d}`).join("\n"),
-                    o.actions.length ? "Việc cần làm:\n" + o.actions.map((x) => `• ${x.task}${x.owner ? ` (${x.owner})` : ""}`).join("\n") : "",
+                    o.decisions.map((d) => `- ${d}`).join("\n"),
+                    o.actions.length ? "### Việc cần làm\n" + o.actions.map((x) => `- ${x.task}${x.owner ? ` (${x.owner})` : ""}`).join("\n") : "",
                   ];
                   setAnnContent(parts.filter(Boolean).join("\n\n"));
                   setDigest(null);

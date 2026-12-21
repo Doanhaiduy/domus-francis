@@ -2,6 +2,7 @@ import "server-only";
 import type { Tx } from "../db";
 import { ApiError, forbidden, notFound } from "../errors";
 import { categoryIcon, categoryLabel, initialsOf } from "@/lib/community-format";
+import { stripMarkdown } from "@/lib/markdown-plain";
 import type { CategoryDto, PersonRef } from "@/lib/types/community";
 
 // ---------------------------------------------------------------------
@@ -44,7 +45,7 @@ export const isoOrNull = (v: unknown): string | null => (v == null ? null : iso(
 
 /** Nội dung rút gọn một dòng làm "preview" (thiết kế: preview suy ra từ content ở API). */
 export function previewOf(content: string, max = 140): string {
-  const flat = content.replace(/\s+/g, " ").trim();
+  const flat = stripMarkdown(content).replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 

@@ -20,6 +20,12 @@ export const CreateAnnouncementSchema = z.object({
   notifyZalo: z.boolean().optional(),
 });
 
+export const UpdateAnnouncementSchema = z.object({
+  title: zText(3, 200, "Tiêu đề").optional(),
+  content: zText(1, 20000, "Nội dung").optional(),
+  categoryId: zUuid.optional(),
+});
+
 export const PinSchema = z.object({ pinned: z.boolean() });
 export const ReadSchema = z.object({ acknowledge: z.boolean().optional() });
 export const RsvpSchema = z.object({ going: z.boolean() });

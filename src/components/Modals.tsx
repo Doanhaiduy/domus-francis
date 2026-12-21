@@ -60,7 +60,7 @@ export const Modals: React.FC = () => {
         className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-50 overflow-y-auto p-0 sm:p-5 animate-in fade-in duration-150"
       >
         <div className="flex min-h-full items-end sm:items-center justify-center">
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg sm:my-auto [&>*]:rounded-b-none sm:[&>*]:rounded-b-3xl">
+          <div onClick={(e) => e.stopPropagation()} className={`w-full ${activeModal === "createAnnouncement" ? "max-w-2xl" : "max-w-lg"} sm:my-auto [&>*]:rounded-b-none sm:[&>*]:rounded-b-3xl`}>
             <Body />
           </div>
         </div>
