@@ -20,6 +20,7 @@ const RECORDS_KEY = `${ACADEMIC_KEY}/records`;
 export function useAcademicRecords(enabled = true) {
   const { data, error, isLoading, mutate } = useSWR<AcademicRecordDto[]>(enabled ? RECORDS_KEY : null, swrFetcher, {
     keepPreviousData: true,
+    dedupingInterval: 10_000,
   });
   return { records: data ?? [], error, isLoading, mutate };
 }

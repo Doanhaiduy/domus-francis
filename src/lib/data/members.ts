@@ -11,7 +11,11 @@ export const APPLICATIONS_KEY = "/api/v1/applications";
 
 export function useMembers(opts: { includeFormer?: boolean; enabled?: boolean } = {}) {
   const key = opts.enabled === false ? null : opts.includeFormer ? `${MEMBERS_KEY}?includeFormer=1` : MEMBERS_KEY;
-  const { data, error, isLoading, mutate } = useSWR<Member[]>(key, swrFetcher, { keepPreviousData: true });
+  const { data, error, isLoading, mutate } = useSWR<Member[]>(key, swrFetcher, {
+    keepPreviousData: true,
+    revalidateOnFocus: false,
+    dedupingInterval: 60_000,
+  });
   return { members: data ?? [], error, isLoading, mutate };
 }
 
@@ -21,7 +25,11 @@ export function useMemberDetail(id: string | null | undefined) {
 }
 
 export function useHouse(enabled = true) {
-  const { data, error, isLoading, mutate } = useSWR<HouseDto>(enabled ? HOUSE_KEY : null, swrFetcher, { keepPreviousData: true });
+  const { data, error, isLoading, mutate } = useSWR<HouseDto>(enabled ? HOUSE_KEY : null, swrFetcher, {
+    keepPreviousData: true,
+    revalidateOnFocus: false,
+    dedupingInterval: 60_000,
+  });
   return { floors: data?.floors ?? [], rooms: data?.rooms ?? [], error, isLoading, mutate };
 }
 

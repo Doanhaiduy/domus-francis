@@ -17,6 +17,7 @@ import "./globals.css";
 import { AppProvider } from "@/lib/store";
 import { SessionProvider } from "@/lib/session";
 import { THEME_INIT_SCRIPT, ThemeProvider } from "@/lib/theme";
+import { SwrProvider } from "@/components/SwrProvider";
 import { AppShell } from "@/components/AppShell";
 import { PwaRegister } from "@/components/PwaRegister";
 import { SheetEnhancer } from "@/components/SheetEnhancer";
@@ -61,20 +62,22 @@ export default function RootLayout({
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[1000] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary focus:text-white focus:text-sm focus:font-bold focus:shadow-lg">
           Bỏ qua đến nội dung chính
         </a>
-        <ThemeProvider>
-          <SessionProvider>
-            {/* Giao diện theo mùa (Mùa Vọng, Giáng Sinh, Tết…): mùa do máy chủ tính, áp cho mọi trang kể cả đăng nhập + công khai */}
-            <SeasonProvider>
-              <AppProvider>
-                <AppShell>{children}</AppShell>
-                {/* Chặn đóng hộp thoại khi đang tải/lưu, hỏi khi thoát mà chưa lưu */}
-                <ModalGuard />
-              </AppProvider>
-              <SeasonPreviewBar />
-              <SeasonWash />
-            </SeasonProvider>
-          </SessionProvider>
-        </ThemeProvider>
+        <SwrProvider>
+          <ThemeProvider>
+            <SessionProvider>
+              {/* Giao diện theo mùa (Mùa Vọng, Giáng Sinh, Tết…): mùa do máy chủ tính, áp cho mọi trang kể cả đăng nhập + công khai */}
+              <SeasonProvider>
+                <AppProvider>
+                  <AppShell>{children}</AppShell>
+                  {/* Chặn đóng hộp thoại khi đang tải/lưu, hỏi khi thoát mà chưa lưu */}
+                  <ModalGuard />
+                </AppProvider>
+                <SeasonPreviewBar />
+                <SeasonWash />
+              </SeasonProvider>
+            </SessionProvider>
+          </ThemeProvider>
+        </SwrProvider>
         <PwaRegister />
         {/* Lỗi JS chưa bắt / promise bị từ chối ⇒ báo về nhật ký lỗi (Quản trị → Hệ thống) */}
         <ClientErrorReporter />

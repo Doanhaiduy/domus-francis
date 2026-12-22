@@ -76,7 +76,7 @@ function createPool() {
   const pool = new Pool({
     connectionString: url,
     ssl: sslOptions(isLocal),
-    max: Number.isInteger(envMax) && envMax > 0 ? envMax : serverless ? 3 : 20,
+    max: Number.isInteger(envMax) && envMax > 0 ? envMax : serverless ? 5 : 20,
     idleTimeoutMillis: Number.isInteger(envIdle) && envIdle > 0 ? envIdle : serverless ? 10_000 : 300_000,
     connectionTimeoutMillis: 15_000,
     keepAlive: true,
@@ -367,6 +367,14 @@ export async function warmPool(n = Number(process.env.DB_POOL_WARM) || 3) {
 
 const RETRYABLE = new Set(["40001", "40P01"]);
 
+/** Giữ sandbox Vercel sống cho tới khi COMMIT nền hoàn tất và kết nối được trả lại pool. */
+function keepAliveOnVercel(p: Promise<unknown>) {
+  if (!process.env.VERCEL) return;
+  void import("@vercel/functions")
+    .then(({ waitUntil }) => waitUntil(p))
+    .catch(() => {});
+}
+
 /** Pooler báo hết chỗ tạm thời (EMAXCONNSESSION / "max clients reached") ⇒ chờ một chút rồi thử lại thay vì lỗi ngay. */
 async function connectWithRetry(): Promise<PoolClient> {
   for (let i = 0; ; i++) {
@@ -432,12 +440,13 @@ export async function withTx<T>(ctx: TxContext, role: DbRole, fn: (tx: Tx) => Pr
           await raw.query("COMMIT");
         }
       } else if (ctx.readOnly) {
-        // Không bắt người dùng chờ COMMIT của transaction chỉ đọc
+        // Không bắt người dùng chờ COMMIT của transaction chỉ đọc; dùng waitUntil trên Vercel để sandbox không đóng băng trước khi COMMIT & trả kết nối.
         released = true;
-        raw.query("COMMIT").then(
+        const done = raw.query("COMMIT").then(
           () => raw.release(),
           (e: Error) => raw.release(e),
         );
+        keepAliveOnVercel(done);
       } else {
         if (stats) stats.roundTrips++;
         const t0 = performance.now();

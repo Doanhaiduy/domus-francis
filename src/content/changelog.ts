@@ -31,6 +31,16 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.18.1",
+    date: "2026-12-22",
+    title: "Tối ưu hiệu năng Học tập, kết nối CSDL & chống bão tải lại",
+    changes: [
+      { kind: "improve", text: "Tối ưu truy vấn danh sách bảng điểm (/api/v1/academic/records) bằng cách tách các truy vấn phụ khỏi câu JOIN nhiều bảng có RLS, giảm mạnh tải CPU trên CSDL." },
+      { kind: "improve", text: "Gom tra cứu/tạo môn học và lưu điểm theo lô thay vì chạy tuần tự từng môn, rút ngắn thời gian lưu và nhập bảng điểm." },
+      { kind: "fix", text: "Nâng giới hạn pool kết nối trên Vercel (3 → 5), dùng waitUntil cho COMMIT nền của giao dịch chỉ đọc và thêm cấu hình SWR toàn cục để giãn tải lại khi chuyển tab & tránh bão retry khi máy chủ bận." },
+    ],
+  },
+  {
     version: "1.18.0",
     date: "2026-12-21",
     title: "Định dạng thông báo (Markdown, liên kết, trình soạn & sửa thông báo)",
