@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { badRequest, forbidden, notFound } from "../errors";
 import { addDays, mondayOf } from "@/lib/duty-format";
 import type {
@@ -156,14 +156,14 @@ export async function planDutyWeeks(tx: Tx, q: { from?: string; weeks: number; o
   const last = starts[starts.length - 1];
   const cutoff = addDays(v.thisWeekStart, -FAIR_WINDOW_DAYS);
 
-  const [weekRows, hist, cands] = await Promise.all([
-    tx.query(`${WEEK_SELECT} WHERE w.week_start BETWEEN $1::date AND $2::date`, [from, last]),
-    tx.query<{ ws: string; member_id: string }>("SELECT w.week_start::text AS ws, wm.member_id FROM duty_week_members wm JOIN duty_weeks w ON w.id = wm.week_id"),
-    tx.query(
+  const [weekRows, hist, cands] = await batch(tx, [
+    [`${WEEK_SELECT} WHERE w.week_start BETWEEN $1::date AND $2::date`, [from, last]],
+    ["SELECT w.week_start::text AS ws, wm.member_id FROM duty_week_members wm JOIN duty_weeks w ON w.id = wm.week_id"],
+    [
       `SELECT m.id, m.display_name, m.full_name, m.member_no, m.avatar_file_id, r.code AS room
          FROM members m ${ROOM_JOIN}
         WHERE m.deleted_at IS NULL AND m.status = 'active'`,
-    ),
+    ],
   ]);
   const existing = new Map<string, Row>(weekRows.rows.map((r) => [r.week_start, r]));
   const hasPeople = (r: Row | undefined) => !!r && Array.isArray(r.members) && r.members.length > 0;
@@ -269,9 +269,9 @@ export async function dutyWeekHistory(tx: Tx, q: { from: string | null; to: stri
   if (!q.from || !q.to || !ISO_DATE.test(q.from) || !ISO_DATE.test(q.to)) throw badRequest("Cần from và to dạng YYYY-MM-DD.");
   if (q.to < q.from || Date.parse(q.to) - Date.parse(q.from) > 731 * 86_400_000) throw badRequest("Khoảng ngày tối đa 2 năm.");
   const v = (await tx.query("SELECT app.current_member_id() AS me, app.local_today()::text AS today")).rows[0];
-  const [rows, house] = await Promise.all([
-    tx.query(`${WEEK_SELECT} WHERE w.week_start BETWEEN $1::date AND $2::date ORDER BY w.week_start`, [mondayOf(q.from), q.to]),
-    tx.query<{ v: string | null }>("SELECT value #>> '{}' AS v FROM settings WHERE key = 'org.house_name'"),
+  const [rows, house] = await batch(tx, [
+    [`${WEEK_SELECT} WHERE w.week_start BETWEEN $1::date AND $2::date ORDER BY w.week_start`, [mondayOf(q.from), q.to]],
+    ["SELECT value #>> '{}' AS v FROM settings WHERE key = 'org.house_name'"],
   ]);
   return {
     from: q.from,

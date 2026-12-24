@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { ApiError, badRequest, forbidden, notFound } from "../errors";
 import {
   CATEGORY_LABEL,
@@ -152,18 +152,17 @@ function toDto(r: Row, today: string): EventSeriesDto {
 }
 
 export async function listSeries(tx: Tx): Promise<EventSeriesListDto> {
-  const [today, manage] = await Promise.all([
-    localToday(tx),
-    tx.query<{ ok: boolean }>("SELECT app.has_permission('event.manage') AS ok").then((r) => !!r.rows[0]?.ok),
-  ]);
-  const rows = (
-    await tx.query(
+  const [metaRes, rowsRes] = await batch(tx, [
+    ["SELECT app.local_today()::text AS today, app.has_permission('event.manage') AS ok"],
+    [
       `${SERIES_SELECT}
         ORDER BY (r.is_active AND (r.until_date IS NULL OR r.until_date >= app.local_today())) DESC, r.start_time, r.title
-        LIMIT 200`
-    )
-  ).rows;
-  return { items: rows.map((r) => toDto(r, today)), canManage: manage, horizonDays: SERIES_HORIZON_DAYS };
+        LIMIT 200`,
+    ],
+  ]);
+  const today = String(metaRes.rows[0]?.today);
+  const manage = !!metaRes.rows[0]?.ok;
+  return { items: rowsRes.rows.map((r) => toDto(r, today)), canManage: manage, horizonDays: SERIES_HORIZON_DAYS };
 }
 
 export async function getSeries(tx: Tx, id: string): Promise<EventSeriesDto> {

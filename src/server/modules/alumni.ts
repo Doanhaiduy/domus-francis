@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { notFound } from "../errors";
 import { permissions } from "./community-shared";
 import { listMembers } from "./members";
@@ -135,19 +135,19 @@ export async function saveAlumni(tx: Tx, memberId: string, b: AlumniInput): Prom
 }
 
 export async function listAlumniOpportunities(tx: Tx): Promise<{ items: AlumniOpportunityDto[]; canManage: boolean }> {
-  const [rowsR, perm, meRow] = await Promise.all([
-    tx.query<Row>(
+  const [rowsR, ctxR] = await batch(tx, [
+    [
       `SELECT o.id, o.posted_by_member_id, o.kind, o.title, o.company, o.location, o.major_tags, o.description,
               o.apply_url, o.expires_on, o.is_closed, o.created_at,
               COALESCE(m.display_name, m.full_name) AS poster_name
          FROM alumni_opportunities o
          JOIN members m ON m.id = o.posted_by_member_id
-        ORDER BY o.is_closed ASC, o.created_at DESC`
-    ),
-    permissions(tx, ["member.update"] as const),
-    tx.query<{ id: string | null }>("SELECT app.current_member_id() AS id").then((r) => r.rows[0]?.id ?? null),
+        ORDER BY o.is_closed ASC, o.created_at DESC`,
+    ],
+    ["SELECT app.has_permission('member.update') AS can_manage, app.current_member_id() AS me"],
   ]);
-  const canManage = !!perm["member.update"];
+  const canManage = !!ctxR.rows[0]?.can_manage;
+  const meRow = (ctxR.rows[0]?.me ?? null) as string | null;
   const items: AlumniOpportunityDto[] = rowsR.rows.map((r) => ({
     id: r.id,
     postedByMemberId: r.posted_by_member_id,

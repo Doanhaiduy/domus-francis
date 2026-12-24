@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import type { Ctx } from "../http";
 import { liturgicalRange } from "@/lib/liturgy/engine";
 import { ApiError, forbidden, notFound } from "../errors";
@@ -92,10 +92,14 @@ const regState = (eat: boolean | null, guests: number | null, note: string | nul
 // Tuần bữa ăn (thực đơn + số suất + đăng ký của tôi) và bảng điểm danh của ngày đang chọn
 // ---------------------------------------------------------------------
 export async function getMealsWeek(tx: Tx, date: string | null): Promise<MealsWeekDto> {
-  const p = await perms(tx);
+  // Gộp perms + base + settings thành 1 vòng DB thay vì 3 vòng tuần tự
   const base = (
     await tx.query(
-      `SELECT now() AS now, COALESCE($1::date, app.local_today())::text AS sel,
+      `SELECT app.has_permission('meal.manage') AS manage, app.has_permission('meal.register') AS register,
+              app.has_permission('setting.write') AS setting_write, app.current_member_id() AS me,
+              app.setting_bool('feature.meals.enabled') AS enabled, app.local_today()::text AS today,
+              app.setting_text('meal.lunch_cutoff_time') AS lunch_cutoff, app.setting_text('meal.dinner_cutoff_time') AS dinner_cutoff,
+              now() AS now, COALESCE($1::date, app.local_today())::text AS sel,
               date_trunc('week', COALESCE($1::date, app.local_today()))::date::text AS wk,
               (date_trunc('week', COALESCE($1::date, app.local_today()))::date + 6)::text AS wk_end,
               extract(week FROM COALESCE($1::date, app.local_today()))::int AS wn,
@@ -105,11 +109,20 @@ export async function getMealsWeek(tx: Tx, date: string | null): Promise<MealsWe
       [date]
     )
   ).rows[0];
-  const settings = await readSettings(tx);
+  const p = {
+    manage: !!base.manage,
+    register: !!base.register,
+    setting_write: !!base.setting_write,
+    me: (base.me ?? null) as string | null,
+    enabled: !!base.enabled,
+    today: base.today as string,
+  };
+  const settings = { lunchCutoff: hhmm(base.lunch_cutoff, "09:00"), dinnerCutoff: hhmm(base.dinner_cutoff, "15:00") };
   const { wk, wk_end: wkEnd, sel } = base as { wk: string; wk_end: string; sel: string };
 
-  const slots = (
-    await tx.query(
+  const needCounts = p.manage || p.register;
+  const batchItems: (readonly [string, readonly unknown[]])[] = [
+    [
       `WITH slots AS (
          SELECT d::date AS date, mt.meal
            FROM generate_series($1::date::timestamp, $1::date::timestamp + interval '6 days', interval '1 day') d
@@ -128,18 +141,40 @@ export async function getMealsWeek(tx: Tx, date: string | null): Promise<MealsWe
          LEFT JOIN members rb ON rb.user_id = mr.registered_by AND rb.id <> mr.member_id
          LEFT JOIN meal_feedback mf ON mf.menu_id = m.id AND mf.member_id = app.current_member_id()
         ORDER BY s.date, s.meal`,
-      [wk]
-    )
-  ).rows;
-
-  const counts = new Map<string, { eaters: number; guests: number }>();
-  if (p.manage || p.register) {
-    for (const c of (await tx.query("SELECT menu_id, eaters, guests FROM app.fn_meal_counts($1::date, $2::date)", [wk, wkEnd])).rows)
-      counts.set(c.menu_id, { eaters: Number(c.eaters), guests: Number(c.guests) });
+      [wk],
+    ],
+    ["SELECT menu_id, avg_rating, ratings FROM app.fn_meal_feedback_summary($1::date, $2::date)", [wk, wkEnd]],
+    [
+      `SELECT m.id, m.display_name, m.full_name, m.status::text AS status, m.avatar_file_id, r.code AS room_code,
+              rl.will_eat AS l_eat, rl.guests AS l_guests, rl.note AS l_note, bl.display_name AS l_by,
+              rd.will_eat AS d_eat, rd.guests AS d_guests, rd.note AS d_note, bd.display_name AS d_by
+         FROM members m
+         LEFT JOIN room_assignments ra ON ra.member_id = m.id AND ra.starts_on <= app.local_today()
+                                       AND (ra.ends_on IS NULL OR ra.ends_on > app.local_today())
+         LEFT JOIN rooms r ON r.id = ra.room_id
+         LEFT JOIN meal_menus ml ON ml.menu_date = $1::date AND ml.meal_type = 'lunch'
+         LEFT JOIN meal_registrations rl ON rl.menu_id = ml.id AND rl.member_id = m.id
+         LEFT JOIN members bl ON bl.user_id = rl.registered_by AND bl.id <> m.id
+         LEFT JOIN meal_menus md ON md.menu_date = $1::date AND md.meal_type = 'dinner'
+         LEFT JOIN meal_registrations rd ON rd.menu_id = md.id AND rd.member_id = m.id
+         LEFT JOIN members bd ON bd.user_id = rd.registered_by AND bd.id <> m.id
+        WHERE m.deleted_at IS NULL AND m.status IN ('active', 'on_leave')
+          AND ($2::boolean OR m.id = app.current_member_id())
+        ORDER BY m.member_no`,
+      [sel, p.manage],
+    ],
+  ];
+  if (needCounts) {
+    batchItems.push(["SELECT menu_id, eaters, guests FROM app.fn_meal_counts($1::date, $2::date)", [wk, wkEnd]]);
   }
+  const batchRes = await batch(tx, batchItems);
+  const slots = batchRes[0].rows;
   const ratings = new Map<string, { avg: number; count: number }>();
-  for (const r of (await tx.query("SELECT menu_id, avg_rating, ratings FROM app.fn_meal_feedback_summary($1::date, $2::date)", [wk, wkEnd])).rows)
-    ratings.set(r.menu_id, { avg: Number(r.avg_rating), count: Number(r.ratings) });
+  for (const r of batchRes[1].rows) ratings.set(r.menu_id, { avg: Number(r.avg_rating), count: Number(r.ratings) });
+  const counts = new Map<string, { eaters: number; guests: number }>();
+  if (needCounts) {
+    for (const c of batchRes[3].rows) counts.set(c.menu_id, { eaters: Number(c.eaters), guests: Number(c.guests) });
+  }
   // Tên lễ trong tuần (bộ tính lịch phụng vụ) — chỉ ngày có lễ, không ghi "Thứ Hai tuần … Thường Niên"
   const liturgy = new Map<string, string>();
   for (const l of liturgicalRange(wk, wkEnd)) if (l.rank !== "weekday" && l.rank !== "privileged") liturgy.set(l.date, l.title);
@@ -183,27 +218,7 @@ export async function getMealsWeek(tx: Tx, date: string | null): Promise<MealsWe
     });
   }
 
-  const roster = (
-    await tx.query(
-      `SELECT m.id, m.display_name, m.full_name, m.status::text AS status, m.avatar_file_id, r.code AS room_code,
-              rl.will_eat AS l_eat, rl.guests AS l_guests, rl.note AS l_note, bl.display_name AS l_by,
-              rd.will_eat AS d_eat, rd.guests AS d_guests, rd.note AS d_note, bd.display_name AS d_by
-         FROM members m
-         LEFT JOIN room_assignments ra ON ra.member_id = m.id AND ra.starts_on <= app.local_today()
-                                       AND (ra.ends_on IS NULL OR ra.ends_on > app.local_today())
-         LEFT JOIN rooms r ON r.id = ra.room_id
-         LEFT JOIN meal_menus ml ON ml.menu_date = $1::date AND ml.meal_type = 'lunch'
-         LEFT JOIN meal_registrations rl ON rl.menu_id = ml.id AND rl.member_id = m.id
-         LEFT JOIN members bl ON bl.user_id = rl.registered_by AND bl.id <> m.id
-         LEFT JOIN meal_menus md ON md.menu_date = $1::date AND md.meal_type = 'dinner'
-         LEFT JOIN meal_registrations rd ON rd.menu_id = md.id AND rd.member_id = m.id
-         LEFT JOIN members bd ON bd.user_id = rd.registered_by AND bd.id <> m.id
-        WHERE m.deleted_at IS NULL AND m.status IN ('active', 'on_leave')
-          AND ($2::boolean OR m.id = app.current_member_id())
-        ORDER BY m.member_no`,
-      [sel, p.manage]
-    )
-  ).rows.map(
+  const roster = batchRes[2].rows.map(
     (r): MealRosterRowDto => ({
       memberId: r.id,
       name: r.display_name,

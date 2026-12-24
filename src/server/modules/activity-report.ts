@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { forbidden } from "../errors";
 import { permissions } from "./community-shared";
 import type { ActivityReportDto, ReportKind } from "@/lib/types/activity-report";
@@ -30,73 +30,77 @@ export async function buildActivityReport(tx: Tx, kind: ReportKind, year: number
   if (!perm["report.read"]) throw forbidden("Bạn không có quyền xem báo cáo hoạt động.");
   const { from, to, label, quarter: q } = periodOf(kind, year, quarter);
 
-  const [house, mem, gender, uni, ev, evCat, att, duty, issues] = await Promise.all([
-    tx
-      .query<{ k: string; v: string | null }>("SELECT key AS k, value #>> '{}' AS v FROM settings WHERE key IN ('org.house_name', 'org.order_name', 'org.address', 'org.motto')")
-      .then((r) => Object.fromEntries(r.rows.map((x) => [x.k, x.v]))),
-    tx.query(
-      `SELECT count(*) FILTER (WHERE joined_on < $1 AND (left_on IS NULL OR left_on >= $1))::int AS start_n,
-              count(*) FILTER (WHERE joined_on <= $2 AND (left_on IS NULL OR left_on > $2))::int AS end_n,
-              count(*) FILTER (WHERE joined_on BETWEEN $1 AND $2)::int AS joined_n,
-              count(*) FILTER (WHERE left_on BETWEEN $1 AND $2 AND status = 'alumni')::int AS alumni_n,
-              count(*) FILTER (WHERE left_on BETWEEN $1 AND $2 AND status = 'left')::int AS left_n
+  const wantFinance = !!perm["finance.summary.read"];
+  const items: (readonly [string, readonly unknown[]])[] = [
+    ["SELECT key AS k, value #>> '{}' AS v FROM settings WHERE key IN ('org.house_name', 'org.order_name', 'org.address', 'org.motto')", []],
+    [
+      `SELECT count(*) FILTER (WHERE joined_on < $1::date AND (left_on IS NULL OR left_on >= $1::date))::int AS start_n,
+              count(*) FILTER (WHERE joined_on <= $2::date AND (left_on IS NULL OR left_on > $2::date))::int AS end_n,
+              count(*) FILTER (WHERE joined_on BETWEEN $1::date AND $2::date)::int AS joined_n,
+              count(*) FILTER (WHERE left_on BETWEEN $1::date AND $2::date AND status = 'alumni')::int AS alumni_n,
+              count(*) FILTER (WHERE left_on BETWEEN $1::date AND $2::date AND status = 'left')::int AS left_n
          FROM members WHERE deleted_at IS NULL`,
-      [from, to]
-    ),
-    tx.query(
+      [from, to],
+    ],
+    [
       `SELECT count(*) FILTER (WHERE gender = 'male')::int AS male, count(*) FILTER (WHERE gender = 'female')::int AS female
-         FROM members WHERE deleted_at IS NULL AND joined_on <= $1 AND (left_on IS NULL OR left_on > $1)`,
-      [to]
-    ),
-    tx.query(
+         FROM members WHERE deleted_at IS NULL AND joined_on <= $1::date AND (left_on IS NULL OR left_on > $1::date)`,
+      [to],
+    ],
+    [
       `SELECT COALESCE(u.name, 'Chưa cập nhật') AS name, count(*)::int AS n
          FROM members m
          LEFT JOIN student_profiles sp ON sp.member_id = m.id AND sp.is_current AND sp.deleted_at IS NULL
          LEFT JOIN universities u ON u.id = sp.university_id
-        WHERE m.deleted_at IS NULL AND m.joined_on <= $1 AND (m.left_on IS NULL OR m.left_on > $1)
+        WHERE m.deleted_at IS NULL AND m.joined_on <= $1::date AND (m.left_on IS NULL OR m.left_on > $1::date)
         GROUP BY 1 ORDER BY n DESC, 1 LIMIT 6`,
-      [to]
-    ),
-    tx.query(
+      [to],
+    ],
+    [
       `SELECT count(*) FILTER (WHERE status IN ('scheduled', 'ongoing', 'completed'))::int AS total,
               count(*) FILTER (WHERE status = 'completed')::int AS completed,
               count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
          FROM events WHERE starts_at >= ($1::date)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' AND starts_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`,
-      [from, to]
-    ),
-    tx.query(
+      [from, to],
+    ],
+    [
       `SELECT c.name, count(*)::int AS n
          FROM events e JOIN categories c ON c.id = e.category_id
         WHERE e.status IN ('scheduled', 'ongoing', 'completed')
           AND e.starts_at >= ($1::date)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' AND e.starts_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
         GROUP BY c.name ORDER BY n DESC, c.name LIMIT 8`,
-      [from, to]
-    ),
-    tx.query(
+      [from, to],
+    ],
+    [
       `SELECT count(*) FILTER (WHERE a.status = 'present')::int AS present, count(*) FILTER (WHERE a.status = 'late')::int AS late,
               count(*) FILTER (WHERE a.status = 'absent')::int AS absent, count(*) FILTER (WHERE a.status = 'excused')::int AS excused
          FROM attendance_records a JOIN events e ON e.id = a.event_id
         WHERE e.status = 'completed'
           AND e.starts_at >= ($1::date)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' AND e.starts_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`,
-      [from, to]
-    ),
-    tx.query(
+      [from, to],
+    ],
+    [
       `SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'approved')::int AS approved,
               count(*) FILTER (WHERE status = 'missed')::int AS missed, count(*) FILTER (WHERE status = 'excused')::int AS excused
-         FROM duty_assignments WHERE duty_date BETWEEN $1 AND $2 AND status <> 'cancelled'`,
-      [from, to]
-    ),
-    tx.query(
+         FROM duty_assignments WHERE duty_date BETWEEN $1::date AND $2::date AND status <> 'cancelled'`,
+      [from, to],
+    ],
+    [
       `SELECT count(*) FILTER (WHERE created_at >= ($1::date)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' AND created_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))::int AS opened,
               count(*) FILTER (WHERE status = 'done' AND resolved_at >= ($1::date)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' AND resolved_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))::int AS done
          FROM maintenance_issues`,
-      [from, to]
-    ),
-  ]);
+      [from, to],
+    ],
+  ];
+  if (wantFinance) {
+    items.push(["SELECT app.fn_finance_summary($1::date, $2::date) AS s", [from, to]]);
+  }
+  const [houseRes, mem, gender, uni, ev, evCat, att, duty, issues, finRes] = await batch(tx, items);
+  const house = Object.fromEntries((houseRes.rows as { k: string; v: string | null }[]).map((x) => [x.k, x.v]));
 
   let finance: ActivityReportDto["finance"] = null;
-  if (perm["finance.summary.read"]) {
-    const s = (await tx.query<{ s: Record<string, any> }>("SELECT app.fn_finance_summary($1::date, $2::date) AS s", [from, to])).rows[0]?.s ?? {}; // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (wantFinance) {
+    const s = (finRes?.rows[0]?.s ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     finance = {
       openingVnd: Number(s.opening_balance_vnd ?? 0),
       incomeVnd: Number(s.total_in_vnd ?? 0),

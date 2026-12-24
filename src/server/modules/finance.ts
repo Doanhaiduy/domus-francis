@@ -124,23 +124,21 @@ interface SummaryJson {
 const summaryItem = (from: string, to: string): SqlItem => ["SELECT app.fn_finance_summary($1::date, $2::date) AS s", [from, to]];
 const summaryFrom = (r: QueryResult): SummaryJson => r.rows[0].s;
 
-/** 6 tháng kết thúc ở tháng chứa `endIso` — thu/chi thuần + số dư cuối tháng (fn_finance_summary, đọc trực tiếp sổ cái). */
+/** 6 tháng kết thúc ở tháng chứa `endIso` — thu/chi thuần + số dư cuối tháng (1 lần quét sổ cái qua app.fn_finance_monthly_series). */
 const lastMonthsItem = (endIso: string, n = 6): SqlItem => [
-  `SELECT to_char(m, 'YYYY-MM') AS m,
-              app.fn_finance_summary(m::date, (m + interval '1 month' - interval '1 day')::date) AS s
-         FROM generate_series(date_trunc('month', $1::date) - make_interval(months => $2 - 1), date_trunc('month', $1::date), interval '1 month') m
-        ORDER BY m`,
+  `SELECT month AS m, total_in_vnd, total_out_vnd, closing_balance_vnd
+     FROM app.fn_finance_monthly_series($1::date, $2::int)`,
   [endIso, n],
 ];
 
 function lastMonthsFrom(res: QueryResult): FinanceMonthDto[] {
-  const rows = res.rows as { m: string; s: SummaryJson }[];
+  const rows = res.rows as { m: string; total_in_vnd: string | number; total_out_vnd: string | number; closing_balance_vnd: string | number }[];
   return rows.map((r) => ({
     month: r.m,
     label: shortLabel(r.m),
-    incomeVnd: Number(r.s.total_in_vnd),
-    expenseVnd: Number(r.s.total_out_vnd),
-    closingVnd: Number(r.s.closing_balance_vnd),
+    incomeVnd: Number(r.total_in_vnd),
+    expenseVnd: Number(r.total_out_vnd),
+    closingVnd: Number(r.closing_balance_vnd),
   }));
 }
 

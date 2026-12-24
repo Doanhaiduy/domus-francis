@@ -31,6 +31,18 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.20.0",
+    date: "2026-12-24",
+    title: "Tối ưu hiệu năng đợt 2: Thu chi, Bếp & Cơm, Phụng vụ và Báo cáo",
+    changes: [
+      { kind: "improve", text: "Mở rộng bộ đệm ngữ cảnh RLS cục bộ theo giao dịch (app._roles) cho app.has_any_permission và app.has_role — tăng tốc ~45–72× khi kiểm tra quyền và vai trò." },
+      { kind: "improve", text: "Thêm hàm app.fn_finance_monthly_series quét sổ cái 1 lần thay cho 6 lời gọi fn_finance_summary lặp theo tháng trên biểu đồ Thu chi (giảm ~11× số trang bộ nhớ đọc)." },
+      { kind: "improve", text: "Gộp truy vấn tuần Bếp & Cơm (getMealsWeek) từ 7 vòng DB tuần tự xuống còn 2 vòng gộp theo lô bằng batch()." },
+      { kind: "improve", text: "Loại bỏ các vòng Promise.all(tx.query) tuần tự ngầm trên 1 kết nối ở 11 module (Báo cáo thành viên, Báo cáo hoạt động, Lịch phụng vụ, Sách Bài Đọc, Thông báo, Trực vệ sinh, Sự kiện định kỳ, Cựu thành viên, Wrapped, Cơ sở vật chất, Nhập thành viên) bằng batch()." },
+      { kind: "improve", text: "Thay SELECT count(*) FROM liturgy_lectionary bằng EXISTS trên lịch phụng vụ (nhanh hơn ~440×, giảm từ 42 xuống 2 trang bộ nhớ)." },
+    ],
+  },
+  {
     version: "1.19.0",
     date: "2026-12-24",
     title: "Tối ưu toàn hệ thống cho 100 người dùng đồng thời",

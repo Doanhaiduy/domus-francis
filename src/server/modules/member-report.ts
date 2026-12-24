@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { forbidden } from "../errors";
 import { permissions, iso } from "./community-shared";
 import { PHASE_SQL } from "./discipline";
@@ -101,11 +101,9 @@ export async function buildMemberReport(tx: Tx, q: MemberReportQuery): Promise<M
   const { from, to, label, month, quarter } = memberPeriodOf(q.kind, q.year, q.month, q.quarter);
   const only = all ? "" : " AND m.id = app.current_member_id()";
 
-  const [house, base] = await Promise.all([
-    tx
-      .query<{ k: string; v: string | null }>("SELECT key AS k, value #>> '{}' AS v FROM settings WHERE key IN ('org.house_name', 'org.order_name', 'org.address')")
-      .then((r) => Object.fromEntries(r.rows.map((x) => [x.k, x.v]))),
-    tx.query<Row>(
+  const [houseRes, base] = await batch(tx, [
+    ["SELECT key AS k, value #>> '{}' AS v FROM settings WHERE key IN ('org.house_name', 'org.order_name', 'org.address')"],
+    [
       `SELECT m.id, COALESCE(m.display_name, m.full_name) AS name, m.full_name, m.status::text AS status,
               m.joined_on::text AS joined_on, m.left_on::text AS left_on,
               (SELECT r.code FROM room_assignments ra JOIN rooms r ON r.id = ra.room_id
@@ -114,9 +112,10 @@ export async function buildMemberReport(tx: Tx, q: MemberReportQuery): Promise<M
          FROM members m
         WHERE m.deleted_at IS NULL AND m.joined_on <= $2::date AND (m.left_on IS NULL OR m.left_on >= $1::date)${only}
         ORDER BY COALESCE(m.display_name, m.full_name)`,
-      [from, to]
-    ),
+      [from, to],
+    ],
   ]);
+  const house = Object.fromEntries(houseRes.rows.map((x: Row) => [x.k, x.v]));
 
   const rows = new Map<string, MemberReportRow>();
   for (const r of base.rows) {
@@ -140,19 +139,19 @@ export async function buildMemberReport(tx: Tx, q: MemberReportQuery): Promise<M
   const ids = [...rows.keys()];
   const scoped = (alias: string) => (all ? "" : ` AND ${alias}.member_id = app.current_member_id()`);
 
-  const [att, leave, duty, merit, disc, fin, don, aca, ev, evCat, donAgg, pendDon, discList, donList] = await Promise.all([
+  const reportQueries: (readonly [string, readonly unknown[]] | null)[] = [
     sections.attendance
-      ? tx.query<Row>(
+      ? [
           `SELECT a.member_id, count(*) FILTER (WHERE a.status = 'present')::int AS present, count(*) FILTER (WHERE a.status = 'late')::int AS late,
                   count(*) FILTER (WHERE a.status = 'excused')::int AS excused, count(*) FILTER (WHERE a.status = 'absent')::int AS absent
              FROM attendance_records a JOIN events e ON e.id = a.event_id
             WHERE e.status = 'completed' AND e.starts_at >= ${TS_FROM} AND e.starts_at < ${TS_TO}${scoped("a")}
             GROUP BY a.member_id`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
     sections.leave
-      ? tx.query<Row>(
+      ? [
           `SELECT l.member_id, count(*)::int AS total, count(*) FILTER (WHERE l.status = 'approved')::int AS approved,
                   count(*) FILTER (WHERE l.status = 'rejected')::int AS rejected, count(*) FILTER (WHERE l.status = 'pending')::int AS pending,
                   count(*) FILTER (WHERE l.kind = 'late_return')::int AS late_return, count(*) FILTER (WHERE l.kind = 'overnight_out')::int AS overnight_out,
@@ -160,26 +159,26 @@ export async function buildMemberReport(tx: Tx, q: MemberReportQuery): Promise<M
              FROM leave_requests l
             WHERE l.status <> 'cancelled' AND l.starts_at >= ${TS_FROM} AND l.starts_at < ${TS_TO}${scoped("l")}
             GROUP BY l.member_id`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
-    tx.query<Row>(
+    [
       `SELECT wm.member_id, count(*)::int AS weeks, count(w.score)::int AS reviewed, round(avg(w.score)::numeric, 1)::float AS avg_score,
               count(*) FILTER (WHERE w.redo_required)::int AS redo
          FROM duty_week_members wm JOIN duty_weeks w ON w.id = wm.week_id
         WHERE w.week_start BETWEEN $1::date AND $2::date${scoped("wm")}
         GROUP BY wm.member_id`,
-      [from, to]
-    ),
+      [from, to],
+    ],
     sections.merit
-      ? tx.query<Row>(
+      ? [
           `SELECT e.member_id, COALESCE(sum(e.points), 0)::int AS points, count(*)::int AS entries
              FROM merit_entries e WHERE e.occurred_on BETWEEN $1::date AND $2::date${scoped("e")} GROUP BY e.member_id`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
     sections.discipline
-      ? tx.query<Row>(
+      ? [
           `SELECT x.member_id, count(*)::int AS n,
                   count(*) FILTER (WHERE x.phase IN ('upcoming', 'serving', 'overdue'))::int AS active, count(*) FILTER (WHERE x.phase = 'overdue')::int AS overdue,
                   count(*) FILTER (WHERE x.phase = 'completed')::int AS completed, count(*) FILTER (WHERE x.phase = 'waived')::int AS waived,
@@ -189,78 +188,83 @@ export async function buildMemberReport(tx: Tx, q: MemberReportQuery): Promise<M
                   count(*) FILTER (WHERE x.penalty_kind = 'other' AND x.status <> 'waived')::int AS other
              FROM (SELECT r.*, ${PHASE_SQL} AS phase FROM discipline_records r WHERE r.occurred_on BETWEEN $1::date AND $2::date${scoped("r")}) x
             GROUP BY x.member_id`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
     sections.finance
-      ? tx.query<Row>(
+      ? [
           `SELECT ct.member_id, COALESCE(sum(ct.amount_due_vnd - ct.discount_vnd), 0)::bigint AS due, COALESCE(sum(ct.paid_vnd), 0)::bigint AS paid,
                   COALESCE(sum(GREATEST(ct.amount_due_vnd - ct.discount_vnd - ct.paid_vnd, 0)) FILTER (WHERE ct.status IN ('unpaid', 'partial')), 0)::bigint AS owed,
                   COALESCE(sum(GREATEST(ct.amount_due_vnd - ct.discount_vnd - ct.paid_vnd, 0)) FILTER (WHERE ct.status IN ('unpaid', 'partial') AND ct.due_date < app.local_today()), 0)::bigint AS overdue,
                   count(*) FILTER (WHERE ct.status IN ('unpaid', 'partial'))::int AS unpaid_n
              FROM contributions ct WHERE ct.due_date BETWEEN $1::date AND $2::date AND ct.status <> 'cancelled'${scoped("ct")}
             GROUP BY ct.member_id`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
     sections.donations
-      ? tx.query<Row>(
+      ? [
           `SELECT d.donor_member_id AS member_id, count(*)::int AS n, COALESCE(sum(d.amount_vnd), 0)::bigint AS total
              FROM donations d WHERE d.status = 'confirmed' AND d.donor_member_id IS NOT NULL AND d.donated_on BETWEEN $1::date AND $2::date
             GROUP BY d.donor_member_id`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
     sections.academic
-      ? tx.query<Row>(
+      ? [
           `SELECT DISTINCT ON (g.member_id) g.member_id, g.gpa10::float AS gpa10, g.gpa4::float AS gpa4, s.name AS semester
              FROM gpa_snapshots g JOIN semesters s ON s.id = g.as_of_semester_id
             WHERE g.scope = 'semester' AND s.starts_on <= $2::date AND s.ends_on >= $1::date${scoped("g")}
             ORDER BY g.member_id, s.ends_on DESC`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
-    tx.query<Row>(
+    [
       `SELECT count(*) FILTER (WHERE status IN ('scheduled', 'ongoing', 'completed'))::int AS total, count(*) FILTER (WHERE status = 'completed')::int AS completed,
               count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
          FROM events WHERE starts_at >= ${TS_FROM} AND starts_at < ${TS_TO}`,
-      [from, to]
-    ),
-    tx.query<Row>(
+      [from, to],
+    ],
+    [
       `SELECT c.code, c.name, count(*)::int AS n
          FROM events e JOIN categories c ON c.id = e.category_id
         WHERE e.status IN ('scheduled', 'ongoing', 'completed') AND e.starts_at >= ${TS_FROM} AND e.starts_at < ${TS_TO}
         GROUP BY c.code, c.name ORDER BY n DESC, c.name`,
-      [from, to]
-    ),
+      [from, to],
+    ],
     sections.donations && all
-      ? tx.query<Row>(
+      ? [
           `SELECT count(*)::int AS n, COALESCE(sum(amount_vnd), 0)::bigint AS total,
                   count(DISTINCT CASE WHEN donor_member_id IS NOT NULL THEN 'm:' || donor_member_id::text ELSE 'n:' || lower(btrim(donor_name)) END)::int AS donors,
                   count(DISTINCT donor_member_id)::int AS member_donors
              FROM donations WHERE status = 'confirmed' AND donated_on BETWEEN $1::date AND $2::date`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
-    sections.donations && all ? tx.query<Row>("SELECT count(*)::int AS n FROM donations WHERE status = 'pending'") : null,
+    sections.donations && all ? ["SELECT count(*)::int AS n FROM donations WHERE status = 'pending'", []] : null,
     sections.discipline && all
-      ? tx.query<Row>(
+      ? [
           `SELECT COALESCE(mb.display_name, mb.full_name) AS member_name, r.occurred_on, r.rule_title, r.penalty_kind, r.penalty_qty, r.penalty_detail,
                   r.penalty_starts_on, r.penalty_ends_on, ${PHASE_SQL} AS phase
              FROM discipline_records r JOIN members mb ON mb.id = r.member_id
             WHERE r.occurred_on BETWEEN $1::date AND $2::date ORDER BY r.occurred_on, COALESCE(mb.display_name, mb.full_name) LIMIT 2000`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
     sections.donations && all
-      ? tx.query<Row>(
+      ? [
           `SELECT d.donor_name, d.donor_member_id, d.donated_on, d.amount_vnd, d.method::text AS method, f.name AS fund_name
              FROM donations d LEFT JOIN funds f ON f.id = d.fund_id
             WHERE d.status = 'confirmed' AND d.donated_on BETWEEN $1::date AND $2::date ORDER BY d.donated_on, d.donor_name LIMIT 2000`,
-          [from, to]
-        )
+          [from, to],
+        ]
       : null,
-  ]);
+  ];
+  const activeQueries = reportQueries.filter((x): x is readonly [string, readonly unknown[]] => x !== null);
+  const activeResults = await batch(tx, activeQueries);
+  let rIdx = 0;
+  const results = reportQueries.map((x) => (x === null ? null : activeResults[rIdx++]));
+  const [att, leave, duty, merit, disc, fin, don, aca, ev, evCat, donAgg, pendDon, discList, donList] = results as (typeof activeResults[number] | null)[];
 
   const set = (res: { rows: Row[] } | null, apply: (row: MemberReportRow, r: Row) => void) => {
     for (const r of res?.rows ?? []) {
@@ -340,7 +344,7 @@ export async function buildMemberReport(tx: Tx, q: MemberReportQuery): Promise<M
   const finT = sections.finance ? sum((m) => m.finance, ["dueVnd", "paidVnd", "owedVnd", "overdueVnd", "unpaidCount"]) : null;
   const massT = sections.mass ? sum((m) => m.mass, ["required", "approved", "pending", "missed"]) : null;
   const scores = members.flatMap((m) => (m.duty && m.duty.avgScore !== null && m.duty.reviewed ? Array(m.duty.reviewed).fill(m.duty.avgScore) : []));
-  const evCount = (code: string) => evCat.rows.find((r) => r.code === code)?.n ?? 0;
+  const evCount = (code: string) => evCat!.rows.find((r) => r.code === code)?.n ?? 0;
   const dA = donAgg?.rows[0];
 
   return {
@@ -359,12 +363,12 @@ export async function buildMemberReport(tx: Tx, q: MemberReportQuery): Promise<M
     house_totals: {
       memberCount: ids.length,
       events: {
-        total: ev.rows[0].total,
-        completed: ev.rows[0].completed,
-        cancelled: ev.rows[0].cancelled,
+        total: ev!.rows[0].total,
+        completed: ev!.rows[0].completed,
+        cancelled: ev!.rows[0].cancelled,
         pilgrimages: evCount("EVT_PILGRIM"),
         rosary: evCount("EVT_ROSARY"),
-        byCategory: evCat.rows.map((r) => ({ code: r.code, name: r.name, count: r.n })),
+        byCategory: evCat!.rows.map((r) => ({ code: r.code, name: r.name, count: r.n })),
       },
       attendance: attT ? { ...attT, ratePct: pct(attT.present + attT.late, attT.present + attT.late + attT.absent), records: attT.present + attT.late + attT.excused + attT.absent } : null,
       leave: leaveT,

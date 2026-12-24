@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import type { Ctx } from "../http";
 import { ApiError, conflict, forbidden, notFound } from "../errors";
 import { addDays, issueCode, mondayOf } from "@/lib/duty-format";
@@ -40,45 +40,41 @@ export async function listIssues(tx: Tx, opts: { id?: string } = {}): Promise<Is
     )
   ).rows;
   const ids = rows.map((r) => r.id);
-  const [assignees, costs, photos, history] = ids.length
-    ? await Promise.all([
-        tx
-          .query(
-            `SELECT ia.id, ia.issue_id, ia.assignee_member_id, ia.role_label, ia.note, ia.assigned_at,
-                    COALESCE(m.display_name, v.name, 'Thợ bên ngoài') AS name
-               FROM issue_assignments ia
-               LEFT JOIN members m ON m.id = ia.assignee_member_id
-               LEFT JOIN vendors v ON v.id = ia.vendor_id
-              WHERE ia.issue_id = ANY($1::uuid[]) AND ia.unassigned_at IS NULL
-              ORDER BY (ia.role_label = 'lead') DESC, ia.assigned_at`,
-            [ids]
-          )
-          .then((r) => r.rows),
-        tx
-          .query(
-            `SELECT rc.id, rc.issue_id, rc.cost_kind, rc.amount_vnd, rc.description, rc.created_at,
-                    (SELECT cm.display_name FROM members cm WHERE cm.user_id = rc.created_by LIMIT 1) AS by_name
-               FROM repair_costs rc WHERE rc.issue_id = ANY($1::uuid[]) ORDER BY rc.created_at`,
-            [ids]
-          )
-          .then((r) => r.rows),
-        tx
-          .query(
-            `SELECT entity_id, file_id, purpose::text AS purpose FROM media_attachments
-              WHERE entity_type = 'maintenance_issue' AND entity_id = ANY($1::uuid[]) ORDER BY position, created_at`,
-            [ids]
-          )
-          .then((r) => r.rows),
-        tx
-          .query(
-            `SELECT h.issue_id, h.from_status, h.to_status, h.changed_at, h.reason,
-                    (SELECT hm.display_name FROM members hm WHERE hm.user_id = h.changed_by LIMIT 1) AS by_name
-               FROM issue_status_history h WHERE h.issue_id = ANY($1::uuid[]) ORDER BY h.changed_at`,
-            [ids]
-          )
-          .then((r) => r.rows),
+  const [assignRes, costsRes, photosRes, histRes] = ids.length
+    ? await batch(tx, [
+        [
+          `SELECT ia.id, ia.issue_id, ia.assignee_member_id, ia.role_label, ia.note, ia.assigned_at,
+                  COALESCE(m.display_name, v.name, 'Thợ bên ngoài') AS name
+             FROM issue_assignments ia
+             LEFT JOIN members m ON m.id = ia.assignee_member_id
+             LEFT JOIN vendors v ON v.id = ia.vendor_id
+            WHERE ia.issue_id = ANY($1::uuid[]) AND ia.unassigned_at IS NULL
+            ORDER BY (ia.role_label = 'lead') DESC, ia.assigned_at`,
+          [ids],
+        ],
+        [
+          `SELECT rc.id, rc.issue_id, rc.cost_kind, rc.amount_vnd, rc.description, rc.created_at,
+                  (SELECT cm.display_name FROM members cm WHERE cm.user_id = rc.created_by LIMIT 1) AS by_name
+             FROM repair_costs rc WHERE rc.issue_id = ANY($1::uuid[]) ORDER BY rc.created_at`,
+          [ids],
+        ],
+        [
+          `SELECT entity_id, file_id, purpose::text AS purpose FROM media_attachments
+            WHERE entity_type = 'maintenance_issue' AND entity_id = ANY($1::uuid[]) ORDER BY position, created_at`,
+          [ids],
+        ],
+        [
+          `SELECT h.issue_id, h.from_status, h.to_status, h.changed_at, h.reason,
+                  (SELECT hm.display_name FROM members hm WHERE hm.user_id = h.changed_by LIMIT 1) AS by_name
+             FROM issue_status_history h WHERE h.issue_id = ANY($1::uuid[]) ORDER BY h.changed_at`,
+          [ids],
+        ],
       ])
-    : [[], [], [], []];
+    : [null, null, null, null];
+  const assignees = assignRes?.rows ?? [];
+  const costs = costsRes?.rows ?? [];
+  const photos = photosRes?.rows ?? [];
+  const history = histRes?.rows ?? [];
   const now = Date.now();
   const issues: IssueDto[] = rows.map((r: Row) => {
     const cs = costs.filter((c: Row) => c.issue_id === r.id);

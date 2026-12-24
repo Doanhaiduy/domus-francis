@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { forbidden } from "../errors";
 import { digitsOnly } from "../pii";
 import { canonicalMajor } from "@/lib/majors";
@@ -196,10 +196,12 @@ interface Caps {
 const NO_UPDATE_NOTICE = (cols: string) => `Bạn không có quyền sửa hồ sơ thành viên — cột ${cols} bị bỏ qua.`;
 
 async function analyze(tx: Tx, rows: ImportRow[], caps: Caps, notices: Set<string>): Promise<Analyzed[]> {
-  const [unis, rooms] = await Promise.all([
-    tx.query<{ id: string; name: string; code: string | null }>("SELECT id, name, code FROM universities WHERE deleted_at IS NULL").then((r) => r.rows),
-    tx.query<{ code: string; name: string }>("SELECT code, name FROM rooms WHERE deleted_at IS NULL").then((r) => r.rows),
+  const [unisRes, roomsRes] = await batch(tx, [
+    ["SELECT id, name, code FROM universities WHERE deleted_at IS NULL"],
+    ["SELECT code, name FROM rooms WHERE deleted_at IS NULL"],
   ]);
+  const unis = unisRes.rows as { id: string; name: string; code: string | null }[];
+  const rooms = roomsRes.rows as { code: string; name: string }[];
   // Phòng nhận theo mã (P.1) hoặc tên (Phòng 1); mã ưu tiên khi trùng
   const roomByFold = new Map<string, string>();
   for (const r of rooms) roomByFold.set(fold(r.name), r.code);

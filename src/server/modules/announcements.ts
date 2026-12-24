@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { ApiError, notFound } from "../errors";
 import type {
   AnnouncementDto,
@@ -13,10 +13,10 @@ import { categoryLabel } from "@/lib/community-format";
 import {
   assertCategory,
   currentMemberId,
+  toCategory,
   denyOrMissing,
   iso,
   isoOrNull,
-  listCategories,
   permissions,
   personCols,
   personJoin,
@@ -243,25 +243,22 @@ export async function listReaders(tx: Tx, id: string): Promise<{ read: Announcem
 }
 
 export async function announcementMeta(tx: Tx): Promise<AnnouncementMetaDto> {
-  const [categories, floors, rooms, roles, events] = await Promise.all([
-    listCategories(tx, "announcement"),
-    tx.query("SELECT id, name FROM floors WHERE deleted_at IS NULL ORDER BY level"),
-    tx.query(
-      `SELECT r.id, r.code, r.name FROM rooms r
-        WHERE r.deleted_at IS NULL AND r.room_type = 'bedroom' ORDER BY r.code`
-    ),
-    tx.query("SELECT id, code, name_vi AS name FROM roles WHERE code <> 'admin' ORDER BY rank NULLS LAST, code"),
-    tx.query(
+  const [cats, floors, rooms, roles, events] = await batch(tx, [
+    [`SELECT id, code, name, color FROM categories WHERE kind = 'announcement' AND is_active AND deleted_at IS NULL ORDER BY sort_order, name`],
+    ["SELECT id, name FROM floors WHERE deleted_at IS NULL ORDER BY level"],
+    [`SELECT r.id, r.code, r.name FROM rooms r WHERE r.deleted_at IS NULL AND r.room_type = 'bedroom' ORDER BY r.code`],
+    ["SELECT id, code, name_vi AS name FROM roles WHERE code <> 'admin' ORDER BY rank NULLS LAST, code"],
+    [
       `SELECT e.id, e.title, e.starts_at FROM events e
         WHERE e.deleted_at IS NULL AND e.status IN ('scheduled', 'ongoing') AND e.starts_at > now() - interval '1 day'
-        ORDER BY e.starts_at LIMIT 30`
-    ),
+        ORDER BY e.starts_at LIMIT 30`,
+    ],
   ]);
   return {
-    categories,
-    floors: floors.rows,
-    rooms: rooms.rows,
-    roles: roles.rows,
+    categories: cats.rows.map(toCategory),
+    floors: floors.rows as AnnouncementMetaDto["floors"],
+    rooms: rooms.rows as AnnouncementMetaDto["rooms"],
+    roles: roles.rows as AnnouncementMetaDto["roles"],
     events: events.rows.map((e) => ({ id: e.id, title: e.title, startsAt: iso(e.starts_at) })),
   };
 }

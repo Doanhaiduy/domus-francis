@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { forbidden } from "../errors";
 import type { WrappedConfigDto, WrappedDto } from "@/lib/types/community-fun";
 
@@ -21,11 +21,9 @@ function currentVnYear(): number {
 }
 
 export async function getWrappedConfig(tx: Tx): Promise<Omit<WrappedConfigDto, "notifiedThisYear">> {
-  const [sR, roleR] = await Promise.all([
-    tx.query<{ key: string; value: unknown }>(
-      `SELECT key, value FROM public.settings WHERE key IN ('community.wrapped.enabled', 'community.wrapped.year', 'community.wrapped.message')`
-    ),
-    tx.query<{ is_admin: boolean }>("SELECT app.has_role('admin') AS is_admin"),
+  const [sR, roleR] = await batch(tx, [
+    [`SELECT key, value FROM public.settings WHERE key IN ('community.wrapped.enabled', 'community.wrapped.year', 'community.wrapped.message')`],
+    ["SELECT app.has_role('admin') AS is_admin"],
   ]);
   const map = new Map(sR.rows.map((r) => [r.key, r.value]));
   const rawYear = Number(map.get("community.wrapped.year"));

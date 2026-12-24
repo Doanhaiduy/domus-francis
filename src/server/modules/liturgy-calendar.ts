@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { ApiError, badRequest, conflict, forbidden, notFound } from "../errors";
 import { addDaysIso, liturgicalDay, liturgicalRange, monthDevotion, type LitDay } from "@/lib/liturgy/engine";
 import { feastToLabel } from "@/lib/types/settings";
@@ -22,7 +22,7 @@ import {
   type SpecialDayDto,
   type UpcomingFeastDto,
 } from "@/lib/types/liturgy";
-import { loadGospelRefs, loadReadingSets } from "./liturgy-lectionary";
+import { pickSets } from "./liturgy-lectionary";
 import { iso } from "./community-shared";
 
 // ---------------------------------------------------------------------
@@ -68,8 +68,8 @@ const toSpecial = (r: Row): SpecialDayDto => ({
 const jsonText = (v: unknown) => (typeof v === "string" ? v : v == null ? null : String(v));
 
 async function loadConf(tx: Tx): Promise<Conf> {
-  const [base, specials] = await Promise.all([
-    tx.query(
+  const [base, specials] = await batch(tx, [
+    [
       `SELECT app.local_today()::text AS today,
               app.setting_json('org.patron_feast') AS patron,
               app.setting_json('org.patron_name') AS patron_name,
@@ -79,12 +79,12 @@ async function loadConf(tx: Tx): Promise<Conf> {
               (SELECT s.value FROM settings s WHERE s.key = 'liturgy.auto_approve_no_photo') AS auto_ok,
               app.has_permission('liturgy.calendar.manage') AS manage,
               (app.has_role('admin') OR app.has_role('house_head')) AS can_makeup,
-              app.current_member_id() AS me`
-    ),
-    tx.query(
+              app.current_member_id() AS me`,
+    ],
+    [
       `SELECT id, title, description, month, day, year, color, requires_checkin, evidence_required, notify, is_active, version
-         FROM liturgy_special_days WHERE deleted_at IS NULL ORDER BY month, day, title`
-    ),
+         FROM liturgy_special_days WHERE deleted_at IS NULL ORDER BY month, day, title`,
+    ],
   ]);
   const b = base.rows[0];
   const patron = jsonText(b.patron);
@@ -170,22 +170,48 @@ export async function getCalendar(tx: Tx, q: { from: string | null; to: string |
   if (to < from || liturgicalRange(from, to).length > 62) throw badRequest("Khoảng ngày tối đa 62 ngày.");
   const c = await loadConf(tx);
   const days = liturgicalRange(from, to);
-  const [refs, notes, mine, count] = await Promise.all([
-    loadGospelRefs(tx, days.map((d) => d.lectionary[0]).filter(Boolean)),
-    tx.query<{ d: string }>("SELECT day_date::text AS d FROM liturgy_day_notes WHERE day_date BETWEEN $1 AND $2 AND intention IS NOT NULL", [from, to]),
-    c.me
-      ? tx.query("SELECT day_date::text AS d, status, evidence_file_id, auto_approved FROM mass_checkins WHERE member_id = $1 AND day_date BETWEEN $2 AND $3", [c.me, from, to])
-      : Promise.resolve({ rows: [] as Row[] }),
-    tx.query<{ n: string }>("SELECT count(*) AS n FROM liturgy_lectionary"),
-  ]);
+  const gospelRefList = days.map((d) => d.lectionary[0]).filter(Boolean);
+  const gospelKeys = [...new Set(gospelRefList.map((r) => r.key))];
+  const calItems: (readonly [string, readonly unknown[]])[] = [
+    ["SELECT day_date::text AS d FROM liturgy_day_notes WHERE day_date BETWEEN $1::date AND $2::date AND intention IS NOT NULL", [from, to]],
+    ["SELECT EXISTS (SELECT 1 FROM liturgy_lectionary) AS has_lect", []],
+  ];
+  const gIdx = gospelKeys.length ? calItems.length : -1;
+  if (gospelKeys.length) {
+    calItems.push([
+      `SELECT l.key, l.cycle, (SELECT s->>'ref' FROM jsonb_array_elements(l.slots) s WHERE s->>'kind' = 'gospel' LIMIT 1) AS ref
+         FROM liturgy_lectionary l WHERE l.key = ANY($1::text[])`,
+      [gospelKeys],
+    ]);
+  }
+  const mIdx = c.me ? calItems.length : -1;
+  if (c.me) {
+    calItems.push([
+      "SELECT day_date::text AS d, status, evidence_file_id, auto_approved FROM mass_checkins WHERE member_id = $1::uuid AND day_date BETWEEN $2::date AND $3::date",
+      [c.me, from, to],
+    ]);
+  }
+  const calRes = await batch(tx, calItems);
+  const notes = calRes[0];
+  const hasLect = !!calRes[1].rows[0]?.has_lect;
+  const refs = new Map<string, string>();
+  if (gIdx >= 0) {
+    const gRows = calRes[gIdx].rows as { key: string; cycle: string; ref: string | null }[];
+    for (const ref of gospelRefList) {
+      const same = gRows.filter((r) => r.key === ref.key);
+      const hit = same.find((r) => r.cycle === ref.cycle) ?? same.find((r) => r.cycle === "") ?? same[0];
+      if (hit?.ref) refs.set(`${ref.key}|${ref.cycle}`, hit.ref);
+    }
+  }
+  const mineRows = mIdx >= 0 ? (calRes[mIdx].rows as Row[]) : [];
   const withIntention = new Set(notes.rows.map((r) => r.d));
-  const mineBy = new Map((mine.rows as Row[]).map((r) => [r.d, r]));
+  const mineBy = new Map(mineRows.map((r) => [r.d, r]));
   return {
     from,
     to,
     today: c.today,
     patron: c.patron ? { mmdd: c.patron, label: feastToLabel(c.patron), name: c.patronName } : null,
-    lectionaryReady: Number(count.rows[0].n) > 0,
+    lectionaryReady: hasLect,
     days: days.map((d) => {
       const l = d.lectionary[0];
       return compactDay(c, d, {
@@ -304,26 +330,35 @@ export async function getDay(tx: Tx, date: string): Promise<CalendarDayDetailDto
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw notFound();
   const d = liturgicalDay(date);
   const c = await loadConf(tx);
-  const [readings, alt, note, mine] = await Promise.all([
-    loadReadingSets(tx, d.lectionary),
-    loadReadingSets(tx, d.altLectionary),
-    tx.query(
+  const allLectKeys = [...new Set([...d.lectionary, ...d.altLectionary].map((r) => r.key))];
+  const dayItems: (readonly [string, readonly unknown[]])[] = [
+    [
       `SELECT n.intention, n.note, n.version, COALESCE(m.display_name, m.full_name) AS by_name
          FROM liturgy_day_notes n LEFT JOIN members m ON m.user_id = n.updated_by AND m.deleted_at IS NULL
-        WHERE n.day_date = $1`,
-      [date]
-    ),
-    c.me
-      ? tx.query(
-          `SELECT c.*, c.day_date::text AS d, rv.display_name AS reviewer_name
-             FROM mass_checkins c LEFT JOIN members rv ON rv.user_id = c.reviewed_by AND rv.deleted_at IS NULL
-            WHERE c.member_id = $1 AND c.day_date = $2`,
-          [c.me, date]
-        )
-      : Promise.resolve({ rows: [] as Row[] }),
-  ]);
+        WHERE n.day_date = $1::date`,
+      [date],
+    ],
+  ];
+  const lIdx = allLectKeys.length ? dayItems.length : -1;
+  if (allLectKeys.length) {
+    dayItems.push(["SELECT key, cycle, variant, slots FROM liturgy_lectionary WHERE key = ANY($1::text[])", [allLectKeys]]);
+  }
+  const dmIdx = c.me ? dayItems.length : -1;
+  if (c.me) {
+    dayItems.push([
+      `SELECT c.*, c.day_date::text AS d, rv.display_name AS reviewer_name
+         FROM mass_checkins c LEFT JOIN members rv ON rv.user_id = c.reviewed_by AND rv.deleted_at IS NULL
+        WHERE c.member_id = $1::uuid AND c.day_date = $2::date`,
+      [c.me, date],
+    ]);
+  }
+  const dayRes = await batch(tx, dayItems);
+  const note = dayRes[0];
+  const lectRows = lIdx >= 0 ? (dayRes[lIdx].rows as Parameters<typeof pickSets>[0]) : [];
+  const readings = pickSets(lectRows, d.lectionary);
+  const alt = pickSets(lectRows, d.altLectionary);
   const n = note.rows[0];
-  const m = (mine.rows as Row[])[0];
+  const m = dmIdx >= 0 ? (dayRes[dmIdx].rows as Row[])[0] : undefined;
   const req = requirementFor(c, d);
   const blocked = checkinWindow(c, req, date);
   const withinDeadline = !!req && c.today <= req.deadline;
@@ -576,9 +611,9 @@ const PENDING_MAX_ITEMS = 300;
 export async function listPendingCheckins(tx: Tx): Promise<MassPendingDto> {
   await assertManage(tx, "Chỉ Trưởng nhà, Ban Phụng vụ hoặc Admin xem được check-in chờ duyệt.");
   const c = await loadConf(tx);
-  const [rows, total] = await Promise.all([
+  const [rows, total] = await batch(tx, [
     // Mọi check-in của các ngày đang có bản chờ duyệt (kể cả bản đã duyệt) — để so ảnh trùng giữa người với người trong cùng ngày
-    tx.query(
+    [
       `WITH pend AS (SELECT DISTINCT day_date FROM mass_checkins WHERE status = 'submitted' ORDER BY day_date DESC LIMIT ${PENDING_MAX_DAYS})
        SELECT c.*, c.day_date::text AS d, COALESCE(m.display_name, m.full_name) AS name, m.avatar_file_id, ${ROOM_ON("c.day_date")} AS room,
               f.phash::text AS phash, f.taken_at
@@ -586,9 +621,9 @@ export async function listPendingCheckins(tx: Tx): Promise<MassPendingDto> {
          JOIN members m ON m.id = c.member_id
          LEFT JOIN storage_files f ON f.id = c.evidence_file_id
         WHERE c.day_date IN (SELECT day_date FROM pend)
-        ORDER BY c.day_date DESC, c.checked_in_at`
-    ),
-    tx.query<{ n: number }>("SELECT count(*)::int AS n FROM mass_checkins WHERE status = 'submitted'"),
+        ORDER BY c.day_date DESC, c.checked_in_at`,
+    ],
+    ["SELECT count(*)::int AS n FROM mass_checkins WHERE status = 'submitted'"],
   ]);
   const byDay = new Map<string, Row[]>();
   for (const r of rows.rows) byDay.set(r.d, [...(byDay.get(r.d) ?? []), r]);
@@ -783,17 +818,17 @@ export async function massReport(tx: Tx, q: { from: string | null; to: string | 
   if (to < from || spanDays(from, to) > MAX_REPORT_DAYS) throw badRequest(`Khoảng ngày tối đa ${MAX_REPORT_DAYS} ngày.`);
   const c = await loadConf(tx);
   const reqDays = requiredMassDays(c, from, to);
-  const [members, checks] = await Promise.all([
-    tx.query(
+  const [members, checks] = await batch(tx, [
+    [
       `SELECT m.id, COALESCE(m.display_name, m.full_name) AS name, m.full_name, m.joined_on::text AS joined, m.left_on::text AS left_on,
               ${ROOM_ON("app.local_today()")} AS room
          FROM members m
         WHERE m.deleted_at IS NULL AND m.joined_on <= $2::date
           AND (m.status IN ('active', 'on_leave') OR (m.left_on IS NOT NULL AND m.left_on >= $1::date))
         ORDER BY COALESCE(m.display_name, m.full_name)`,
-      [from, to]
-    ),
-    tx.query("SELECT member_id, day_date::text AS d, status FROM mass_checkins WHERE day_date BETWEEN $1 AND $2", [from, to]),
+      [from, to],
+    ],
+    ["SELECT member_id, day_date::text AS d, status FROM mass_checkins WHERE day_date BETWEEN $1::date AND $2::date", [from, to]],
   ]);
   const st = new Map(checks.rows.map((r) => [`${r.member_id}|${r.d}`, r.status as string]));
   const rows = members.rows.map((m) => ({

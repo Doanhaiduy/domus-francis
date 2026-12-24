@@ -114,10 +114,8 @@ export async function getWeek(tx: Tx, fromParam: string | null): Promise<Liturgy
   const from = fromParam && /^\d{4}-\d{2}-\d{2}$/.test(fromParam) ? fromParam : today;
   const to = addDays(from, 6);
 
-  const [sessions, roleTypes] = await Promise.all([
-    sessionsBetween(tx, from, addDays(from, 7)),
-    tx.query("SELECT id, code, name_vi FROM liturgy_role_types WHERE is_active ORDER BY sort_order"),
-  ]);
+  const sessions = await sessionsBetween(tx, from, addDays(from, 7));
+  const roleTypes = await tx.query("SELECT id, code, name_vi FROM liturgy_role_types WHERE is_active ORDER BY sort_order");
 
   const list: LiturgyDayDto[] = [];
   for (let i = 0; i < 7; i++) {

@@ -1,6 +1,5 @@
 import "server-only";
-import type { Tx } from "../db";
-import { withTx } from "../db";
+import { batch, withTx, type Tx } from "../db";
 import { ApiError, forbidden } from "../errors";
 import { buildLectionary, type LectionarySources } from "../liturgy/lectionary-build";
 import type { LectionaryRef } from "@/lib/liturgy/engine";
@@ -89,10 +88,10 @@ export function importLectionary(requestedBy: string | null, requestId: string):
 }
 
 export async function lectionaryStatus(tx: Tx): Promise<LectionaryStatusDto> {
-  const [count, last, perm] = await Promise.all([
-    tx.query<{ n: string }>("SELECT count(*) AS n FROM liturgy_lectionary"),
-    tx.query("SELECT status, started_at, finished_at, error, stats FROM liturgy_lectionary_imports ORDER BY started_at DESC LIMIT 1"),
-    tx.query<{ ok: boolean }>("SELECT app.has_permission('liturgy.calendar.manage') AS ok"),
+  const [count, last, perm] = await batch(tx, [
+    ["SELECT count(*) AS n FROM liturgy_lectionary"],
+    ["SELECT status, started_at, finished_at, error, stats FROM liturgy_lectionary_imports ORDER BY started_at DESC LIMIT 1"],
+    ["SELECT app.has_permission('liturgy.calendar.manage') AS ok"],
   ]);
   const l = last.rows[0];
   return {
