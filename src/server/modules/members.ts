@@ -50,9 +50,9 @@ const MEMBER_SELECT = `
          r.code AS room_code, r.name AS room_name,
          pos.position_code, pos.position_name, mp.responsibilities,
          cp.holy_name, cp.parish_name, d.name AS diocese_name,
-         COALESCE(sp.major, ds.major) AS major, COALESCE(sp.cohort_label, ds.cohort_label) AS cohort_label, sp.student_code,
+         COALESCE(sp.major, dm.major) AS major, COALESCE(sp.cohort_label, dm.cohort_label) AS cohort_label, sp.student_code,
          sp.enrollment_year, sp.expected_graduation_year,
-         app.fn_member_student_status(m.id) AS student_status, m.custom_dues_vnd, app.fn_member_dues_amount(m.id) AS effective_dues_vnd,
+         COALESCE(dm.student_status, 'studying') AS student_status, m.custom_dues_vnd, dm.effective_dues_vnd,
          un.name AS university_name,
          to_char(mpd.birth_date, 'DD/MM/YYYY') AS birth_dmy
     FROM members m
@@ -68,8 +68,8 @@ const MEMBER_SELECT = `
     LEFT JOIN catholic_profiles cp ON cp.member_id = m.id
     LEFT JOIN dioceses d ON d.id = cp.diocese_id
     LEFT JOIN student_profiles sp ON sp.member_id = m.id AND sp.is_current AND sp.deleted_at IS NULL
-    LEFT JOIN app.fn_directory_study(ARRAY(SELECT x.id FROM members x WHERE x.deleted_at IS NULL)) ds ON ds.member_id = m.id
-    LEFT JOIN universities un ON un.id = COALESCE(sp.university_id, ds.university_id)
+    LEFT JOIN app.fn_directory_member_meta(ARRAY(SELECT x.id FROM members x WHERE x.deleted_at IS NULL)) dm ON dm.member_id = m.id
+    LEFT JOIN universities un ON un.id = COALESCE(sp.university_id, dm.university_id)
     LEFT JOIN member_private_details mpd ON mpd.member_id = m.id`;
 
 type MemberRow = Record<string, any>;

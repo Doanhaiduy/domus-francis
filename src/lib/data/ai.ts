@@ -11,7 +11,7 @@ export function useAiStatus(enabled = true) {
   const { data, error, isLoading, mutate } = useSWR<AiStatusDto>(enabled ? AI_STATUS_KEY : null, swrFetcher, {
     shouldRetryOnError: false,
     revalidateOnFocus: false,
-    dedupingInterval: 30_000,
+    dedupingInterval: 120_000,
   });
   return { status: data, error, isLoading, mutate };
 }

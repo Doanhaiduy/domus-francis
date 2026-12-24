@@ -409,18 +409,21 @@ export async function withTx<T>(ctx: TxContext, role: DbRole, fn: (tx: Tx) => Pr
       stats.txs++;
     }
     const lit = (v: string | null | undefined) => escapeLiteral(v ?? "");
+    const useTxCtx = role === "luuxa_app" && Boolean(ctx.userId);
     const st: TxState = {
       preamble:
         `BEGIN${ctx.readOnly ? " READ ONLY" : ""};\nSET LOCAL ROLE ${role};\n` +
         `SELECT set_config('app.current_user_id', ${lit(ctx.userId)}, true), set_config('app.request_id', ${lit(ctx.requestId)}, true), ` +
         `set_config('app.client_ip', ${lit(ctx.ip)}, true), set_config('statement_timeout', '15s', true), ` +
         `set_config('lock_timeout', '5s', true), set_config('idle_in_transaction_session_timeout', '30s', true)` +
-        (ctx.checkSessionId
+        (useTxCtx
+          ? `;\nSELECT ok, must_change, need_mfa FROM app.fn_init_tx_context(${ctx.checkSessionId ? `${lit(ctx.checkSessionId)}::uuid` : "NULL::uuid"})`
+          : ctx.checkSessionId
           ? `;\nSELECT EXISTS (SELECT 1 FROM auth_sessions WHERE id = ${lit(ctx.checkSessionId)}::uuid AND revoked_at IS NULL AND expires_at > now()) AS ok,` +
             ` COALESCE((SELECT u.must_change_password FROM users u WHERE u.id = app.current_user_id()), false) AS must_change,` +
             ` (app.fn_mfa_required() AND NOT EXISTS (SELECT 1 FROM user_mfa_factors f WHERE f.user_id = app.current_user_id() AND f.confirmed_at IS NOT NULL)) AS need_mfa`
           : ""),
-      preambleResults: ctx.checkSessionId ? 4 : 3,
+      preambleResults: useTxCtx || ctx.checkSessionId ? 4 : 3,
       checkSession: !!ctx.checkSessionId,
       onSession: ctx.onSession,
     };

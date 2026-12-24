@@ -203,7 +203,7 @@ export function api(opts: RouteOptions, handler: Handler) {
               onSession: check
                 ? (gate) => {
                     // đang bị chặn (mật khẩu tạm / chưa bật 2FA) ⇒ đệm rất ngắn để vừa đổi xong là dùng được ngay trên mọi instance
-                    sessionCache.set(session!.sid, { ...gate, exp: Date.now() + (gate.mustChange || gate.needMfa ? 2_000 : 15_000) });
+                    sessionCache.set(session!.sid, { ...gate, exp: Date.now() + (gate.mustChange || gate.needMfa ? 2_000 : 60_000) });
                     if (gated) enforceGate(gate, req.nextUrl.pathname);
                   }
                 : undefined,

@@ -9,8 +9,8 @@ export const MODULES_KEY = "/api/v1/ui/modules";
 export function useModules(enabled = true) {
   const { data, isLoading } = useSWR<ModulesStateDto>(enabled ? MODULES_KEY : null, swrFetcher, {
     shouldRetryOnError: false,
-    revalidateOnFocus: true,
-    dedupingInterval: 60_000,
+    revalidateOnFocus: false,
+    dedupingInterval: 300_000,
   });
   const disabled = data?.disabled ?? {};
   return {

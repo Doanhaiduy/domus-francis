@@ -1,19 +1,23 @@
+import { NextResponse } from "next/server";
 import { api } from "@/server/http";
 import { forbidden } from "@/server/errors";
 import { DEFAULT_WRAPPED_MESSAGE, getWrappedConfig, WrappedConfigInputSchema } from "@/server/modules/wrapped";
 import { postToZaloGroup, renderZaloEvent } from "@/server/integrations/zalo";
 import { dispatchOutbox } from "@/server/outbox";
+import { getOrLoad, invalidateCache } from "@/server/ttl-cache";
 import type { WrappedConfigDto } from "@/lib/types/community-fun";
 
-/** GET /api/v1/wrapped/config — trạng thái bật/tắt Lưu Xá Wrapped cuối năm. */
+/** GET /api/v1/wrapped/config — trạng thái bật/tắt Lưu Xá Wrapped cuối năm (cache 60s). */
 export const GET = api({}, async (ctx) => {
-  const base = await ctx.db((tx) => getWrappedConfig(tx));
-  const notifiedThisYear = await ctx.dbAs("luuxa_worker", async (tx) => {
-    const r = await tx.query("SELECT 1 FROM public.system_post_log WHERE key = $1", [`wrapped-open:${base.year}`]);
-    return (r.rowCount ?? 0) > 0;
+  const dto = await getOrLoad<WrappedConfigDto>("wrapped:config", 60_000, async () => {
+    const base = await ctx.db((tx) => getWrappedConfig(tx));
+    const notifiedThisYear = await ctx.dbAs("luuxa_worker", async (tx) => {
+      const r = await tx.query("SELECT 1 FROM public.system_post_log WHERE key = $1", [`wrapped-open:${base.year}`]);
+      return (r.rowCount ?? 0) > 0;
+    });
+    return { ...base, notifiedThisYear };
   });
-  const dto: WrappedConfigDto = { ...base, notifiedThisYear };
-  return Response.json(dto);
+  return NextResponse.json(dto, { headers: { "cache-control": "private, max-age=60" } });
 });
 
 /** PUT /api/v1/wrapped/config — Chỉ Admin bật/tắt Lưu Xá Wrapped và gửi thông báo mời cả nhà xem lại 1 năm qua. */
@@ -42,6 +46,7 @@ export const PUT = api({}, async (ctx) => {
       [b.enabled, b.year, message]
     );
   });
+  invalidateCache("wrapped:config");
 
   let notifiedCount = 0;
   let zaloSent = false;

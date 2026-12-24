@@ -1,7 +1,6 @@
 "use client";
 import { useEffect } from "react";
 import useSWR, { mutate as globalMutate } from "swr";
-import { usePathname } from "next/navigation";
 import { swrFetcher } from "../api";
 import { useSession } from "../session";
 import { INBOX_PERMISSIONS, type InboxDto, type InboxItem, type InboxKind } from "../types/inbox";
@@ -10,9 +9,8 @@ export const INBOX_KEY = "/api/v1/inbox";
 /** Sự kiện cửa sổ: trang nào vừa xử lý xong một việc (duyệt đơn, xác nhận khoản…) thì phát để số việc cập nhật ngay. */
 export const INBOX_REFRESH_EVENT = "luuxa:inbox-refresh";
 
-// Làm mới gộp: nhiều thành phần cùng dùng hộp việc (thanh bên, tab con, thẻ Tổng quan, nút "Thêm") ⇒ chỉ gọi API MỘT lần cho mỗi lần đổi trang /
-// mỗi đợt sự kiện (chờ 400 ms để gộp các thao tác liên tiếp).
-let lastPath: string | null = null;
+// Làm mới gộp: nhiều thành phần cùng dùng hộp việc (thanh bên, tab con, thẻ Tổng quan, nút "Thêm") ⇒ chỉ gọi API MỘT lần cho
+// mỗi đợt sự kiện ghi (chờ 400 ms để gộp các thao tác liên tiếp).
 let timer: ReturnType<typeof setTimeout> | null = null;
 let listeners = 0;
 
@@ -35,26 +33,13 @@ const onRefreshEvent = () => refreshInbox();
  */
 export function useInbox(enabled = true) {
   const { session, can } = useSession();
-  const pathname = usePathname();
   const allowed = enabled && !!session?.member && can(INBOX_PERMISSIONS);
   const { data, error, isLoading, isValidating, mutate } = useSWR<InboxDto>(allowed ? INBOX_KEY : null, swrFetcher, {
-    refreshInterval: 60_000,
-    revalidateOnFocus: true,
-    dedupingInterval: 10_000,
+    refreshInterval: 120_000,
+    revalidateOnFocus: false,
+    dedupingInterval: 20_000,
     keepPreviousData: true,
   });
-
-  // Đổi trang ⇒ làm mới một lần (vừa xử lý xong việc ở trang trước thì số trên thanh bên đúng ngay)
-  useEffect(() => {
-    if (!allowed) return;
-    if (lastPath === null) {
-      lastPath = pathname;
-      return;
-    }
-    if (lastPath === pathname) return;
-    lastPath = pathname;
-    refreshInbox(800);
-  }, [allowed, pathname]);
 
   // Sự kiện làm mới: một bộ nghe dùng chung cho mọi thành phần
   useEffect(() => {

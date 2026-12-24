@@ -31,6 +31,18 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.19.0",
+    date: "2026-12-24",
+    title: "Tối ưu toàn hệ thống cho 100 người dùng đồng thời",
+    changes: [
+      { kind: "fix", text: "Cho phép Admin xem toàn bộ bảng điểm (gồm cả bản nháp/bị trả lại, không phụ thuộc công tắc đồng ý chia sẻ) và xác minh, trả lại hoặc mở lại bảng điểm của thành viên; sửa app.is_self không trả NULL cho tài khoản không có hồ sơ thành viên." },
+      { kind: "improve", text: "Thêm bộ đệm ngữ cảnh RLS cục bộ theo giao dịch (app.fn_init_tx_context) giúp giảm ~690× chi phí kiểm tra quyền (has_permission), ~23× truy vấn thông báo chưa đọc và ~14× truy vấn storage_files." },
+      { kind: "improve", text: "Tối ưu danh bạ thành viên (/api/v1/members) bằng hàm gộp theo lô app.fn_directory_member_meta thay vì gọi hàm SQL theo từng dòng, đồng thời sửa 3 RLS policy còn thiếu InitPlan." },
+      { kind: "improve", text: "Thêm bộ đệm TTL gộp lời gọi đồng thời trên máy chủ cho /api/v1/lookups (5 phút), /api/v1/wrapped/config (60s), cấu hình phân hệ /api/v1/ui/modules (30s) và kéo dài cache phiên hợp lệ lên 60s." },
+      { kind: "improve", text: "Giảm tần suất polling và tải lại nền ở giao diện (thông báo chưa đọc, hộp việc cần xử lý, trạng thái hằng ngày, phân hệ & AI) để giảm đáng kể lượng request khi đông người dùng." },
+    ],
+  },
+  {
     version: "1.18.1",
     date: "2026-12-22",
     title: "Tối ưu hiệu năng Học tập, kết nối CSDL & chống bão tải lại",

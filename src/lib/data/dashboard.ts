@@ -72,7 +72,7 @@ export interface UnreadCount {
   notificationsUnread: number;
 }
 
-const opts = { shouldRetryOnError: false, revalidateOnFocus: true, dedupingInterval: 20_000 };
+const opts = { shouldRetryOnError: false, revalidateOnFocus: true, dedupingInterval: 30_000 };
 
 // Bản "Q" trả về cả trạng thái tải (isLoading chỉ true ở lần tải đầu, khi chưa có dữ liệu) để trang Tổng quan hiển thị skeleton
 export const useFinanceSummaryQ = (enabled = true) => useSWR<FinanceSummary>(enabled ? "/api/v1/finance/summary" : null, swrFetcher, opts);
@@ -93,5 +93,10 @@ export function useLatestAnnouncements(limit = 5, enabled = true) {
   return useLatestAnnouncementsQ(limit, enabled).data;
 }
 export function useUnreadCount(enabled = true) {
-  return useSWR<UnreadCount>(enabled ? "/api/v1/notifications/unread-count" : null, swrFetcher, { ...opts, refreshInterval: 60_000 }).data;
+  return useSWR<UnreadCount>(enabled ? "/api/v1/notifications/unread-count" : null, swrFetcher, {
+    ...opts,
+    revalidateOnFocus: false,
+    dedupingInterval: 30_000,
+    refreshInterval: 120_000,
+  }).data;
 }

@@ -58,9 +58,13 @@ export function useAnnouncementReaders(id: string | null) {
   return { readers: data, isLoading };
 }
 
-/** { announcementsUnread, notificationsUnread } — tự làm mới mỗi 60 giây. */
+/** { announcementsUnread, notificationsUnread } — tự làm mới mỗi 120 giây (tắt tải lại thừa khi chuyển tab). */
 export function useUnreadCounts(enabled = true) {
-  const { data, mutate } = useSWR<UnreadCountDto>(enabled ? UNREAD_KEY : null, swrFetcher, { refreshInterval: 60_000 });
+  const { data, mutate } = useSWR<UnreadCountDto>(enabled ? UNREAD_KEY : null, swrFetcher, {
+    refreshInterval: 120_000,
+    revalidateOnFocus: false,
+    dedupingInterval: 30_000,
+  });
   return { counts: data ?? { announcementsUnread: 0, notificationsUnread: 0 }, mutate };
 }
 

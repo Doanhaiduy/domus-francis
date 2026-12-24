@@ -15,7 +15,7 @@ export function useMyDailyStatus(enabled = true) {
 export function useMemberDailyStatuses(enabled = true) {
   const q = useSWR<{ items: DailyStatusDto[] }>(enabled ? ALL_KEY : null, swrFetcher, {
     revalidateOnFocus: false,
-    refreshInterval: 60_000,
+    refreshInterval: 180_000,
   });
   const byMemberId = useMemo(() => {
     const map = new Map<string, DailyStatusDto>();

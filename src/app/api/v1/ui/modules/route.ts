@@ -1,25 +1,28 @@
 import { z } from "zod";
 import { api } from "@/server/http";
-import { batch } from "@/server/db";
 import { ApiError, forbidden } from "@/server/errors";
 import { MODULE_SETTING_KEY, TOGGLEABLE_MODULES, type DisabledModules, type ModulesStateDto } from "@/lib/modules";
+import { getOrLoad, invalidateCache } from "@/server/ttl-cache";
 
 const MEALS_FEATURE_KEY = "feature.meals.enabled";
 const HREFS = new Set(TOGGLEABLE_MODULES.map((m) => m.href));
 
-/** Phân hệ đang ẩn (bảo trì) — mọi thành viên đọc được để thanh bên/trang hiển thị đúng. */
-export const GET = api({}, (ctx) =>
-  ctx.db(async (tx): Promise<ModulesStateDto> => {
-    const [v, p] = await batch(tx, [
-      ["SELECT value FROM settings WHERE key = $1", [MODULE_SETTING_KEY]],
-      ["SELECT app.has_permission('setting.write') AS ok"],
-    ]);
-    const raw = (v.rows[0]?.value ?? {}) as DisabledModules;
-    const disabled: DisabledModules = {};
-    for (const [href, cfg] of Object.entries(raw)) if (HREFS.has(href)) disabled[href] = cfg ?? {};
-    return { disabled, canManage: !!p.rows[0]?.ok };
-  }),
-);
+/** Phân hệ đang ẩn (bảo trì) — mọi thành viên đọc được để thanh bên/trang hiển thị đúng (cache cấu hình chung 30s). */
+export const GET = api({}, async (ctx): Promise<ModulesStateDto> => {
+  const [disabled, canManage] = await Promise.all([
+    getOrLoad<DisabledModules>("ui:disabled_modules", 30_000, () =>
+      ctx.db(async (tx) => {
+        const v = await tx.query("SELECT value FROM settings WHERE key = $1", [MODULE_SETTING_KEY]);
+        const raw = (v.rows[0]?.value ?? {}) as DisabledModules;
+        const out: DisabledModules = {};
+        for (const [href, cfg] of Object.entries(raw)) if (HREFS.has(href)) out[href] = cfg ?? {};
+        return out;
+      })
+    ),
+    ctx.db(async (tx) => Boolean((await tx.query("SELECT app.has_permission('setting.write') AS ok")).rows[0]?.ok)),
+  ]);
+  return { disabled, canManage };
+});
 
 const Body = z.object({
   disabled: z.record(
@@ -52,6 +55,7 @@ export const PUT = api({}, async (ctx) => {
       "UPDATE settings SET value = $1::jsonb, updated_by = app.current_user_id(), updated_at = now(), version = version + 1 WHERE key = $2 AND value IS DISTINCT FROM $1::jsonb",
       [JSON.stringify(!next["/bep-com"]), MEALS_FEATURE_KEY],
     );
+    invalidateCache("ui:disabled_modules");
     return { disabled: next };
   });
 });
