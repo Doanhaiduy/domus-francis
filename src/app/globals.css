@@ -360,3 +360,67 @@ html[data-season] .season-hero .season-hero-sub { color: var(--season-bsub); }
 @keyframes season-eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
 html[data-season-motion="off"] .season-eq i { animation: none; height: 8px; }
 @media (prefers-reduced-motion: reduce) { .season-eq i { animation: none; height: 8px; } }
+
+/* =====================================================================
+   LEAFLET MAP (Cẩm nang quanh Lưu Xá) — đồng bộ chế độ sáng/tối & z-index gọn trong vùng nội dung.
+   ===================================================================== */
+.luuxa-map-root .leaflet-container {
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  background: rgb(var(--c-surface-container-low));
+  z-index: 1;
+}
+.luuxa-map-root .leaflet-pane,
+.luuxa-map-root .leaflet-top,
+.luuxa-map-root .leaflet-bottom {
+  z-index: 5;
+}
+.luuxa-map-root .leaflet-top { z-index: 10; }
+.luuxa-map-root .leaflet-bottom { z-index: 10; }
+.luuxa-map-root .leaflet-popup-content-wrapper,
+.luuxa-map-root .leaflet-popup-tip {
+  background: rgb(var(--c-white));
+  color: rgb(var(--c-gray-900));
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -10px rgb(0 0 0 / 0.22);
+}
+.luuxa-map-root .leaflet-popup-content {
+  margin: 12px 14px;
+}
+.luuxa-map-root .leaflet-popup-close-button {
+  color: rgb(var(--c-gray-500)) !important;
+  top: 6px !important;
+  right: 8px !important;
+}
+.luuxa-map-root .leaflet-bar {
+  border: 1px solid rgb(var(--c-purple-100)) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.15) !important;
+}
+.luuxa-map-root .leaflet-bar a {
+  background-color: rgb(var(--c-white)) !important;
+  color: rgb(var(--c-gray-800)) !important;
+  border-bottom-color: rgb(var(--c-gray-100)) !important;
+}
+.luuxa-map-root .leaflet-bar a:hover {
+  background-color: rgb(var(--c-purple-50)) !important;
+  color: rgb(var(--c-primary)) !important;
+}
+.luuxa-map-root .leaflet-control-attribution {
+  background: rgb(var(--c-white) / 0.82) !important;
+  color: rgb(var(--c-gray-500)) !important;
+  font-size: 9px !important;
+  border-radius: 8px 0 0 0;
+  padding: 1px 6px;
+}
+.luuxa-map-root .leaflet-control-attribution a {
+  color: rgb(var(--c-primary)) !important;
+}
+@keyframes luuxa-pin-pulse {
+  0% { transform: scale(1); opacity: 0.65; }
+  70% { transform: scale(2.15); opacity: 0; }
+  100% { transform: scale(2.15); opacity: 0; }
+}
+.luuxa-dorm-pulse {
+  animation: luuxa-pin-pulse 2.2s ease-out infinite;
+}

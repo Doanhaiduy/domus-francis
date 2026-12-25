@@ -45,7 +45,28 @@ export interface FloorplanCanvasProps {
   onDeleteRoom?: (roomId: string) => void;
   /** Không có quyền xếp phòng: tắt kéo thả thành viên */
   readOnly?: boolean;
+  /** Lớp trạng thái sống (Live Floorplan) */
+  liveOverlay?: boolean;
+  dailyStatusMap?: Record<string, { emoji: string; message: string; preset: string }>;
+  tonightLeaveNames?: Record<string, { kind: string; effectiveEndsAt: string; doorForMe: boolean }>;
+  dutyMemberIds?: Set<string>;
+  openIssuesByRoom?: Record<string, { id: string; code: string; title: string; urgency: string }[]>;
 }
+
+const FIXED_ROOM_BOUNDS: Record<string, { floor: number; x: number; y: number; w: number; h: number }> = {
+  "P.XE": { floor: 1, x: 107, y: 99, w: 60, h: 150 },
+  "P.1": { floor: 1, x: 167, y: 67, w: 76, h: 131 },
+  "P.2": { floor: 1, x: 243, y: 67, w: 133, h: 131 },
+  "P.WC_P2": { floor: 1, x: 376, y: 67, w: 96, h: 41 },
+  "P.3": { floor: 1, x: 376, y: 108, w: 96, h: 165 },
+  "P.SANH1": { floor: 1, x: 167, y: 198, w: 209, h: 51 },
+  "P.WC_NGOAI": { floor: 1, x: 500, y: 15, w: 159, h: 77 },
+  "P.4": { floor: 2, x: 167, y: 67, w: 209, h: 78 },
+  "P.WC_P4": { floor: 2, x: 376, y: 67, w: 96, h: 37 },
+  "P.WC_P5": { floor: 2, x: 376, y: 104, w: 96, h: 33 },
+  "P.5": { floor: 2, x: 376, y: 137, w: 96, h: 141 },
+  "P.SANH2": { floor: 2, x: 167, y: 145, w: 209, h: 104 },
+};
 
 // Các phòng đã có hình vẽ cố định trong bản vẽ Tầng 1/Tầng 2; phòng khác được vẽ động theo tọa độ layout_x/y/w/h trong DB
 const FIXED_ROOM_CODES = new Set(["P.XE", "P.1", "P.2", "P.WC_P2", "P.3", "P.SANH1", "P.WC_NGOAI", "P.4", "P.WC_P4", "P.WC_P5", "P.5", "P.SANH2"]);
@@ -60,6 +81,11 @@ export const FloorplanCanvas: React.FC<FloorplanCanvasProps> = ({
   onMoveMember,
   onSelectRoom,
   readOnly = false,
+  liveOverlay = false,
+  dailyStatusMap,
+  tonightLeaveNames,
+  dutyMemberIds,
+  openIssuesByRoom,
 }) => {
   const { showToast } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -227,6 +253,64 @@ export const FloorplanCanvas: React.FC<FloorplanCanvasProps> = ({
         </g>
       );
     });
+  };
+
+  const renderLiveBadges = (floorId: number) => {
+    if (!liveOverlay) return null;
+    const entries = Object.entries(FIXED_ROOM_BOUNDS).filter(([, b]) => b.floor === floorId);
+    return (
+      <g className="pointer-events-none">
+        {entries.map(([code, b]) => {
+          const roomIssues = openIssuesByRoom?.[code] ?? [];
+          const occs = roomOccupantsMap[code] ?? [];
+          const activeStatuses = occs.filter((m) => !!dailyStatusMap?.[m.id]);
+          const absentCount = occs.filter((m) => {
+            const full = m.fullName.toLowerCase();
+            const short = (m.name || "").toLowerCase();
+            return !!tonightLeaveNames?.[full] || (!!short && !!tonightLeaveNames?.[short]);
+          }).length;
+          const dutyCount = occs.filter((m) => dutyMemberIds?.has(m.id)).length;
+          if (roomIssues.length === 0 && activeStatuses.length === 0 && absentCount === 0 && dutyCount === 0) return null;
+          const issueUrgent = roomIssues.some((i) => i.urgency === "critical" || i.urgency === "high");
+          const statusEmojis = activeStatuses.slice(0, 3).map((m) => dailyStatusMap![m.id].emoji).join("");
+          const pillText = [
+            statusEmojis || "",
+            absentCount > 0 ? `🌙${absentCount}` : "",
+            dutyCount > 0 ? `🧹${dutyCount}` : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <g key={`live-${code}`}>
+              {roomIssues.length > 0 && (
+                <g transform={`translate(${b.x + b.w - 30}, ${b.y + 4})`}>
+                  <rect width="26" height="16" rx="8" fill={issueUrgent ? "#e11d48" : "#d97706"} stroke="#ffffff" strokeWidth="1.2" />
+                  <text x="13" y="9" textAnchor="middle" dominantBaseline="central" fill="#ffffff" fontSize="9" fontWeight="800">
+                    !{roomIssues.length}
+                  </text>
+                </g>
+              )}
+              {pillText && (
+                <g transform={`translate(${b.x + 4}, ${b.y + b.h - 19})`}>
+                  <rect
+                    width={Math.min(b.w - 8, 18 + pillText.length * 6.5)}
+                    height="15"
+                    rx="7"
+                    fill="#ffffff"
+                    fillOpacity="0.94"
+                    stroke="#c4b5fd"
+                    strokeWidth="0.9"
+                  />
+                  <text x="6" y="8" dominantBaseline="central" fontSize="9" fontWeight="700" fill="#4c1d95">
+                    {pillText}
+                  </text>
+                </g>
+              )}
+            </g>
+          );
+        })}
+      </g>
+    );
   };
 
   if (!mounted) return null;
@@ -1081,6 +1165,7 @@ export const FloorplanCanvas: React.FC<FloorplanCanvasProps> = ({
                   <text x="246" y="374" dominantBaseline="central" fill="#52514e" fontSize="11" fontWeight="600">
                     Bồn cầu
                   </text>
+                  {renderLiveBadges(1)}
                   {renderDynamicRooms(1, true)}
                 </svg>
               ) : activeFloorId !== 2 ? (
@@ -1708,6 +1793,7 @@ export const FloorplanCanvas: React.FC<FloorplanCanvasProps> = ({
                   <text x="236" y="374" dominantBaseline="central" fill="#52514e" fontSize="11" fontWeight="600">
                     Bồn cầu
                   </text>
+                  {renderLiveBadges(2)}
                   {renderDynamicRooms(2, true)}
                 </svg>
               )}

@@ -1,14 +1,15 @@
 "use client";
 
 // Báo hỏng thiết bị & cơ sở — ghi maintenance_issues (mức khẩn ⇒ hạn SLA), ảnh hiện trạng gắn media_attachments (before_photo, bucket maintenance).
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { X, AlertTriangle, Loader2 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
 import { errorMessage } from "@/lib/api";
 import { CustomInput, CustomSelect, CustomTextarea, ImageUploadDropzone, type SelectOption } from "@/components/ui/FormControls";
+import MiniFloorplanPicker from "@/components/ui/MiniFloorplanPicker";
 import { issuesApi, refreshIssues, useIssues } from "@/lib/data/duty";
-import { URGENCY_LABEL } from "@/lib/duty-format";
+import { ISSUE_STATUS_LABEL, URGENCY_LABEL, isOpenIssue } from "@/lib/duty-format";
 import type { IssueUrgency } from "@/lib/types/duty";
 import type { AiResultDto } from "@/lib/types/ai";
 import { AiLabel, AiSuggestButton } from "@/components/ai/AiParts";
@@ -18,7 +19,7 @@ const OTHER = "__other__";
 export default function ReportIssueModal() {
   const { closeModal, rooms, floors, showToast } = useApp();
   const { can, session } = useSession();
-  const { areas, categories } = useIssues();
+  const { issues, areas, categories } = useIssues();
 
   const [issueTitle, setIssueTitle] = useState("");
   const [issueLocation, setIssueLocation] = useState("");
@@ -29,6 +30,47 @@ export default function ReportIssueModal() {
   const [issuePhoto, setIssuePhoto] = useState("");
   const [busy, setBusy] = useState(false);
   const [triage, setTriage] = useState<AiResultDto<"facility.issue_triage"> | null>(null);
+
+  // Nhận phòng gợi ý nếu mở từ Sơ đồ nhà ("+ Báo hỏng phòng này")
+  useEffect(() => {
+    try {
+      const pre = sessionStorage.getItem("luuxa-prefill-issue-room");
+      if (pre) {
+        setIssueLocation(pre);
+        sessionStorage.removeItem("luuxa-prefill-issue-room");
+      }
+    } catch {
+      /* bỏ qua */
+    }
+  }, []);
+
+  const openIssueCountByValue = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const iss of issues) {
+      if (!isOpenIssue(iss.status)) continue;
+      if (iss.roomCode) {
+        const k = `room:${iss.roomCode}`;
+        map[k] = (map[k] ?? 0) + 1;
+      } else if (iss.location) {
+        const k = `area:${iss.location}`;
+        map[k] = (map[k] ?? 0) + 1;
+      }
+    }
+    return map;
+  }, [issues]);
+
+  const sameSpotOpenIssues = useMemo(() => {
+    if (!issueLocation || issueLocation === OTHER) return [];
+    if (issueLocation.startsWith("room:")) {
+      const code = issueLocation.slice(5);
+      return issues.filter((i) => isOpenIssue(i.status) && i.roomCode === code);
+    }
+    if (issueLocation.startsWith("area:")) {
+      const name = issueLocation.slice(5).toLowerCase();
+      return issues.filter((i) => isOpenIssue(i.status) && i.location.toLowerCase().includes(name));
+    }
+    return [];
+  }, [issues, issueLocation]);
 
   const floorName = (level: number) => floors.find((f) => f.id === level)?.name ?? `Tầng ${level}`;
   const locationOptions: SelectOption[] = useMemo(() => {
@@ -106,7 +148,7 @@ export default function ReportIssueModal() {
             placeholder="Ví dụ: Vòi nước rỉ, Bóng đèn phòng cháy, Quạt trần kêu to..."
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <CustomSelect label="Vị trí khu vực *" value={issueLocation} onChange={setIssueLocation} options={locationOptions} />
             <CustomSelect
               label="Mức độ khẩn cấp"
@@ -115,6 +157,30 @@ export default function ReportIssueModal() {
               options={(["medium", "high", "critical", "low"] as IssueUrgency[]).map((u) => ({ value: u, label: URGENCY_LABEL[u] }))}
             />
           </div>
+
+          <MiniFloorplanPicker
+            value={issueLocation}
+            onChange={setIssueLocation}
+            rooms={rooms}
+            areas={areas}
+            openIssueCountByValue={openIssueCountByValue}
+          />
+
+          {sameSpotOpenIssues.length > 0 && (
+            <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+              <div className="font-extrabold flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                Vị trí này đang có {sameSpotOpenIssues.length} sự cố chưa xong — kiểm tra tránh báo trùng nhé:
+              </div>
+              <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-amber-800">
+                {sameSpotOpenIssues.slice(0, 4).map((si) => (
+                  <li key={si.id}>
+                    <span className="font-mono font-bold">#{si.code}</span> {si.title} ({ISSUE_STATUS_LABEL[si.status]})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <AiSuggestButton
             task="facility.issue_triage"

@@ -36,6 +36,10 @@ import Link from "next/link";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
 import { useMemberDailyStatuses } from "@/lib/data/daily-status";
+import { useLeaveTonight } from "@/lib/data/leave";
+import { useDutyBoard, useIssues } from "@/lib/data/duty";
+import { ISSUE_STATUS_LABEL, isOpenIssue } from "@/lib/duty-format";
+import { LEAVE_KIND_LABEL } from "@/lib/types/leave";
 import type { Room, Floor, RoomType, Member } from "@/lib/types/members";
 import { CustomSelect, CustomInput, CustomToggle, CustomTextarea, SelectOption } from "@/components/ui/FormControls";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -80,13 +84,52 @@ export default function SoDoNhaPage() {
     moveMemberToRoom,
     removeMemberFromRoom,
     showToast,
+    openModal,
   } = useApp();
 
   // Quyền đọc từ DB (role_permissions): xếp/chuyển phòng vs. sửa cấu trúc nhà (phòng, tầng, tọa độ)
   const { can, session } = useSession();
-  const { byMemberId: statusByMember } = useMemberDailyStatuses(!!session?.member);
+  const ready = !!session?.member;
+  const { byMemberId: statusByMember } = useMemberDailyStatuses(ready);
+  const tonightLeaveData = useLeaveTonight(ready);
+  const tonightLeave = useMemo(() => tonightLeaveData?.items ?? [], [tonightLeaveData]);
+  const { issues } = useIssues(ready);
+  const { board: dutyBoard } = useDutyBoard(null, ready);
   const canManageHouse = can("house.assign");
   const canStructure = can("house.structure.manage");
+
+  const [liveOverlay, setLiveOverlay] = useState(true);
+
+  const tonightLeaveNames = useMemo(() => {
+    const map: Record<string, { kind: string; effectiveEndsAt: string; doorForMe: boolean }> = {};
+    for (const item of tonightLeave) {
+      map[item.memberName.toLowerCase()] = {
+        kind: item.kind,
+        effectiveEndsAt: item.effectiveEndsAt,
+        doorForMe: item.doorForMe,
+      };
+    }
+    return map;
+  }, [tonightLeave]);
+
+  const dutyMemberIds = useMemo(() => {
+    const s = new Set<string>();
+    for (const m of dutyBoard?.week.members ?? []) s.add(m.id);
+    return s;
+  }, [dutyBoard?.week.members]);
+
+  const openIssuesByRoom = useMemo(() => {
+    const map: Record<string, typeof issues> = {};
+    for (const iss of issues) {
+      if (!isOpenIssue(iss.status) || !iss.roomCode) continue;
+      if (!map[iss.roomCode]) map[iss.roomCode] = [];
+      map[iss.roomCode].push(iss);
+    }
+    return map;
+  }, [issues]);
+
+  const totalOpenRoomIssues = useMemo(() => Object.values(openIssuesByRoom).reduce((s, arr) => s + arr.length, 0), [openIssuesByRoom]);
+  const totalActiveStatuses = statusByMember.size;
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -708,7 +751,38 @@ export default function SoDoNhaPage() {
 
       {/* 4. ARCHITECTURAL FLOORPLAN DISPLAY */}
       {viewMode === "canvas" ? (
-        <div className="flex flex-col gap-6 animate-in fade-in duration-200">
+        <div className="flex flex-col gap-4 animate-in fade-in duration-200">
+          {/* Live Floorplan Bar */}
+          <div className="rounded-2xl bg-white border border-purple-100 p-3.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-primary">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Live Floorplan
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-purple-50 text-primary font-bold text-[11px]">
+                ✨ {totalActiveStatuses} trạng thái hôm nay
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold text-[11px]">
+                🌙 {tonightLeave.length} vắng/muộn tối nay
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold text-[11px]">
+                🧹 {dutyMemberIds.size} trực tuần này
+              </span>
+              {totalOpenRoomIssues > 0 && (
+                <Link
+                  href="/hau-can?tab=bao-hong"
+                  className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-bold text-[11px] hover:bg-rose-100"
+                >
+                  ⚠ {totalOpenRoomIssues} sự cố phòng đang mở
+                </Link>
+              )}
+            </div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-gray-600 shrink-0">
+              <span>Lớp trạng thái sống</span>
+              <CustomToggle checked={liveOverlay} onChange={setLiveOverlay} />
+            </div>
+          </div>
+
           <FloorplanCanvas
             floors={floors}
             activeFloorId={typeof selectedFloor === "number" ? selectedFloor : (floors[0]?.id || 1)}
@@ -717,6 +791,11 @@ export default function SoDoNhaPage() {
             members={members}
             readOnly={!canManageHouse}
             roomOccupantsMap={roomOccupantsMap}
+            liveOverlay={liveOverlay}
+            dailyStatusMap={Object.fromEntries(Array.from(statusByMember.entries()).map(([k, v]) => [k, { emoji: v.emoji, message: v.message, preset: v.preset }]))}
+            tonightLeaveNames={tonightLeaveNames}
+            dutyMemberIds={dutyMemberIds}
+            openIssuesByRoom={openIssuesByRoom}
             onUpdateRoomPosition={(roomId, x, y, w, h) => {
               updateRoom(roomId, { x, y, w, h });
             }}
@@ -1145,12 +1224,31 @@ export default function SoDoNhaPage() {
                             {m.avatarText}
                           </div>
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-xs font-bold text-gray-900">{m.fullName}</span>
                               <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100 text-primary">
                                 {m.role}
                               </span>
+                              {dutyMemberIds.has(m.id) && (
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                  🧹 Trực tuần
+                                </span>
+                              )}
+                              {(() => {
+                                const lv = tonightLeaveNames[m.fullName.toLowerCase()] || tonightLeaveNames[(m.name || "").toLowerCase()];
+                                if (!lv) return null;
+                                return (
+                                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                    🌙 {LEAVE_KIND_LABEL[lv.kind as keyof typeof LEAVE_KIND_LABEL] ?? "Vắng tối nay"}
+                                  </span>
+                                );
+                              })()}
                             </div>
+                            {statusByMember.get(m.id) && (
+                              <p className="text-[11px] text-primary font-semibold mt-0.5">
+                                {statusByMember.get(m.id)!.emoji} {statusByMember.get(m.id)!.message}
+                              </p>
+                            )}
                             <div className="flex items-center gap-3 text-[11px] text-gray-500 mt-0.5">
                               <span className="flex items-center gap-1">
                                 <Phone className="w-3 h-3" />
@@ -1206,6 +1304,58 @@ export default function SoDoNhaPage() {
                 )}
               </div>
             )}
+
+            {/* Sự cố đang mở tại phòng này */}
+            {(() => {
+              const roomIss = openIssuesByRoom[selectedRoomForDetail.id] ?? [];
+              return (
+                <div className="space-y-2 pt-3 border-t border-gray-100">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Sự cố đang mở tại phòng ({roomIss.length})
+                    </h4>
+                    {can("issue.create") && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            sessionStorage.setItem("luuxa-prefill-issue-room", `room:${selectedRoomForDetail.id}`);
+                          } catch {
+                            /* bỏ qua */
+                          }
+                          setSelectedRoomForDetail(null);
+                          openModal("reportIssue");
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold hover:bg-rose-100"
+                      >
+                        <ShieldAlert className="w-3 h-3" /> + Báo hỏng phòng này
+                      </button>
+                    )}
+                  </div>
+                  {roomIss.length === 0 ? (
+                    <p className="text-[11px] text-emerald-700 bg-emerald-50/70 rounded-xl px-3 py-2 font-medium">
+                      ✓ Phòng hiện không có sự cố hỏng hóc nào đang mở.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {roomIss.map((iss) => (
+                        <Link
+                          key={iss.id}
+                          href={`/hau-can?tab=bao-hong&issue=${iss.id}`}
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50/60 border border-rose-100 hover:border-rose-300 text-xs transition"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-mono text-[10px] font-bold text-rose-700 mr-1.5">#{iss.code}</span>
+                            <span className="font-bold text-gray-900">{iss.title}</span>
+                          </div>
+                          <span className="shrink-0 text-[10px] font-bold text-rose-700">{ISSUE_STATUS_LABEL[iss.status]} →</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
               </div>
 

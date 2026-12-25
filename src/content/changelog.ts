@@ -31,6 +31,19 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.21.0",
+    date: "2026-12-25",
+    title: "Bản đồ tương tác Cẩm nang & Giờ lễ toàn quốc, Live Floorplan và Báo hỏng Timeline",
+    changes: [
+      { kind: "feat", text: "Nâng cấp mục Quanh Lưu Xá có gì? thành Bản đồ tương tác Leaflet (Sáng/Tối, vòng bán kính 500m/1km/2km, đồng bộ 2 chiều bản đồ ↔ danh sách, 3 chế độ xem, dải khẩn cấp 1 chạm, quét thêm điểm quanh vùng từ OpenStreetMap, tìm địa chỉ toàn Nha Trang, vẽ tuyến đường từ Lưu Xá và tự bóc tọa độ từ link Google Maps)." },
+      { kind: "feat", text: "Rà soát & đối chiếu lại toàn bộ địa điểm/giờ lễ Nha Trang từ giaophannhatrang.com & giothanhle.net: sửa địa chỉ Quán Cơm Quỳnh (126 Nguyễn Đình Chiểu), nạp tọa độ chuẩn cho 60 địa điểm và bổ sung đủ 21/21 nhà thờ Giáo hạt Nha Trang." },
+      { kind: "feat", text: "Thêm Trợ lý tìm giờ Thánh lễ (gắn Lịch Phụng Vụ Việt Nam, gợi ý theo giờ rảnh + thời gian di chuyển, dòng thời gian giờ lễ) và chế độ tra cứu toàn bộ 4.192+ nhà thờ Việt Nam theo Giáo phận/Tỉnh thành (mặc định hiển thị Nha Trang)." },
+      { kind: "feat", text: "Thêm tiện ích Hôm nay ăn gì / đi đâu? và nút 1 chạm xác nhận Còn mở · Giá chuẩn để cộng đoàn cùng giữ dữ liệu sống." },
+      { kind: "feat", text: "Nâng cấp Sơ đồ nhà thành Live Floorplan (phủ lớp trạng thái hằng ngày, vắng/muộn tối nay, trực tuần và cảnh báo sự cố đang mở từng phòng) kèm nút báo hỏng nhanh cho phòng." },
+      { kind: "feat", text: "Nâng cấp Báo hỏng & Sự cố với sơ đồ mini chọn vị trí (tự cảnh báo chống báo trùng khi khu vực đang có sự cố mở), thanh tiến độ 4 chặng và dòng thời gian xử lý trực quan." },
+    ],
+  },
+  {
     version: "1.20.0",
     date: "2026-12-24",
     title: "Tối ưu hiệu năng đợt 2: Thu chi, Bếp & Cơm, Phụng vụ và Báo cáo",
