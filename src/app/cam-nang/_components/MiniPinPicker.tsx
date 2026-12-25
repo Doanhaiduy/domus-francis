@@ -5,8 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { DORM_COORDS } from "@/lib/local-guide-geo";
 
-const TILE_LIGHT = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const TILE_DARK = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+const TILE_STREET = "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png";
 
 export default function MiniPinPicker({
   lat,
@@ -25,11 +24,10 @@ export default function MiniPinPicker({
 
   useEffect(() => {
     if (!ref.current || mapRef.current) return;
-    const isDark = document.documentElement.classList.contains("dark");
     const initLat = lat ?? DORM_COORDS.lat;
     const initLng = lng ?? DORM_COORDS.lng;
     const map = L.map(ref.current, { center: [initLat, initLng], zoom: 16 });
-    L.tileLayer(isDark ? TILE_DARK : TILE_LIGHT, { maxZoom: 19, attribution: "&copy; OSM &copy; CARTO" }).addTo(map);
+    L.tileLayer(TILE_STREET, { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
 
     // Chấm Lưu Xá tham chiếu
     L.circleMarker([DORM_COORDS.lat, DORM_COORDS.lng], {
@@ -106,7 +104,7 @@ export default function MiniPinPicker({
   }, [lat, lng]);
 
   return (
-    <div className="luuxa-map-root rounded-2xl overflow-hidden border border-purple-100">
+    <div data-map-style="street" className="luuxa-map-root rounded-2xl overflow-hidden border border-purple-100">
       <div ref={ref} className="w-full h-48" />
       <div className="bg-surface-container-low px-3 py-1.5 text-[10px] text-gray-500 flex items-center justify-between gap-2">
         <span>Chạm lên bản đồ hoặc kéo ghim đỏ để chọn đúng vị trí.</span>

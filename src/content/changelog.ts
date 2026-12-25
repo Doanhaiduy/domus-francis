@@ -31,6 +31,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.21.1",
+    date: "2026-12-25",
+    title: "Chuyển nền bản đồ Cẩm nang sang OpenStreetMap & Vệ tinh Esri (miễn phí, không cần API key)",
+    changes: [
+      { kind: "fix", text: "Thay tile CartoDB (bị yêu cầu API key) bằng OpenStreetMap France (miễn phí, không cần tài khoản/key) cho cả bản đồ chính và bản đồ chọn ghim mini." },
+      { kind: "feat", text: "Thêm nút chuyển nhanh chế độ Đường phố / Vệ tinh (Esri World Imagery) ngay trên bản đồ Cẩm nang; chế độ tối tự phủ bộ lọc dịu mắt lên lớp đường phố mà giữ nguyên màu ghim và popup." },
+    ],
+  },
+  {
     version: "1.21.0",
     date: "2026-12-25",
     title: "Bản đồ tương tác Cẩm nang & Giờ lễ toàn quốc, Live Floorplan và Báo hỏng Timeline",

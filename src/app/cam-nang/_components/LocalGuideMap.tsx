@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Crosshair, Loader2, Radar, Route, X } from "lucide-react";
+import { Crosshair, Layers, Loader2, Radar, Route, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AREA_PRESETS, DORM_COORDS, formatDistance } from "@/lib/local-guide-geo";
 import {
@@ -14,9 +14,10 @@ import {
   type RoutePreviewDto,
 } from "@/lib/types/local-guide";
 
-const TILE_LIGHT = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const TILE_DARK = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>';
+const TILE_STREET = "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png";
+const TILE_SATELLITE = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const ATTR_STREET = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const ATTR_SATELLITE = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a>';
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
@@ -107,16 +108,7 @@ export default function LocalGuideMap({
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const searchLayerRef = useRef<L.LayerGroup | null>(null);
   const markerMapRef = useRef<Map<string, L.Marker>>(new Map());
-  const [isDark, setIsDark] = useState(false);
-
-  // Theo dõi chế độ Sáng / Tối của <html>
-  useEffect(() => {
-    const sync = () => setIsDark(document.documentElement.classList.contains("dark"));
-    sync();
-    const obs = new MutationObserver(sync);
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
-  }, []);
+  const [mapStyle, setMapStyle] = useState<"street" | "satellite">("street");
 
   // Khởi tạo bản đồ Leaflet 1 lần
   useEffect(() => {
@@ -127,8 +119,8 @@ export default function LocalGuideMap({
       zoomControl: false,
     });
     L.control.zoom({ position: "bottomright" }).addTo(map);
-    const tile = L.tileLayer(document.documentElement.classList.contains("dark") ? TILE_DARK : TILE_LIGHT, {
-      attribution: TILE_ATTR,
+    const tile = L.tileLayer(TILE_STREET, {
+      attribution: ATTR_STREET,
       maxZoom: 19,
     }).addTo(map);
 
@@ -159,11 +151,19 @@ export default function LocalGuideMap({
     };
   }, []);
 
-  // Đổi nền tile khi chuyển Sáng/Tối
+  // Đổi lớp bản đồ Phố (OSM France) / Vệ tinh (Esri World Imagery)
   useEffect(() => {
-    if (!tileRef.current) return;
-    tileRef.current.setUrl(isDark ? TILE_DARK : TILE_LIGHT);
-  }, [isDark]);
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileRef.current) map.removeLayer(tileRef.current);
+    const next = L.tileLayer(mapStyle === "satellite" ? TILE_SATELLITE : TILE_STREET, {
+      attribution: mapStyle === "satellite" ? ATTR_SATELLITE : ATTR_STREET,
+      maxZoom: 19,
+    });
+    next.addTo(map);
+    next.bringToBack();
+    tileRef.current = next;
+  }, [mapStyle]);
 
   // Vẽ vòng bán kính 500m / 1km / 2km
   useEffect(() => {
@@ -314,11 +314,14 @@ export default function LocalGuideMap({
   };
 
   return (
-    <div className={cn("luuxa-map-root relative rounded-3xl overflow-hidden border border-purple-100 bg-surface-container-low shadow-xs", className)}>
+    <div
+      data-map-style={mapStyle}
+      className={cn("luuxa-map-root relative rounded-3xl overflow-hidden border border-purple-100 bg-surface-container-low shadow-xs", className)}
+    >
       <div ref={containerRef} className="w-full h-full min-h-[380px]" />
 
-      {/* Thanh nhảy nhanh khu vực (trên cùng) */}
-      <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center gap-1.5">
+      {/* Thanh nhảy nhanh khu vực + chuyển lớp Phố/Vệ tinh (trên cùng) */}
+      <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-1.5">
         <div className="pointer-events-auto flex items-center gap-1 overflow-x-auto max-w-full rounded-2xl bg-white/95 backdrop-blur-md p-1 shadow-md border border-purple-100">
           {AREA_PRESETS.map((a) => (
             <button
@@ -331,6 +334,16 @@ export default function LocalGuideMap({
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setMapStyle((s) => (s === "street" ? "satellite" : "street"))}
+          className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-purple-100 text-[11px] font-bold text-gray-700 hover:text-primary hover:bg-purple-50 shadow-md transition whitespace-nowrap"
+          title={mapStyle === "street" ? "Chuyển sang ảnh vệ tinh" : "Chuyển sang bản đồ đường phố"}
+        >
+          <Layers className="w-3.5 h-3.5 text-primary" />
+          <span>{mapStyle === "street" ? "Vệ tinh" : "Đường phố"}</span>
+        </button>
       </div>
 
       {/* Nút quét thêm quanh vùng này + về Lưu Xá (dưới trái) */}

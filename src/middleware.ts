@@ -88,7 +88,7 @@ const CSP_REPORT_ONLY = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ""} ${TURNSTILE}${VERCEL_LIVE}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${CLOUDINARY_RES} ${SUPABASE} https://*.basemaps.cartocdn.com https://tile.openstreetmap.org${R2_CSP}${VERCEL_LIVE}`,
+  `img-src 'self' data: blob: ${CLOUDINARY_RES} ${SUPABASE} https://tile.openstreetmap.org https://*.tile.openstreetmap.fr https://server.arcgisonline.com${R2_CSP}${VERCEL_LIVE}`,
   "font-src 'self' data:",
   `media-src 'self' blob: ${CLOUDINARY_RES} ${SUPABASE}${R2_CSP}`,
   `connect-src 'self' ${CLOUDINARY_API} ${CLOUDINARY_RES} ${SUPABASE}${R2_CSP} ${TURNSTILE}${DEV ? " ws: wss:" : ""}${VERCEL_LIVE}`,

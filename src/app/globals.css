@@ -424,3 +424,6 @@ html[data-season-motion="off"] .season-eq i { animation: none; height: 8px; }
 .luuxa-dorm-pulse {
   animation: luuxa-pin-pulse 2.2s ease-out infinite;
 }
+html.dark .luuxa-map-root[data-map-style="street"] .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%) saturate(85%);
+}
