@@ -14,6 +14,7 @@ import { useTheme } from "@/lib/theme";
 import { isPublicSitePath } from "@/lib/public-site";
 import type { SeasonMusic, SeasonState } from "@/lib/seasons/types";
 import { seasonFx, seasonTokens, type SeasonTokens } from "./catalog";
+import { SEASON_ICON_THEME, seasonIconUrls } from "@/lib/seasons/icons";
 import type { SeasonFx } from "./fx-engine";
 
 export type DecorPref = "full" | "static" | "off";
@@ -153,6 +154,45 @@ export function SeasonProvider({ children }: { children: React.ReactNode }) {
     if (state?.id === "holyweek" && state?.solemn) el.dataset.seasonSolemn = "1";
     else delete el.dataset.seasonSolemn;
   }, [tokens, state, motion]);
+
+  // Đồng bộ tức thì favicon, apple-touch-icon & theme-color theo mùa (kể cả khi Admin xem thử)
+  useEffect(() => {
+    const seasonId = active && state ? state.id : "ordinary";
+    const urls = seasonIconUrls(seasonId);
+    const theme = SEASON_ICON_THEME[seasonId];
+
+    // 1. Favicon tab trình duyệt
+    const icons = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]'));
+    for (const link of icons) {
+      if (!link.dataset.defaultHref) link.dataset.defaultHref = link.getAttribute("href") ?? "";
+      link.setAttribute("href", active ? urls.favicon : link.dataset.defaultHref);
+    }
+
+    // 2. apple-touch-icon (hữu ích khi người dùng iOS thêm mới vào MH chính trong mùa lễ)
+    let apple = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+    if (apple) {
+      if (!apple.dataset.defaultHref) apple.dataset.defaultHref = apple.getAttribute("href") ?? "";
+      apple.setAttribute("href", active ? urls.apple180 : apple.dataset.defaultHref);
+    } else if (active) {
+      apple = document.createElement("link");
+      apple.rel = "apple-touch-icon";
+      apple.dataset.defaultHref = "/apple-icon.png";
+      apple.href = urls.apple180;
+      document.head.appendChild(apple);
+    }
+
+    // 3. theme-color thanh trình duyệt di động
+    const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+    for (const m of metas) {
+      if (!m.dataset.defaultColor) m.dataset.defaultColor = m.getAttribute("content") ?? "";
+      const isDarkMeta = (m.getAttribute("media") ?? "").includes("dark");
+      if (active) {
+        m.setAttribute("content", isDarkMeta || dark ? "#12111a" : theme.themeColor);
+      } else {
+        m.setAttribute("content", m.dataset.defaultColor);
+      }
+    }
+  }, [active, state, dark]);
 
   // Hiệu ứng canvas
   const fxRef = useRef<SeasonFx | null>(null);

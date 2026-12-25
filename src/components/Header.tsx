@@ -24,7 +24,8 @@ import { useUnreadCount } from "@/lib/data/dashboard";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/lib/theme";
 import { syncAppBadge } from "@/lib/push";
-import { SeasonChip, SeasonGarland, SeasonLogoOrnament, SeasonMusicButton } from "@/components/season/SeasonDecor";
+import { SeasonChip, SeasonGarland, SeasonMusicButton } from "@/components/season/SeasonDecor";
+import { BrandMark } from "@/components/season/BrandMark";
 
 const ROLE_CONFIGS: Record<
   string,
@@ -120,10 +121,7 @@ export const Header: React.FC = () => {
         <div className="flex items-center gap-2.5 flex-1 min-w-0 max-w-md">
           {/* Điện thoại: menu đầy đủ mở bằng nút "Thêm" ở thanh điều hướng dưới (MobileBottomNav) — đầu trang chỉ còn biểu tượng về Tổng quan */}
           <Link href="/" aria-label="Lưu Xá Phanxicô — về Tổng quan" className="lg:hidden flex items-center gap-1.5 shrink-0">
-            <div className="relative w-7 h-7 rounded-lg bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-bold text-sm shadow-xs">
-              ✝
-              <SeasonLogoOrnament size="sm" />
-            </div>
+            <BrandMark size="sm" />
           </Link>
 
           {/* Search Bar / Command Palette Trigger */}

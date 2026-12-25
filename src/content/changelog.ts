@@ -31,6 +31,16 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.22.0",
+    date: "2026-12-25",
+    title: "Icon ứng dụng, Favicon, Brand Logo & PWA Manifest động theo mùa",
+    changes: [
+      { kind: "feat", text: "Sinh sẵn bộ 40 icon PNG theo 10 mùa phụng vụ & lễ hội (Mùa Vọng, Giáng Sinh, Giao thừa, Tết Nguyên Đán, Mùa Chay, Tuần Thánh, Phục Sinh, Hiện Xuống, Tháng Hoa, Bổn mạng) tại public/icons/seasons/." },
+      { kind: "feat", text: "Chuyển Web App Manifest (/manifest.webmanifest) sang động để tự trả icon và theme_color đúng mùa hiện hành (Android Chrome & desktop PWA tự cập nhật sau vài ngày; iOS áp dụng khi cài mới)." },
+      { kind: "feat", text: "Đồng bộ tức thì favicon, apple-touch-icon, meta theme-color (kể cả khi Admin bật Xem thử mùa) và màu nền logo thương hiệu (BrandMark) ở Sidebar, Header và trang Đăng nhập." },
+    ],
+  },
+  {
     version: "1.21.1",
     date: "2026-12-25",
     title: "Chuyển nền bản đồ Cẩm nang sang OpenStreetMap & Vệ tinh Esri (miễn phí, không cần API key)",

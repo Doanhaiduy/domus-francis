@@ -9,7 +9,8 @@ import { AppFooter } from "@/components/AppFooter";
 import { ThemeToggle } from "@/lib/theme";
 import { LEGAL_PATHS, LEGAL_VERSION } from "@/content/legal";
 import { cn } from "@/lib/utils";
-import { SeasonLoginBackdrop, SeasonLogoOrnament, SeasonLoginGreeting } from "@/components/season/SeasonDecor";
+import { SeasonLoginBackdrop, SeasonLoginGreeting } from "@/components/season/SeasonDecor";
+import { BrandMark } from "@/components/season/BrandMark";
 import { TurnstileWidget } from "@/components/ui/TurnstileWidget";
 
 /** Tính năng xác thực đang bật (GET /api/v1/auth/capabilities): ẩn/hiện "Quên mật khẩu", tab "Đăng ký tài khoản", Turnstile. */
@@ -222,10 +223,7 @@ export default function DangNhapPage() {
         <div className="absolute -bottom-16 -left-16 w-36 h-36 bg-indigo-200/50 rounded-full blur-3xl pointer-events-none" />
 
         {/* LOGO ICON */}
-        <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#5f3add] to-[#7857f8] flex items-center justify-center text-white font-extrabold text-3xl shadow-lg shadow-purple-300/60 mb-5">
-          ✝
-          <SeasonLogoOrnament size="lg" />
-        </div>
+        <BrandMark size="lg" className="mb-5" />
 
         {/* BRAND TITLE */}
         <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
