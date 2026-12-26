@@ -1,8 +1,8 @@
 // Tiện ích địa lý cho Cẩm nang & Bản đồ quanh Lưu Xá Phanxicô (thuần TS, dùng cả client/server).
 
 export const DORM_COORDS = {
-  lat: 12.2704229,
-  lng: 109.2016607,
+  lat: 12.270336,
+  lng: 109.201863,
   name: "Lưu Xá Phanxicô",
   address: "Khu Hòn Chồng – ĐH Nha Trang, Bắc Nha Trang",
 } as const;
@@ -16,7 +16,7 @@ export interface AreaPreset {
 }
 
 export const AREA_PRESETS: AreaPreset[] = [
-  { id: "dorm", label: "Quanh Lưu Xá (500m)", lat: 12.2704229, lng: 109.2016607, zoom: 16 },
+  { id: "dorm", label: "Quanh Lưu Xá (500m)", lat: 12.270336, lng: 109.201863, zoom: 16 },
   { id: "ntu", label: "ĐH Nha Trang", lat: 12.268215, lng: 109.201754, zoom: 16 },
   { id: "vinh-hai", label: "Vĩnh Hải", lat: 12.2815, lng: 109.1965, zoom: 15 },
   { id: "center", label: "Chợ Đầm / Trung tâm", lat: 12.2492, lng: 109.1912, zoom: 14 },

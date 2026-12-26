@@ -31,6 +31,17 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.22.1",
+    date: "2026-12-26",
+    title: "Rà soát & hiệu chỉnh toàn bộ tọa độ Lưu Xá và địa điểm Nha Trang",
+    changes: [
+      { kind: "fix", text: "Hiệu chỉnh tọa độ Lưu Xá Phanxicô (DORM_COORDS & bộ lọc 'Quanh Lưu Xá') sang 12.270336, 109.201863 theo vị trí nhà thực tế." },
+      { kind: "fix", text: "Đối chiếu OpenStreetMap Overpass & Apple Maps để sửa tọa độ, khoảng cách và link Google Maps cho 28 địa điểm bị lệch tại Nha Trang (Cơm Tấm Phúc lệch ~415 m, Queen Sport ~1,1 km, TT2D ~920 m, Trạm Y tế Vĩnh Phước ~725 m, Khánh Việt ~650 m, Chợ Vĩnh Hải ~560 m, Pharmacity Viễn Triều ~525 m, cụm Nguyễn Đình Chiểu & Đường 2/4...)." },
+      { kind: "fix", text: "Gỡ ghim giả cạnh Lưu Xá cho 'Cứu hộ xe máy lưu động Nha Trang 24/7' (giữ nguyên trong danh sách, tìm kiếm và thanh Khẩn cấp 24/7)." },
+      { kind: "improve", text: "Làm rõ nhãn nút 'Sửa / Chỉnh ghim' trong khung chi tiết địa điểm để anh em có quyền quản trị kéo chỉnh lại vị trí trên bản đồ mini nhanh hơn." },
+    ],
+  },
+  {
     version: "1.22.0",
     date: "2026-12-25",
     title: "Icon ứng dụng, Favicon, Brand Logo & PWA Manifest động theo mùa",

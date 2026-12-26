@@ -279,7 +279,7 @@ export default function PlaceDetailDrawer({
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-gray-600 font-bold hover:bg-purple-50 hover:text-primary"
               >
-                <Pencil className="w-3.5 h-3.5" /> Sửa
+                <Pencil className="w-3.5 h-3.5" /> Sửa / Chỉnh ghim
               </button>
             )}
             {place.canDelete && (
