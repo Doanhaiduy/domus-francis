@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tx } from "../db";
+import { batch, type Tx } from "../db";
 import { ApiError, notFound } from "../errors";
 import type { FloorDto, HouseDto, RoomDto } from "@/lib/types/members";
 
@@ -7,13 +7,9 @@ const amenityLabel = (name: string, note: string | null, qty: number) =>
   `${qty > 1 ? `${qty} ` : ""}${name}${note ? ` (${note})` : ""}`;
 
 export async function getHouse(tx: Tx): Promise<HouseDto> {
-  const floors = (
-    await tx.query("SELECT id, code, name, level, description FROM floors WHERE deleted_at IS NULL ORDER BY sort_order, level")
-  ).rows.map(
-    (f): FloorDto => ({ id: f.level, uuid: f.id, code: f.code, name: f.name, description: f.description ?? "" })
-  );
-  const rooms = (
-    await tx.query(
+  const [floorsR, roomsR] = await batch(tx, [
+    ["SELECT id, code, name, level, description FROM floors WHERE deleted_at IS NULL ORDER BY sort_order, level"],
+    [
       `SELECT r.id, r.code, r.name, f.level, r.room_type::text AS type, r.capacity, r.status::text AS status, r.description,
               r.area_m2, r.layout_x, r.layout_y, r.layout_w, r.layout_h,
               COALESCE(json_agg(json_build_object('n', a.name, 'note', ra.note, 'q', ra.quantity) ORDER BY a.name)
@@ -24,9 +20,13 @@ export async function getHouse(tx: Tx): Promise<HouseDto> {
          LEFT JOIN amenities a ON a.id = ra.amenity_id
         WHERE r.deleted_at IS NULL
         GROUP BY r.id, f.level
-        ORDER BY f.level, r.code`
-    )
-  ).rows.map(
+        ORDER BY f.level, r.code`,
+    ],
+  ]);
+  const floors = floorsR.rows.map(
+    (f): FloorDto => ({ id: f.level, uuid: f.id, code: f.code, name: f.name, description: f.description ?? "" })
+  );
+  const rooms = roomsR.rows.map(
     (r): RoomDto => ({
       id: r.code,
       uuid: r.id,

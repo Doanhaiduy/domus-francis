@@ -19,8 +19,24 @@ const nextConfig = {
   experimental: {
     // Module native / chỉ chạy trên Node — không bundle vào server chunk
     serverComponentsExternalPackages: ["pg", "sharp", "@node-rs/argon2", "exif-reader"],
-    optimizePackageImports: ["lucide-react", "@headlessui/react"],
+    optimizePackageImports: ["lucide-react", "@headlessui/react", "sonner", "swr", "zod"],
     instrumentationHook: true,
+  },
+  async headers() {
+    return [
+      {
+        source: "/icons/seasons/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/fonts/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/tour3d/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
+    ];
   },
 };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { AlertCircle, HardDrive, LayoutPanelLeft, MessageCircle, Palette, Rocket, Save, ScrollText, ServerCog, ShieldCheck, Sparkles, Undo2, UserCog } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { useSession } from "@/lib/session";
@@ -13,18 +14,20 @@ import { APP_VERSION } from "@/lib/version";
 import { cn } from "@/lib/utils";
 import { FormCardsSkeleton } from "@/components/settings/TabSkeletons";
 import { useSettingsDraft } from "@/components/settings/useSettingsDraft";
-import DelegationsPanel from "@/components/members/DelegationsPanel";
 import QuanTriLoading from "./loading";
-import RolesTab from "./_components/RolesTab";
-import AccountsTab from "./_components/AccountsTab";
-import ModulesTab from "./_components/ModulesTab";
-import ZaloTab from "./_components/ZaloTab";
-import AiTab from "./_components/AiTab";
-import StorageTab from "./_components/StorageTab";
-import ActivityTab from "./_components/ActivityTab";
-import SystemTab from "./_components/SystemTab";
-import VersionTab from "./_components/VersionTab";
-import SeasonTab from "./_components/SeasonTab";
+
+const tabFallback = () => <FormCardsSkeleton cards={2} />;
+const DelegationsPanel = dynamic(() => import("@/components/members/DelegationsPanel"), { loading: tabFallback });
+const RolesTab = dynamic(() => import("./_components/RolesTab"), { loading: tabFallback });
+const AccountsTab = dynamic(() => import("./_components/AccountsTab"), { loading: tabFallback });
+const ModulesTab = dynamic(() => import("./_components/ModulesTab"), { loading: tabFallback });
+const ZaloTab = dynamic(() => import("./_components/ZaloTab"), { loading: tabFallback });
+const AiTab = dynamic(() => import("./_components/AiTab"), { loading: tabFallback });
+const StorageTab = dynamic(() => import("./_components/StorageTab"), { loading: tabFallback });
+const ActivityTab = dynamic(() => import("./_components/ActivityTab"), { loading: tabFallback });
+const SystemTab = dynamic(() => import("./_components/SystemTab"), { loading: tabFallback });
+const VersionTab = dynamic(() => import("./_components/VersionTab"), { loading: tabFallback });
+const SeasonTab = dynamic(() => import("./_components/SeasonTab"), { loading: tabFallback });
 
 /**
  * QUẢN TRỊ HỆ THỐNG — phần kỹ thuật/vận hành, tách khỏi Cài đặt (Cài đặt chỉ còn hồ sơ + bảo mật + thông báo của bản thân và cấu hình của lưu xá).

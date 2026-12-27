@@ -1,31 +1,23 @@
 "use client";
 
 import React, { useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useApp } from "@/lib/store";
 import { Portal } from "@/components/ui/Portal";
-import NotificationsModal from "./modals/NotificationsModal";
-import AddExpenseModal from "./modals/AddExpenseModal";
-import ReportIssueModal from "./modals/ReportIssueModal";
-import AddEventModal from "./modals/AddEventModal";
-import AddMemberModal from "./modals/AddMemberModal";
-import CreateAnnouncementModal from "./modals/CreateAnnouncementModal";
-import CreateThreadModal from "./modals/CreateThreadModal";
-import ChangePasswordModal from "./modals/ChangePasswordModal";
-import ChangeEmailModal from "./modals/ChangeEmailModal";
-import AiAssistantModal from "./modals/AiAssistantModal";
 
 // Mỗi modal toàn cục là một file trong components/modals; mở bằng openModal("<tên>").
+// Nạp động (lazy-load) để không kéo toàn bộ 10 modal vào gói JS gốc của mọi trang.
 const REGISTRY: Record<string, React.ComponentType> = {
-  notifications: NotificationsModal,
-  addExpense: AddExpenseModal,
-  reportIssue: ReportIssueModal,
-  addEvent: AddEventModal,
-  addMember: AddMemberModal,
-  createAnnouncement: CreateAnnouncementModal,
-  createThread: CreateThreadModal,
-  changePassword: ChangePasswordModal,
-  changeEmail: ChangeEmailModal,
-  aiAssistant: AiAssistantModal,
+  notifications: dynamic(() => import("./modals/NotificationsModal"), { ssr: false }),
+  addExpense: dynamic(() => import("./modals/AddExpenseModal"), { ssr: false }),
+  reportIssue: dynamic(() => import("./modals/ReportIssueModal"), { ssr: false }),
+  addEvent: dynamic(() => import("./modals/AddEventModal"), { ssr: false }),
+  addMember: dynamic(() => import("./modals/AddMemberModal"), { ssr: false }),
+  createAnnouncement: dynamic(() => import("./modals/CreateAnnouncementModal"), { ssr: false }),
+  createThread: dynamic(() => import("./modals/CreateThreadModal"), { ssr: false }),
+  changePassword: dynamic(() => import("./modals/ChangePasswordModal"), { ssr: false }),
+  changeEmail: dynamic(() => import("./modals/ChangeEmailModal"), { ssr: false }),
+  aiAssistant: dynamic(() => import("./modals/AiAssistantModal"), { ssr: false }),
 };
 
 const DOCKED = new Set(["aiAssistant"]);

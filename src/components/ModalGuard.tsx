@@ -289,7 +289,10 @@ export function ModalGuard() {
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(sync);
     };
-    const mo = new MutationObserver(schedule);
+    const mo = new MutationObserver(() => {
+      if (!document.querySelector("[data-sheet-overlay]")) return;
+      schedule();
+    });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "data-uploading", "aria-busy"] });
     schedule();
     return () => {

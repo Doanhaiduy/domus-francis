@@ -1,15 +1,17 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Cake, Dices, HelpCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/session";
 import { useWrappedConfig } from "@/lib/data/community-fun";
 import CelebrationsTab from "./_components/CelebrationsTab";
-import WheelAndSantaTab from "./_components/WheelAndSantaTab";
-import QuizTab from "./_components/QuizTab";
-import WrappedTab from "./_components/WrappedTab";
+
+const WheelAndSantaTab = dynamic(() => import("./_components/WheelAndSantaTab"), { ssr: false });
+const QuizTab = dynamic(() => import("./_components/QuizTab"), { ssr: false });
+const WrappedTab = dynamic(() => import("./_components/WrappedTab"), { ssr: false });
 
 type Tab = "chuc-mung" | "vong-quay" | "do-vui" | "wrapped";
 

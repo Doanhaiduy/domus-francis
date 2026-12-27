@@ -1,6 +1,6 @@
 import "server-only";
 import { batch, type Tx } from "../db";
-import { ApiError, notFound } from "../errors";
+import { ApiError, forbidden, notFound } from "../errors";
 import type {
   AnnouncementDto,
   AnnouncementMetaDto,
@@ -56,10 +56,16 @@ interface Ctx {
 }
 
 async function viewer(tx: Tx): Promise<Ctx> {
-  const me = await currentMemberId(tx);
-  const p = await permissions(tx, ["announcement.pin"] as const);
-  const n = (await tx.query<{ n: number }>("SELECT count(*)::int AS n FROM members WHERE status = 'active' AND deleted_at IS NULL")).rows[0]?.n ?? 0;
-  return { me, canPin: p["announcement.pin"], activeCount: n };
+  const [meR, pinR, countR] = await batch(tx, [
+    ["SELECT app.current_member_id() AS id"],
+    ["SELECT app.has_permission('announcement.pin') AS can_pin"],
+    ["SELECT count(*)::int AS n FROM members WHERE status = 'active' AND deleted_at IS NULL"],
+  ]);
+  const me = (meR.rows[0] as { id: string | null } | undefined)?.id;
+  if (!me) throw forbidden("Tài khoản của bạn chưa gắn hồ sơ thành viên.");
+  const canPin = !!(pinR.rows[0] as { can_pin: boolean } | undefined)?.can_pin;
+  const activeCount = (countR.rows[0] as { n: number } | undefined)?.n ?? 0;
+  return { me, canPin, activeCount };
 }
 
 async function attachmentsFor(tx: Tx, ids: string[]): Promise<Map<string, AttachmentDto[]>> {
@@ -418,12 +424,19 @@ export async function unreadAnnouncementCount(tx: Tx): Promise<number> {
 }
 
 export async function unreadCounts(tx: Tx): Promise<UnreadCountDto> {
-  const announcementsUnread = await unreadAnnouncementCount(tx);
-  const n = (
-    await tx.query<{ n: number }>(
+  const [annR, nR] = await batch(tx, [
+    [
+      `SELECT count(*)::int AS n FROM announcements a
+        WHERE ${LIVE} AND a.author_member_id IS DISTINCT FROM app.current_member_id() AND app.is_announcement_target(a.id)
+          AND NOT EXISTS (SELECT 1 FROM announcement_reads r WHERE r.announcement_id = a.id AND r.member_id = app.current_member_id())`,
+    ],
+    [
       `SELECT count(*)::int AS n FROM notifications
-        WHERE member_id = app.current_member_id() AND read_at IS NULL AND archived_at IS NULL AND (expires_at IS NULL OR expires_at > now())`
-    )
-  ).rows[0];
-  return { announcementsUnread, notificationsUnread: n?.n ?? 0 };
+        WHERE member_id = app.current_member_id() AND read_at IS NULL AND archived_at IS NULL AND (expires_at IS NULL OR expires_at > now())`,
+    ],
+  ]);
+  return {
+    announcementsUnread: (annR.rows[0] as { n: number } | undefined)?.n ?? 0,
+    notificationsUnread: (nR.rows[0] as { n: number } | undefined)?.n ?? 0,
+  };
 }

@@ -1,27 +1,39 @@
 import "server-only";
-import type { Tx } from "../db";
-import { notFound } from "../errors";
+import { batch, type Tx } from "../db";
+import { forbidden, notFound } from "../errors";
 import type { NotificationDto, NotificationsDto } from "@/lib/types/community";
 import { notificationLink } from "@/lib/notification-link";
-import { listAnnouncements, markAllRead as markAllAnnouncementsRead, unreadCounts } from "./announcements";
+import { listAnnouncements, markAllRead as markAllAnnouncementsRead } from "./announcements";
 import { currentMemberId, iso } from "./community-shared";
 
 // Đường dẫn mở khi bấm một thông báo: payload.link do hàm gửi đặt; thiếu thì suy theo LOẠI thông báo, rồi bảng thực thể, rồi nhóm
 // (quy tắc chung với thông báo đẩy — src/lib/notification-link.ts).
 
 export async function listNotifications(tx: Tx): Promise<NotificationsDto> {
-  await currentMemberId(tx);
-  const rows = (
-    await tx.query(
+  const [meR, rowsR, annUnreadR, nUnreadR] = await batch(tx, [
+    ["SELECT app.current_member_id() AS id"],
+    [
       `SELECT n.id, n.type_code, t.name_vi, t.category, n.title, n.body, n.payload, n.entity_table, n.entity_id, n.priority::text,
               n.created_at, n.read_at
          FROM notifications n JOIN notification_types t ON t.code = n.type_code
         WHERE n.member_id = app.current_member_id() AND n.archived_at IS NULL AND (n.expires_at IS NULL OR n.expires_at > now())
         ORDER BY n.created_at DESC
-        LIMIT 50`
-    )
-  ).rows;
-  const items: NotificationDto[] = rows.map((r) => ({
+        LIMIT 50`,
+    ],
+    [
+      `SELECT count(*)::int AS n FROM announcements a
+        WHERE a.deleted_at IS NULL AND a.status = 'published' AND (a.expires_at IS NULL OR a.expires_at > now())
+          AND a.author_member_id IS DISTINCT FROM app.current_member_id() AND app.is_announcement_target(a.id)
+          AND NOT EXISTS (SELECT 1 FROM announcement_reads r WHERE r.announcement_id = a.id AND r.member_id = app.current_member_id())`,
+    ],
+    [
+      `SELECT count(*)::int AS n FROM notifications
+        WHERE member_id = app.current_member_id() AND read_at IS NULL AND archived_at IS NULL AND (expires_at IS NULL OR expires_at > now())`,
+    ],
+  ]);
+  const me = (meR.rows[0] as { id: string | null } | undefined)?.id;
+  if (!me) throw forbidden("Tài khoản của bạn chưa gắn hồ sơ thành viên.");
+  const items: NotificationDto[] = rowsR.rows.map((r) => ({
     id: r.id,
     type: r.type_code,
     typeName: r.name_vi,
@@ -33,7 +45,11 @@ export async function listNotifications(tx: Tx): Promise<NotificationsDto> {
     isRead: !!r.read_at,
     link: notificationLink({ typeCode: r.type_code, entityTable: r.entity_table, category: r.category, payload: r.payload }),
   }));
-  const [announcements, unread] = [await listAnnouncements(tx, { limit: 30 }), await unreadCounts(tx)];
+  const announcements = await listAnnouncements(tx, { limit: 30 });
+  const unread = {
+    announcementsUnread: (annUnreadR.rows[0] as { n: number } | undefined)?.n ?? 0,
+    notificationsUnread: (nUnreadR.rows[0] as { n: number } | undefined)?.n ?? 0,
+  };
   return { items, announcements, unread };
 }
 

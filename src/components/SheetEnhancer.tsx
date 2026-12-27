@@ -43,6 +43,7 @@ function nearestScroller(from: HTMLElement, stop: HTMLElement): HTMLElement | nu
 }
 
 function enhance(overlay: HTMLElement) {
+  if (overlay.hasAttribute("data-sheet-overlay")) return;
   const card = findCard(overlay);
   if (!card) return;
   overlay.setAttribute("data-sheet-overlay", "");
@@ -157,7 +158,9 @@ export function SheetEnhancer() {
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(scan);
     };
-    const mo = new MutationObserver(schedule);
+    const mo = new MutationObserver((records) => {
+      if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === 1))) schedule();
+    });
     mo.observe(document.body, { childList: true, subtree: true });
     schedule();
     return () => {

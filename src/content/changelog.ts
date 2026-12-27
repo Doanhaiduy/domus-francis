@@ -31,6 +31,17 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.23.0",
+    date: "2026-12-27",
+    title: "Tối ưu hiệu năng toàn diện (Bundle, Runtime, DB Round-Trips & Cache)",
+    changes: [
+      { kind: "improve", text: "Nạp động (lazy-load) 10 modal toàn cục, hộp thoại Tìm kiếm nhanh (Ctrl+K) và trình xem ảnh — cắt mạnh JS ở Root Layout và bỏ hẳn 2 lời gọi API thừa khi chưa mở Ctrl+K." },
+      { kind: "improve", text: "Tách gói (code-splitting) các tab và modal nặng tại /quan-tri, /cai-dat, /thanh-vien (kèm xuất Excel nạp khi bấm), /thu-chi và /goc-vui." },
+      { kind: "improve", text: "Ổn định tham chiếu AppContext (useCallback/useMemo/useRef) và thu hẹp phạm vi MutationObserver ở SheetEnhancer & ModalGuard để giảm re-render và quét DOM thừa." },
+      { kind: "improve", text: "Gộp batch() cho truy vấn thông báo, chưa đọc và sơ đồ nhà; bật TTL cache kèm hủy cache khi ghi cho settings/public, house và danh sách quyền Admin; thêm Cache-Control cho tài nguyên tĩnh (/icons/seasons, /fonts, /tour3d) và optimizePackageImports." },
+    ],
+  },
+  {
     version: "1.22.1",
     date: "2026-12-26",
     title: "Rà soát & hiệu chỉnh toàn bộ tọa độ Lưu Xá và địa điểm Nha Trang",

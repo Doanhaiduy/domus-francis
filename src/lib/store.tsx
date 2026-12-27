@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "./session";
 import type { Member, Room, Floor } from "./types/members";
@@ -83,12 +83,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const removeToast = (id: string) => {
+  const removeToast = useCallback((id: string) => {
     toast.dismiss(id);
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
   // Đẩy thông báo qua Sonner (xếp chồng mượt, vuốt đóng, tránh trùng tin theo id)
-  const showToast = (type: ToastMessage["type"], message: string, duration?: number) => {
+  const showToast = useCallback((type: ToastMessage["type"], message: string, duration?: number) => {
     const base = type === "error" ? 8000 : type === "warning" ? 6500 : type === "info" ? 5000 : 4200;
     const ms = duration ?? Math.min(14000, base + Math.max(0, message.length - 40) * 45);
     const id = `${type}:${message}`;
@@ -97,13 +97,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     else if (type === "error") toast.error(message, opts);
     else if (type === "warning") toast.warning(message, opts);
     else toast.info(message, opts);
-  };
+  }, []);
 
   const { members, isLoading: membersLoading } = useMembers({ enabled: dataReady });
   const { floors, rooms, mutate: mutateHouse, isLoading: houseLoading } = useHouse(dataReady);
+  const membersRef = useRef(members);
+  membersRef.current = members;
+  const roomsRef = useRef(rooms);
+  roomsRef.current = rooms;
 
   /** Chạy một thao tác API: báo thành công/lỗi bằng toast, làm mới dữ liệu liên quan; trả về true nếu thành công. */
-  const runHouseOp = async (op: () => Promise<unknown>, okMsg: string, okType: ToastMessage["type"] = "success") => {
+  const runHouseOp = useCallback(async (op: () => Promise<unknown>, okMsg: string, okType: ToastMessage["type"] = "success") => {
     try {
       await op();
       await refreshPeople();
@@ -113,23 +117,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast("error", errorMessage(e));
       return false;
     }
-  };
+  }, [showToast]);
 
-  const addRoom = (room: Room) => runHouseOp(() => houseApi.createRoom(room), `Đã thêm ${room.name} vào sơ đồ nhà!`);
-  const updateRoom = (roomId: string, updates: Partial<Room>) => {
+  const addRoom = useCallback((room: Room) => runHouseOp(() => houseApi.createRoom(room), `Đã thêm ${room.name} vào sơ đồ nhà!`), [runHouseOp]);
+  const updateRoom = useCallback((roomId: string, updates: Partial<Room>) => {
     const layoutOnly = Object.keys(updates).every((k) => ["x", "y", "w", "h"].includes(k));
     return runHouseOp(() => houseApi.updateRoom(roomId, updates), layoutOnly ? `Đã lưu vị trí phòng ${roomId}.` : `Đã cập nhật thông tin phòng ${roomId}!`);
-  };
-  const deleteRoom = (roomId: string) => runHouseOp(() => houseApi.deleteRoom(roomId), `Đã xóa phòng ${roomId} khỏi sơ đồ.`, "warning");
-  const addFloor = (floor: Partial<Floor> & { name: string }) =>
-    runHouseOp(() => houseApi.createFloor({ name: floor.name, code: floor.code, description: floor.description, level: floor.id }), `Đã thêm ${floor.name} vào sơ đồ!`);
-  const updateFloor = (floorId: number, updates: Partial<Floor>) =>
-    runHouseOp(() => houseApi.updateFloor(floorId, { name: updates.name, code: updates.code, description: updates.description }), "Đã cập nhật thông tin tầng!");
-  const deleteFloor = (floorId: number) => runHouseOp(() => houseApi.deleteFloor(floorId), "Đã xóa tầng và các phòng trống của tầng.", "warning");
+  }, [runHouseOp]);
+  const deleteRoom = useCallback((roomId: string) => runHouseOp(() => houseApi.deleteRoom(roomId), `Đã xóa phòng ${roomId} khỏi sơ đồ.`, "warning"), [runHouseOp]);
+  const addFloor = useCallback((floor: Partial<Floor> & { name: string }) =>
+    runHouseOp(() => houseApi.createFloor({ name: floor.name, code: floor.code, description: floor.description, level: floor.id }), `Đã thêm ${floor.name} vào sơ đồ!`), [runHouseOp]);
+  const updateFloor = useCallback((floorId: number, updates: Partial<Floor>) =>
+    runHouseOp(() => houseApi.updateFloor(floorId, { name: updates.name, code: updates.code, description: updates.description }), "Đã cập nhật thông tin tầng!"), [runHouseOp]);
+  const deleteFloor = useCallback((floorId: number) => runHouseOp(() => houseApi.deleteFloor(floorId), "Đã xóa tầng và các phòng trống của tầng.", "warning"), [runHouseOp]);
 
-  const moveMemberToRoom = async (memberId: string, targetRoomId: string) => {
-    const member = members.find((m) => m.id === memberId);
-    const targetRoom = rooms.find((r) => r.id === targetRoomId);
+  const moveMemberToRoom = useCallback(async (memberId: string, targetRoomId: string) => {
+    const member = membersRef.current.find((m) => m.id === memberId);
+    const targetRoom = roomsRef.current.find((r) => r.id === targetRoomId);
     if (member && member.room === targetRoomId) {
       showToast("info", `${member.fullName} đã ở sẵn trong ${targetRoom?.name || targetRoomId}.`);
       return false;
@@ -138,54 +142,86 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       () => houseApi.assign(memberId, targetRoomId),
       `Đã chuyển ${member?.fullName ?? "thành viên"} sang ${targetRoom ? targetRoom.name : targetRoomId} thành công!`
     );
-  };
+  }, [runHouseOp, showToast]);
 
-  const removeMemberFromRoom = async (memberId: string) => {
-    const member = members.find((m) => m.id === memberId);
+  const removeMemberFromRoom = useCallback(async (memberId: string) => {
+    const member = membersRef.current.find((m) => m.id === memberId);
     return runHouseOp(() => houseApi.unassign(memberId), `Đã hủy xếp phòng cho ${member?.fullName ?? "thành viên"}.`, "info");
-  };
+  }, [runHouseOp]);
+  const openModal = useCallback((name: string) => setActiveModal(name), []);
+  const closeModal = useCallback(() => setActiveModal(null), []);
+  const toggleMobileMenu = useCallback(() => setMobileMenuOpen((p) => !p), []);
+  const toggleCommandPalette = useCallback(() => setIsCommandPaletteOpen((p) => !p), []);
+  const simulateLoading = useCallback((durationMs = 1500) => {
+    setIsLoadingSkeleton(true);
+    setTimeout(() => setIsLoadingSkeleton(false), durationMs);
+  }, []);
   void mutateHouse;
 
-  return (
-    <AppContext.Provider
-      value={{
-        currentRole,
-        members,
-        peopleLoading: !dataReady || membersLoading || houseLoading,
-        refreshMembers: refreshPeople,
-        floors,
-        rooms,
-        addRoom,
-        updateRoom,
-        deleteRoom,
-        addFloor,
-        updateFloor,
-        deleteFloor,
-        moveMemberToRoom,
-        removeMemberFromRoom,
-        activeModal,
-        openModal: (name) => setActiveModal(name),
-        closeModal: () => setActiveModal(null),
-        mobileMenuOpen,
-        setMobileMenuOpen,
-        toggleMobileMenu: () => setMobileMenuOpen((p) => !p),
-        isCommandPaletteOpen,
-        setCommandPaletteOpen: setIsCommandPaletteOpen,
-        toggleCommandPalette: () => setIsCommandPaletteOpen((p) => !p),
-        isLoadingSkeleton,
-        setIsLoadingSkeleton,
-        simulateLoading: (durationMs = 1500) => {
-          setIsLoadingSkeleton(true);
-          setTimeout(() => setIsLoadingSkeleton(false), durationMs);
-        },
-        toasts,
-        showToast,
-        removeToast,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+  const value = useMemo<AppContextType>(
+    () => ({
+      currentRole,
+      members,
+      peopleLoading: !dataReady || membersLoading || houseLoading,
+      refreshMembers: refreshPeople,
+      floors,
+      rooms,
+      addRoom,
+      updateRoom,
+      deleteRoom,
+      addFloor,
+      updateFloor,
+      deleteFloor,
+      moveMemberToRoom,
+      removeMemberFromRoom,
+      activeModal,
+      openModal,
+      closeModal,
+      mobileMenuOpen,
+      setMobileMenuOpen,
+      toggleMobileMenu,
+      isCommandPaletteOpen,
+      setCommandPaletteOpen: setIsCommandPaletteOpen,
+      toggleCommandPalette,
+      isLoadingSkeleton,
+      setIsLoadingSkeleton,
+      simulateLoading,
+      toasts,
+      showToast,
+      removeToast,
+    }),
+    [
+      currentRole,
+      members,
+      dataReady,
+      membersLoading,
+      houseLoading,
+      floors,
+      rooms,
+      addRoom,
+      updateRoom,
+      deleteRoom,
+      addFloor,
+      updateFloor,
+      deleteFloor,
+      moveMemberToRoom,
+      removeMemberFromRoom,
+      activeModal,
+      openModal,
+      closeModal,
+      mobileMenuOpen,
+      toggleMobileMenu,
+      isCommandPaletteOpen,
+      toggleCommandPalette,
+      isLoadingSkeleton,
+      simulateLoading,
+      toasts,
+      showToast,
+      removeToast,
+    ]
   );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 };
 
 export const useApp = () => {

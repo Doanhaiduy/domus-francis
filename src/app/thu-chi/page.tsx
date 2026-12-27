@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
   TrendingUp,
@@ -62,27 +63,28 @@ import {
   type ExpenseStatus,
 } from "@/lib/types/finance";
 import { duesTransferContent } from "@/lib/vietqr";
-import ReceivingAccountCard from "@/components/finance/ReceivingAccountCard";
-import AiFinanceInsight from "@/components/ai/AiFinanceInsight";
-import PayQrDialog from "@/components/finance/PayQrDialog";
 import ExpenseDetailModal, { StatusBadge } from "./_components/ExpenseDetailModal";
-import EventFundsPanel from "./_components/EventFundsPanel";
 import { useEventFunds } from "@/lib/data/event-funds";
-import ContributionMatrix from "./_components/ContributionMatrix";
 import CollectionsCard, { defaultPlanOf } from "./_components/CollectionsCard";
 import { CellDialog, DuesCycleModal, PayModal, UtilityModal } from "./_components/ContributionDialogs";
 import { ReasonDialog } from "./_components/dialogs";
 import { ClaimDialog, QuickPayDialog, RemindDialog } from "./_components/CollectionDialogs";
-import StatsPanel from "./_components/StatsPanel";
-import DonationsPanel from "./_components/DonationsPanel";
 import { OpeningBalanceBanner, OpeningBalanceButton } from "./_components/OpeningBalance";
 import { AdjustButton } from "./_components/LedgerAdjust";
-import { BulkPayDialog } from "./_components/BulkPayDialog";
-import BankLinesCard from "./_components/BankLinesCard";
-import PeriodsPanel from "./_components/PeriodsPanel";
 import MyDuesCard, { useMyDues } from "./_components/MyDuesCard";
-import SplitAlertsCard from "./_components/SplitAlertsCard";
 import { OneTimePlanModal, SyncMembersDialog } from "./_components/PlanMembersDialogs";
+
+const ReceivingAccountCard = dynamic(() => import("@/components/finance/ReceivingAccountCard"), { ssr: false });
+const AiFinanceInsight = dynamic(() => import("@/components/ai/AiFinanceInsight"), { ssr: false });
+const PayQrDialog = dynamic(() => import("@/components/finance/PayQrDialog"), { ssr: false });
+const EventFundsPanel = dynamic(() => import("./_components/EventFundsPanel"), { ssr: false });
+const ContributionMatrix = dynamic(() => import("./_components/ContributionMatrix"), { ssr: false });
+const StatsPanel = dynamic(() => import("./_components/StatsPanel"), { ssr: false });
+const DonationsPanel = dynamic(() => import("./_components/DonationsPanel"), { ssr: false });
+const BulkPayDialog = dynamic(() => import("./_components/BulkPayDialog").then((m) => m.BulkPayDialog), { ssr: false });
+const BankLinesCard = dynamic(() => import("./_components/BankLinesCard"), { ssr: false });
+const PeriodsPanel = dynamic(() => import("./_components/PeriodsPanel"), { ssr: false });
+const SplitAlertsCard = dynamic(() => import("./_components/SplitAlertsCard"), { ssr: false });
 
 const STATUS_FILTERS: { label: string; statuses: ExpenseStatus[] | null }[] = [
   { label: "Tất cả", statuses: null },

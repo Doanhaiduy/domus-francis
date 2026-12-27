@@ -1,5 +1,6 @@
 import { api } from "@/server/http";
 import { getSeasonAdmin, saveSeasonConfig, SeasonConfigBody } from "@/server/modules/season";
+import { invalidateCache } from "@/server/ttl-cache";
 
 export const runtime = "nodejs";
 
@@ -10,5 +11,6 @@ export const GET = api({}, (ctx) => ctx.db((tx) => getSeasonAdmin(tx)));
 export const PUT = api({}, async (ctx) => {
   const b = await ctx.body(SeasonConfigBody);
   const config = await ctx.db((tx) => saveSeasonConfig(tx, b));
+  invalidateCache("settings:public");
   return { config };
 });

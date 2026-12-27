@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   Users,
@@ -30,22 +31,22 @@ import PaymentAccountCard from "@/components/finance/PaymentAccountCard";
 import type { Member } from "@/lib/types/members";
 import { useMembers, useMemberDetail, useApplications } from "@/lib/data/members";
 import { useMemberDailyStatuses } from "@/lib/data/daily-status";
-import ApplicationsPanel from "@/components/members/ApplicationsPanel";
 import MemberAdminPanel from "@/components/members/MemberAdminPanel";
-import ImportMembersModal from "@/components/members/ImportMembersModal";
-import AlumniPanel from "@/components/members/AlumniPanel";
-import ResidenceExportDialog from "@/components/members/ResidenceExportDialog";
-import { exportMemberDirectory } from "@/lib/export/members-xlsx";
-import DataRequestsPanel from "@/components/members/DataRequestsPanel";
 import { useDataRequests } from "@/lib/data/data-requests";
-import EditMemberModal from "@/components/members/EditMemberModal";
 import MemberContributionHistory from "@/components/members/MemberContributionHistory";
 import ThanhVienLoading from "./loading";
-import MemberCVModal from "@/components/MemberCVModal";
 import { formatMemberCVForZalo } from "@/lib/zaloShare";
 import { useZaloSend } from "@/lib/zalo-client";
 import { ZoomableImage } from "@/components/ui/ZoomableImage";
 import { viewerImageFromSrc } from "@/lib/image-viewer";
+
+const ApplicationsPanel = dynamic(() => import("@/components/members/ApplicationsPanel"), { ssr: false });
+const ImportMembersModal = dynamic(() => import("@/components/members/ImportMembersModal"), { ssr: false });
+const AlumniPanel = dynamic(() => import("@/components/members/AlumniPanel"), { ssr: false });
+const ResidenceExportDialog = dynamic(() => import("@/components/members/ResidenceExportDialog"), { ssr: false });
+const DataRequestsPanel = dynamic(() => import("@/components/members/DataRequestsPanel"), { ssr: false });
+const EditMemberModal = dynamic(() => import("@/components/members/EditMemberModal"), { ssr: false });
+const MemberCVModal = dynamic(() => import("@/components/MemberCVModal"), { ssr: false });
 
 export default function ThanhVienPage() {
   const { members: activeMembers, rooms, floors, showToast, openModal, isLoadingSkeleton } = useApp();
@@ -194,7 +195,11 @@ export default function ThanhVienPage() {
           </div>
 
           <button
-            onClick={() => void exportMemberDirectory(activeMembers).catch((e) => showToast("error", e instanceof Error ? e.message : "Không xuất được danh bạ."))}
+            onClick={() =>
+              void import("@/lib/export/members-xlsx")
+                .then(({ exportMemberDirectory }) => exportMemberDirectory(activeMembers))
+                .catch((e) => showToast("error", e instanceof Error ? e.message : "Không xuất được danh bạ."))
+            }
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-primary font-bold text-xs transition active:scale-95"
             title="Tải danh bạ thành viên đang ở (Excel) — chỉ gồm thông tin bạn được phép xem"
             aria-label="Xuất danh bạ (Excel)"

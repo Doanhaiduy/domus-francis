@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Settings, Building, BellRing, Save, FolderTree, ShieldCheck, AlertCircle, Undo2, GraduationCap, User, ServerCog } from "lucide-react";
 import { useApp } from "@/lib/store";
@@ -13,13 +14,17 @@ import { cn } from "@/lib/utils";
 import CaiDatLoading from "./loading";
 import { FormCardsSkeleton } from "@/components/settings/TabSkeletons";
 import { useSettingsDraft } from "@/components/settings/useSettingsDraft";
-import ProfileTab from "./_components/ProfileTab";
-import SecurityTab from "./_components/SecurityTab";
-import NotificationsTab from "./_components/NotificationsTab";
-import GeneralTab, { isGeneralKey } from "./_components/GeneralTab";
-import CategoriesTab from "./_components/CategoriesTab";
-import RemindersTab from "./_components/RemindersTab";
-import AcademicConfigTab from "./_components/AcademicConfigTab";
+
+const tabFallback = () => <FormCardsSkeleton cards={3} />;
+const ProfileTab = dynamic(() => import("./_components/ProfileTab"), { loading: tabFallback });
+const SecurityTab = dynamic(() => import("./_components/SecurityTab"), { loading: tabFallback });
+const NotificationsTab = dynamic(() => import("./_components/NotificationsTab"), { loading: tabFallback });
+const GeneralTab = dynamic(() => import("./_components/GeneralTab"), { loading: tabFallback });
+const CategoriesTab = dynamic(() => import("./_components/CategoriesTab"), { loading: tabFallback });
+const RemindersTab = dynamic(() => import("./_components/RemindersTab"), { loading: tabFallback });
+const AcademicConfigTab = dynamic(() => import("./_components/AcademicConfigTab"), { loading: tabFallback });
+
+const isGeneralKey = (k: string) => !k.startsWith("integration.") && !k.startsWith("laundry.") && !k.startsWith("duty.") && !k.startsWith("qr.") && !k.startsWith("monitor.");
 
 // CÀI ĐẶT: hồ sơ + bảo mật + thông báo của chính mình, và cấu hình của lưu xá (thông tin chung, danh mục, nhắc lịch).
 // Phần kỹ thuật/vận hành (phân quyền, tài khoản, phân hệ, Zalo, AI, dung lượng, nhật ký, hệ thống, phiên bản) ở trang Quản trị hệ thống (/quan-tri).
